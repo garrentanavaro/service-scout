@@ -59,6 +59,8 @@ dependencies {
     // Compose
     val composeBom = platform("androidx.compose:compose-bom:2024.02.00")
     implementation(composeBom)
+    implementation("androidx.compose.material:material-icons-extended")
+    
     androidTestImplementation(composeBom)
     
     implementation("androidx.compose.ui:ui")
@@ -97,6 +99,9 @@ dependencies {
     
     // Coil
     implementation("io.coil-kt:coil-compose:2.5.0")
+    
+    // Play Services Location
+    implementation("com.google.android.gms:play-services-location:21.2.0")
     
     // Socket.io
     implementation("io.socket:socket.io-client:2.1.0") {

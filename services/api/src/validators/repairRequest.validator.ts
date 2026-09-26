@@ -1,0 +1,21 @@
+import { z } from 'zod';
+
+export const createRepairRequestSchema = z.object({
+  body: z.object({
+    categoryId: z.string().uuid(),
+    description: z.string().min(10, 'Description must be at least 10 characters'),
+    photoUrl: z.string().optional(),
+    latitude: z.number(),
+    longitude: z.number(),
+  })
+});
+
+export const createBookingSchema = z.object({
+  body: z.object({
+    repairRequestId: z.string().uuid('repairRequestId must be a valid UUID'),
+    technicianId: z.string().uuid('technicianId must be a valid UUID'),
+    scheduledAt: z.string().datetime().refine(val => new Date(val) > new Date(), {
+      message: 'scheduledAt must be in the future',
+    }),
+  })
+});

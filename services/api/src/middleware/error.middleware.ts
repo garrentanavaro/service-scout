@@ -25,5 +25,14 @@ export const errorHandler = (err: any, req: Request, res: Response, next: NextFu
     return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Forbidden access' } });
   }
 
+  if (err.code === 'BAD_REQUEST') {
+    return res.status(400).json({ error: { code: 'BAD_REQUEST', message: err.message || 'Bad Request' } });
+  }
+
+  if (err.code === 'NOT_FOUND') {
+    return res.status(404).json({ error: { code: 'NOT_FOUND', message: err.message || 'Not Found' } });
+  }
+
+  console.error('Unhandled Server Error:', err);
   return res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Internal server error' } });
 };

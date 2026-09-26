@@ -55,3 +55,6 @@ apps/android/app/debug/
 setup_phase1.js
 setup_phase2_android.js
 setup_phase2_backend.js
+setup_phase3_android.js
+setup_phase3_android.py
+setup_phase3_backend.js

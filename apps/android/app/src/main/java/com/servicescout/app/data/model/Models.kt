@@ -1,0 +1,134 @@
+package com.servicescout.app.data.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class ServiceCategory(
+    val id: String,
+    val name: String,
+    val description: String? = null,
+    val basePrice: Double
+)
+
+@Serializable
+data class RepairRequest(
+    val id: String,
+    val customerId: String,
+    val categoryId: String,
+    val description: String,
+    val photoUrl: String? = null,
+    val latitude: Double,
+    val longitude: Double,
+    val status: String,
+    val createdAt: String,
+    val updatedAt: String,
+    val category: ServiceCategory? = null
+)
+
+@Serializable
+data class CreateRepairRequestBody(
+    val categoryId: String,
+    val description: String,
+    val photoUrl: String? = null,
+    val latitude: Double,
+    val longitude: Double
+)
+
+@Serializable
+data class TechnicianMatch(
+    val id: String,
+    val userId: String,
+    val name: String,
+    val bio: String? = null,
+    val rating: Double,
+    val totalReviews: Int,
+    val basePrice: Double,
+    val distanceKm: Double,
+    val serviceCategories: List<String>
+)
+
+@Serializable
+data class BookingRequest(
+    val repairRequestId: String,
+    val technicianId: String,
+    val scheduledAt: String
+)
+
+@Serializable
+data class TechnicianDetail(
+    val id: String,
+    val userId: String,
+    val bio: String? = null,
+    val verificationStatus: String,
+    val basePrice: Double,
+    val rating: Double,
+    val totalReviews: Int,
+    val isAvailable: Boolean,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val user: TechnicianUser? = null,
+    val services: List<TechnicianServiceItem>? = null
+)
+
+@Serializable
+data class TechnicianUser(val id: String, val name: String, val email: String)
+
+@Serializable
+data class TechnicianServiceItem(
+    val id: String,
+    val categoryId: String,
+    val customPrice: Double? = null,
+    val category: ServiceCategory
+)
+
+@Serializable
+data class Review(
+    val id: String,
+    val rating: Int,
+    val comment: String? = null,
+    val createdAt: String,
+    val customer: ReviewCustomer? = null
+)
+
+@Serializable
+data class ReviewCustomer(val id: String, val name: String)
+
+@Serializable
+data class ReviewsResponse(
+    val reviews: List<Review>,
+    val total: Int,
+    val page: Int,
+    val totalPages: Int
+)
+
+@Serializable
+data class Booking(
+    val id: String,
+    val repairRequestId: String,
+    val customerId: String,
+    val technicianId: String,
+    val scheduledAt: String,
+    val status: String,
+    val totalPrice: Double,
+    val paymentStatus: String,
+    val createdAt: String,
+    val updatedAt: String,
+    val technician: BookingTechnician? = null,
+    val repairRequest: BookingRepairRequest? = null
+)
+
+@Serializable
+data class BookingTechnician(
+    val id: String,
+    val user: TechnicianUser? = null
+)
+
+@Serializable
+data class BookingRepairRequest(
+    val id: String,
+    val description: String,
+    val category: ServiceCategory? = null
+)
+
+@Serializable
+data class UploadResponse(val url: String)

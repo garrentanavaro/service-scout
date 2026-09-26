@@ -1,0 +1,110 @@
+import { PrismaClient } from '@prisma/client';
+import { haversineDistance } from '../utils/haversine';
+const prisma = new PrismaClient();
+
+export class RepairRequestService {
+  static async create(customerId: string, data: any) {
+    return prisma.repairRequest.create({
+      data: {
+        customerId,
+        categoryId: data.categoryId,
+        description: data.description,
+        photoUrl: data.photoUrl,
+        latitude: data.latitude,
+        longitude: data.longitude,
+        status: 'PENDING',
+      },
+      include: { category: true },
+    });
+  }
+
+  static async getByCustomer(customerId: string) {
+    return prisma.repairRequest.findMany({
+      where: { customerId },
+      orderBy: { createdAt: 'desc' },
+      include: { category: true },
+    });
+  }
+
+  static async getById(id: string) {
+    return prisma.repairRequest.findUnique({
+      where: { id },
+      include: {
+        category: true,
+        customer: { select: { id: true, name: true, email: true } },
+        bookings: { select: { technicianId: true } },
+      },
+    });
+  }
+
+  static async cancel(id: string, customerId: string) {
+    const request = await prisma.repairRequest.findUnique({ where: { id } });
+    if (!request) throw { code: 'NOT_FOUND', message: 'Repair request not found' };
+    if (request.customerId !== customerId) throw { code: 'FORBIDDEN', message: 'Not your request' };
+    if (request.status !== 'PENDING') throw { code: 'BAD_REQUEST', message: 'Only PENDING requests can be cancelled' };
+    return prisma.repairRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
+  }
+
+  static async getMatches(id: string, customerId: string) {
+    const request = await prisma.repairRequest.findUnique({
+      where: { id },
+      include: { category: true },
+    });
+    if (!request) throw { code: 'NOT_FOUND', message: 'Repair request not found' };
+    if (request.customerId !== customerId) throw { code: 'FORBIDDEN', message: 'Not your request' };
+
+    // Find approved, available technicians who handle this category
+    const technicianServices = await prisma.technicianService.findMany({
+      where: { categoryId: request.categoryId },
+      include: {
+        technician: {
+          include: {
+            user: { select: { id: true, name: true } },
+            services: { include: { category: true } },
+          }
+        }
+      }
+    });
+
+    const eligible = technicianServices
+      .map(ts => ts.technician)
+      .filter(t =>
+        t.verificationStatus === 'APPROVED' &&
+        t.isAvailable &&
+        t.latitude !== null &&
+        t.longitude !== null
+      );
+
+    // Remove duplicates (technician may appear multiple times)
+    const unique = Array.from(new Map(eligible.map(t => [t.id, t])).values());
+
+    // Calculate distance and build result
+    const results = unique.map(t => {
+      const distance = haversineDistance(
+        request.latitude, request.longitude,
+        t.latitude!, t.longitude!
+      );
+
+      // Use custom price if available for this category
+      const techService = t.services.find(s => s.categoryId === request.categoryId);
+      const price = techService?.customPrice ?? t.basePrice;
+
+      return {
+        id: t.id,
+        userId: t.userId,
+        name: t.user.name,
+        bio: t.bio,
+        rating: t.rating,
+        totalReviews: t.totalReviews,
+        basePrice: price,
+        distanceKm: distance,
+        serviceCategories: t.services.map(s => s.category.name),
+      };
+    });
+
+    // Sort by rating desc, then distance asc, limit 3
+    return results
+      .sort((a, b) => b.rating - a.rating || a.distanceKm - b.distanceKm)
+      .slice(0, 3);
+  }
+}

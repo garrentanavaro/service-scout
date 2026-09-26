@@ -1,8 +1,14 @@
 import express from 'express';
 import cors from 'cors';
+import path from 'path';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import authRoutes from './routes/auth.routes';
+import categoryRoutes from './routes/category.routes';
+import repairRequestRoutes from './routes/repairRequest.routes';
+import bookingRoutes from './routes/booking.routes';
+import technicianRoutes from './routes/technician.routes';
+import uploadRoutes from './routes/upload.routes';
 import { errorHandler } from './middleware/error.middleware';
 
 dotenv.config();
@@ -14,12 +20,19 @@ const port = process.env.PORT || 4000;
 app.use(cors());
 app.use(express.json());
 
+// Serve uploaded photos as static files
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+
 // Routes
 app.use('/auth', authRoutes);
+app.use('/categories', categoryRoutes);
+app.use('/repair-requests', repairRequestRoutes);
+app.use('/bookings', bookingRoutes);
+app.use('/technicians', technicianRoutes);
+app.use('/upload', uploadRoutes);
 
 app.get('/health', async (req, res) => {
   try {
-    // Test DB connection
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: 'Backend OK', db: 'Connected' });
   } catch (error) {
@@ -27,7 +40,6 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// Error handling middleware
 app.use(errorHandler);
 
 app.listen(port, () => {

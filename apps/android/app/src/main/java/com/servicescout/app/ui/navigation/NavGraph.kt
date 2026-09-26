@@ -1,21 +1,28 @@
 package com.servicescout.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.servicescout.app.ui.auth.*
-import com.servicescout.app.ui.customer.CustomerHomeScreen
-import com.servicescout.app.ui.technician.TechnicianHomeScreen
+import androidx.navigation.navArgument
+import com.servicescout.app.data.model.ServiceCategory
+import com.servicescout.app.data.model.TechnicianMatch
 import com.servicescout.app.ui.admin.AdminHomeScreen
+import com.servicescout.app.ui.auth.*
+import com.servicescout.app.ui.customer.*
+import com.servicescout.app.ui.technician.TechnicianHomeScreen
+import kotlinx.serialization.json.Json
 
 @Composable
 fun ServiceScoutNavGraph() {
     val navController = rememberNavController()
+    val json = remember { Json { ignoreUnknownKeys = true } }
 
     NavHost(navController = navController, startDestination = "splash") {
-        
+
         composable("splash") {
             val viewModel: AuthViewModel = hiltViewModel()
             SplashScreen(
@@ -27,57 +34,123 @@ fun ServiceScoutNavGraph() {
                 onNavigateToAdminHome = { navController.navigate("admin_home") { popUpTo("splash") { inclusive = true } } }
             )
         }
-        
+
         composable("onboarding") {
             val viewModel: AuthViewModel = hiltViewModel()
-            OnboardingScreen(
-                viewModel = viewModel,
-                onFinishOnboarding = { navController.navigate("login") { popUpTo("onboarding") { inclusive = true } } }
-            )
+            OnboardingScreen(viewModel = viewModel, onFinishOnboarding = {
+                navController.navigate("login") { popUpTo("onboarding") { inclusive = true } }
+            })
         }
-        
+
         composable("login") {
             val viewModel: AuthViewModel = hiltViewModel()
             LoginScreen(
                 viewModel = viewModel,
                 onNavigateToRegister = { navController.navigate("register") },
                 onLoginSuccess = { role ->
-                    val dest = when(role) {
-                        "CUSTOMER" -> "customer_home"
-                        "TECHNICIAN" -> "technician_home"
-                        else -> "admin_home"
-                    }
+                    val dest = when (role) { "CUSTOMER" -> "customer_home"; "TECHNICIAN" -> "technician_home"; else -> "admin_home" }
                     navController.navigate(dest) { popUpTo("login") { inclusive = true } }
                 }
             )
         }
-        
+
         composable("register") {
             val viewModel: AuthViewModel = hiltViewModel()
             RegisterScreen(
                 viewModel = viewModel,
                 onNavigateToLogin = { navController.popBackStack() },
                 onRegisterSuccess = { role ->
-                    val dest = when(role) {
-                        "CUSTOMER" -> "customer_home"
-                        "TECHNICIAN" -> "technician_home"
-                        else -> "admin_home"
-                    }
-                    navController.navigate(dest) { popUpTo("login") { inclusive = true } } // Clear login from backstack
+                    val dest = when (role) { "CUSTOMER" -> "customer_home"; "TECHNICIAN" -> "technician_home"; else -> "admin_home" }
+                    navController.navigate(dest) { popUpTo("login") { inclusive = true } }
                 }
             )
         }
 
         composable("customer_home") {
-            val viewModel: AuthViewModel = hiltViewModel()
-            CustomerHomeScreen(onLogout = { viewModel.logout { navController.navigate("login") { popUpTo(0) } } })
+            val authViewModel: AuthViewModel = hiltViewModel()
+            CustomerHomeScreen(
+                onCategorySelected = { cat ->
+                    val catJson = java.net.URLEncoder.encode(json.encodeToString(ServiceCategory.serializer(), cat), "UTF-8")
+                    navController.navigate("repair_request/$catJson")
+                },
+                onLogout = { authViewModel.logout { navController.navigate("login") { popUpTo(0) } } }
+            )
         }
-        
+
+        composable("repair_request/{categoryJson}", arguments = listOf(navArgument("categoryJson") { type = NavType.StringType })) { backStackEntry ->
+            val catJson = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("categoryJson") ?: "", "UTF-8")
+            val category = json.decodeFromString(ServiceCategory.serializer(), catJson)
+            RepairRequestScreen(
+                category = category,
+                onBack = { navController.popBackStack() },
+                onSuccess = { requestId -> navController.navigate("matching/$requestId") { popUpTo("customer_home") } }
+            )
+        }
+
+        composable("matching/{requestId}", arguments = listOf(navArgument("requestId") { type = NavType.StringType })) { backStackEntry ->
+            val requestId = backStackEntry.arguments?.getString("requestId") ?: ""
+            MatchingScreen(
+                requestId = requestId,
+                onBack = { navController.popBackStack() },
+                onTechnicianSelected = { match ->
+                    val matchJson = java.net.URLEncoder.encode(json.encodeToString(TechnicianMatch.serializer(), match), "UTF-8")
+                    navController.navigate("technician_detail/$requestId/$matchJson")
+                }
+            )
+        }
+
+        composable("technician_detail/{requestId}/{matchJson}",
+            arguments = listOf(
+                navArgument("requestId") { type = NavType.StringType },
+                navArgument("matchJson") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val requestId = backStackEntry.arguments?.getString("requestId") ?: ""
+            val matchJson = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("matchJson") ?: "", "UTF-8")
+            val match = json.decodeFromString(TechnicianMatch.serializer(), matchJson)
+            TechnicianDetailScreen(
+                match = match,
+                requestId = requestId,
+                onBack = { navController.popBackStack() },
+                onBook = {
+                    val matchEncoded = java.net.URLEncoder.encode(matchJson, "UTF-8")
+                    navController.navigate("booking/$requestId/$matchEncoded")
+                }
+            )
+        }
+
+        composable("booking/{requestId}/{matchJson}",
+            arguments = listOf(
+                navArgument("requestId") { type = NavType.StringType },
+                navArgument("matchJson") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val requestId = backStackEntry.arguments?.getString("requestId") ?: ""
+            val matchJson = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("matchJson") ?: "", "UTF-8")
+            val match = json.decodeFromString(TechnicianMatch.serializer(), matchJson)
+            BookingScreen(
+                match = match,
+                requestId = requestId,
+                onBack = { navController.popBackStack() },
+                onConfirmed = { navController.navigate("booking_confirmation") { popUpTo("customer_home") } }
+            )
+        }
+
+        composable("booking_confirmation") {
+            BookingConfirmationScreen(
+                onGoHome = { navController.navigate("customer_home") { popUpTo(0) } }
+            )
+        }
+
+        composable("booking_history") {
+            BookingHistoryScreen(onBack = { navController.popBackStack() })
+        }
+
         composable("technician_home") {
             val viewModel: AuthViewModel = hiltViewModel()
             TechnicianHomeScreen(onLogout = { viewModel.logout { navController.navigate("login") { popUpTo(0) } } })
         }
-        
+
         composable("admin_home") {
             val viewModel: AuthViewModel = hiltViewModel()
             AdminHomeScreen(onLogout = { viewModel.logout { navController.navigate("login") { popUpTo(0) } } })
