@@ -8,6 +8,7 @@ import categoryRoutes from './routes/category.routes';
 import repairRequestRoutes from './routes/repairRequest.routes';
 import bookingRoutes from './routes/booking.routes';
 import technicianRoutes from './routes/technician.routes';
+import technicianDashboardRoutes from './routes/technicianDashboard.routes';
 import uploadRoutes from './routes/upload.routes';
 import { errorHandler } from './middleware/error.middleware';
 
@@ -28,7 +29,8 @@ app.use('/auth', authRoutes);
 app.use('/categories', categoryRoutes);
 app.use('/repair-requests', repairRequestRoutes);
 app.use('/bookings', bookingRoutes);
-app.use('/technicians', technicianRoutes);
+app.use('/technician', technicianDashboardRoutes); // TECHNICIAN-only dashboard (Phase 4)
+app.use('/technicians', technicianRoutes);         // Public technician matching (Phase 3)
 app.use('/upload', uploadRoutes);
 
 app.get('/health', async (req, res) => {
@@ -42,6 +44,6 @@ app.get('/health', async (req, res) => {
 
 app.use(errorHandler);
 
-app.listen(port, () => {
-  console.log(`Server is running on port ${port}`);
+app.listen(Number(port), '0.0.0.0', () => {
+  console.log(`Server is running on port ${port} (0.0.0.0)`);
 });

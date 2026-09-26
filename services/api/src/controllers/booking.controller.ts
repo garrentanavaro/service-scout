@@ -23,4 +23,62 @@ export class BookingController {
       res.json(result);
     } catch (error) { next(error); }
   }
+
+  static async cancel(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.cancel(req.user.id, req.params.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  // TECHNICIAN ACTIONS
+  static async accept(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.accept(req.user.id, req.params.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async decline(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.decline(req.user.id, req.params.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async proposeTime(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.proposeTime(req.user.id, req.params.id, req.body.proposedAt);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async start(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.start(req.user.id, req.params.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async complete(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.complete(req.user.id, req.params.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  // CUSTOMER ACTIONS
+  static async acceptProposal(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.acceptProposal(req.user.id, req.params.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async rejectProposal(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.rejectProposal(req.user.id, req.params.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
 }

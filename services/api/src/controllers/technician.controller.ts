@@ -2,18 +2,44 @@ import { Request, Response, NextFunction } from 'express';
 import { TechnicianService } from '../services/technician.service';
 
 export class TechnicianController {
-  static async getById(req: Request, res: Response, next: NextFunction) {
+  static async getProfile(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await TechnicianService.getById(req.params.id);
-      if (!result) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Technician not found' } });
+      const result = await TechnicianService.getProfile(req.user.id);
       res.json(result);
     } catch (error) { next(error); }
   }
 
-  static async getReviews(req: Request, res: Response, next: NextFunction) {
+  static async updateProfile(req: Request, res: Response, next: NextFunction) {
     try {
-      const page = parseInt(req.query.page as string) || 1;
-      const result = await TechnicianService.getReviews(req.params.id, page);
+      const result = await TechnicianService.updateProfile(req.user.id, req.body);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async updateAvailability(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await TechnicianService.updateAvailability(req.user.id, req.body.isAvailable);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async getBookings(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await TechnicianService.getBookings(req.user.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async getBookingById(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await TechnicianService.getBookingById(req.user.id, req.params.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async getEarnings(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await TechnicianService.getEarnings(req.user.id);
       res.json(result);
     } catch (error) { next(error); }
   }

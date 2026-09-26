@@ -118,4 +118,26 @@ class BookingViewModel @Inject constructor(
             }
         }
     }
+
+    fun acceptProposal(bookingId: String) {
+        viewModelScope.launch {
+            try {
+                repository.acceptProposal(bookingId)
+                loadBookingHistory()
+            } catch (e: Exception) {
+                _historyState.value = _historyState.value.copy(error = e.message)
+            }
+        }
+    }
+
+    fun rejectProposal(bookingId: String) {
+        viewModelScope.launch {
+            try {
+                repository.rejectProposal(bookingId)
+                loadBookingHistory()
+            } catch (e: Exception) {
+                _historyState.value = _historyState.value.copy(error = e.message)
+            }
+        }
+    }
 }

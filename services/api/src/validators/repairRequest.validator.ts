@@ -19,3 +19,11 @@ export const createBookingSchema = z.object({
     }),
   })
 });
+
+export const proposeTimeSchema = z.object({
+  body: z.object({
+    proposedAt: z.string().datetime().refine(val => new Date(val) > new Date(), {
+      message: 'proposedAt must be in the future',
+    }),
+  })
+});

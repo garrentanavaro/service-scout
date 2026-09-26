@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { BookingController } from '../controllers/booking.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
-import { createBookingSchema } from '../validators/repairRequest.validator';
+import { createBookingSchema, proposeTimeSchema } from '../validators/repairRequest.validator';
 
 const router = Router();
 const validate = (schema: any) => (req: any, res: any, next: any) => {
@@ -10,8 +10,21 @@ const validate = (schema: any) => (req: any, res: any, next: any) => {
   catch (err) { next(err); }
 };
 
+// Customer actions
 router.post('/', authMiddleware, roleMiddleware(['CUSTOMER']), validate(createBookingSchema), BookingController.create);
 router.get('/', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.getOwn);
+router.patch('/:id/cancel', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.cancel);
+router.patch('/:id/accept-proposal', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.acceptProposal);
+router.patch('/:id/reject-proposal', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.rejectProposal);
+
+// Technician actions
+router.patch('/:id/accept', authMiddleware, roleMiddleware(['TECHNICIAN']), BookingController.accept);
+router.patch('/:id/decline', authMiddleware, roleMiddleware(['TECHNICIAN']), BookingController.decline);
+router.patch('/:id/propose-time', authMiddleware, roleMiddleware(['TECHNICIAN']), validate(proposeTimeSchema), BookingController.proposeTime);
+router.patch('/:id/start', authMiddleware, roleMiddleware(['TECHNICIAN']), BookingController.start);
+router.patch('/:id/complete', authMiddleware, roleMiddleware(['TECHNICIAN']), BookingController.complete);
+
+// Shared
 router.get('/:id', authMiddleware, BookingController.getById);
 
 export default router;

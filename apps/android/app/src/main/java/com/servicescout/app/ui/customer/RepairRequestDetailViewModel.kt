@@ -34,4 +34,26 @@ class RepairRequestDetailViewModel @Inject constructor(
             }
         }
     }
+
+    fun acceptProposal(bookingId: String, requestId: String) {
+        viewModelScope.launch {
+            try {
+                repository.acceptProposal(bookingId)
+                load(requestId)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(error = e.message)
+            }
+        }
+    }
+
+    fun rejectProposal(bookingId: String, requestId: String) {
+        viewModelScope.launch {
+            try {
+                repository.rejectProposal(bookingId)
+                load(requestId)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(error = e.message)
+            }
+        }
+    }
 }

@@ -104,10 +104,10 @@ fun RepairRequestDetailScreen(
                                                 Text(booking.proposedAt?.take(16)?.replace("T", " ") ?: "-", fontWeight = FontWeight.Bold)
                                                 Spacer(Modifier.height(8.dp))
                                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    Button(onClick = { /* Phase 4 placeholder */ }, modifier = Modifier.weight(1f)) {
+                                                    Button(onClick = { viewModel.acceptProposal(booking.id, req.id) }, modifier = Modifier.weight(1f)) {
                                                         Text("Accept")
                                                     }
-                                                    OutlinedButton(onClick = { /* Phase 4 placeholder */ }, modifier = Modifier.weight(1f)) {
+                                                    OutlinedButton(onClick = { viewModel.rejectProposal(booking.id, req.id) }, modifier = Modifier.weight(1f)) {
                                                         Text("Reject")
                                                     }
                                                 }

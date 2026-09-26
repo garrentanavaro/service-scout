@@ -56,5 +56,6 @@ object NetworkModule {
     @Provides @Singleton fun provideRepairRequestApi(retrofit: Retrofit): RepairRequestApi = retrofit.create(RepairRequestApi::class.java)
     @Provides @Singleton fun provideBookingApi(retrofit: Retrofit): BookingApi = retrofit.create(BookingApi::class.java)
     @Provides @Singleton fun provideTechnicianApi(retrofit: Retrofit): TechnicianApi = retrofit.create(TechnicianApi::class.java)
+    @Provides @Singleton fun provideTechnicianDashboardApi(retrofit: Retrofit): TechnicianDashboardApi = retrofit.create(TechnicianDashboardApi::class.java)
     @Provides @Singleton fun provideUploadApi(retrofit: Retrofit): UploadApi = retrofit.create(UploadApi::class.java)
 }

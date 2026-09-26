@@ -40,6 +40,10 @@ class CustomerRepository @Inject constructor(
 
     suspend fun getBooking(id: String): Booking = bookingApi.getBooking(id)
 
+    suspend fun acceptProposal(bookingId: String): Booking = bookingApi.acceptProposal(bookingId)
+
+    suspend fun rejectProposal(bookingId: String): Booking = bookingApi.rejectProposal(bookingId)
+
     suspend fun getTechnician(id: String): TechnicianDetail = technicianApi.getTechnician(id)
 
     suspend fun getReviews(technicianId: String): ReviewsResponse =

@@ -13,7 +13,7 @@ import com.servicescout.app.data.model.TechnicianMatch
 import com.servicescout.app.ui.admin.AdminHomeScreen
 import com.servicescout.app.ui.auth.*
 import com.servicescout.app.ui.customer.*
-import com.servicescout.app.ui.technician.TechnicianHomeScreen
+import com.servicescout.app.ui.technician.*
 import kotlinx.serialization.json.Json
 
 @Composable
@@ -30,7 +30,7 @@ fun ServiceScoutNavGraph() {
                 onNavigateToOnboarding = { navController.navigate("onboarding") { popUpTo("splash") { inclusive = true } } },
                 onNavigateToLogin = { navController.navigate("login") { popUpTo("splash") { inclusive = true } } },
                 onNavigateToCustomerHome = { navController.navigate("customer_home") { popUpTo("splash") { inclusive = true } } },
-                onNavigateToTechnicianHome = { navController.navigate("technician_home") { popUpTo("splash") { inclusive = true } } },
+                onNavigateToTechnicianHome = { navController.navigate("tech_home") { popUpTo("splash") { inclusive = true } } },
                 onNavigateToAdminHome = { navController.navigate("admin_home") { popUpTo("splash") { inclusive = true } } }
             )
         }
@@ -48,7 +48,7 @@ fun ServiceScoutNavGraph() {
                 viewModel = viewModel,
                 onNavigateToRegister = { navController.navigate("register") },
                 onLoginSuccess = { role ->
-                    val dest = when (role) { "CUSTOMER" -> "customer_home"; "TECHNICIAN" -> "technician_home"; else -> "admin_home" }
+                    val dest = when (role) { "CUSTOMER" -> "customer_home"; "TECHNICIAN" -> "tech_home"; else -> "admin_home" }
                     navController.navigate(dest) { popUpTo("login") { inclusive = true } }
                 }
             )
@@ -60,7 +60,7 @@ fun ServiceScoutNavGraph() {
                 viewModel = viewModel,
                 onNavigateToLogin = { navController.popBackStack() },
                 onRegisterSuccess = { role ->
-                    val dest = when (role) { "CUSTOMER" -> "customer_home"; "TECHNICIAN" -> "technician_home"; else -> "admin_home" }
+                    val dest = when (role) { "CUSTOMER" -> "customer_home"; "TECHNICIAN" -> "tech_home"; else -> "admin_home" }
                     navController.navigate(dest) { popUpTo("login") { inclusive = true } }
                 }
             )
@@ -165,9 +165,57 @@ fun ServiceScoutNavGraph() {
             )
         }
 
-        composable("technician_home") {
-            val viewModel: AuthViewModel = hiltViewModel()
-            TechnicianHomeScreen(onLogout = { viewModel.logout { navController.navigate("login") { popUpTo(0) } } })
+        composable("tech_home") {
+            val authViewModel: AuthViewModel = hiltViewModel()
+            TechnicianHomeScreen(
+                onRequestSelected = { reqId -> navController.navigate("tech_request_detail/$reqId") },
+                onViewAllRequests = { navController.navigate("tech_request_list") },
+                onViewAllJobs = { navController.navigate("tech_jobs") },
+                onNavigate = { dest -> navController.navigate(dest) { popUpTo(0) } },
+                onLogout = { authViewModel.logout { navController.navigate("login") { popUpTo(0) } } }
+            )
+        }
+
+        composable("tech_jobs") {
+            ActiveJobsScreen(
+                onNavigate = { dest -> navController.navigate(dest) { popUpTo(0) } },
+                onJobSelected = { jobId -> navController.navigate("tech_job_detail/$jobId") }
+            )
+        }
+
+        composable("tech_earnings") {
+            EarningsScreen(
+                onNavigate = { dest -> navController.navigate(dest) { popUpTo(0) } }
+            )
+        }
+
+        composable("tech_profile") {
+            TechnicianProfileScreen(
+                onNavigate = { dest -> navController.navigate(dest) { popUpTo(0) } }
+            )
+        }
+
+        composable("tech_request_list") {
+            com.servicescout.app.ui.technician.RequestListScreen(
+                onBack = { navController.popBackStack() },
+                onRequestSelected = { reqId -> navController.navigate("tech_request_detail/$reqId") }
+            )
+        }
+
+        composable("tech_request_detail/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStackEntry ->
+            val id = backStackEntry.arguments?.getString("id") ?: ""
+            com.servicescout.app.ui.technician.RequestDetailScreen(
+                bookingId = id,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("tech_job_detail/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStackEntry ->
+            val id = backStackEntry.arguments?.getString("id") ?: ""
+            com.servicescout.app.ui.technician.JobDetailScreen(
+                jobId = id,
+                onBack = { navController.popBackStack() }
+            )
         }
 
         composable("admin_home") {

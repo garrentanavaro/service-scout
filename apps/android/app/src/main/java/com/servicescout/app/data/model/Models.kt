@@ -22,7 +22,7 @@ data class RepairRequest(
     val status: String,
     val createdAt: String,
     val updatedAt: String,
-    val category: ServiceCategory? = null,
+    val category: ServiceCategory,
     val bookings: List<Booking>? = null
 )
 
@@ -56,6 +56,11 @@ data class BookingRequest(
 )
 
 @Serializable
+data class ProposeTimeRequest(
+    val proposedAt: String
+)
+
+@Serializable
 data class TechnicianDetail(
     val id: String,
     val userId: String,
@@ -71,8 +76,42 @@ data class TechnicianDetail(
     val services: List<TechnicianServiceItem>? = null
 )
 
+// Used by technician dashboard profile screen
 @Serializable
-data class TechnicianUser(val id: String, val name: String, val email: String, val phone: String? = null)
+data class TechnicianProfile(
+    val id: String,
+    val userId: String,
+    val bio: String? = null,
+    val verificationStatus: String,
+    val serviceAreas: List<String> = emptyList(),
+    val basePrice: Double,
+    val rating: Double,
+    val totalReviews: Int,
+    val isAvailable: Boolean,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val user: TechnicianUser,
+    val services: List<TechnicianServiceItem>? = null
+)
+
+@Serializable
+data class UpdateProfileRequest(
+    val bio: String? = null,
+    val serviceAreas: List<String>? = null,
+    val basePrice: Double? = null,
+    val categoryIds: List<String>? = null
+)
+
+@Serializable
+data class UpdateAvailabilityRequest(val isAvailable: Boolean)
+
+@Serializable
+data class TechnicianUser(
+    val id: String,
+    val name: String,
+    val email: String,
+    val phone: String? = null
+)
 
 @Serializable
 data class TechnicianServiceItem(
@@ -102,6 +141,7 @@ data class ReviewsResponse(
     val totalPages: Int
 )
 
+// Customer-facing Booking (from /bookings)
 @Serializable
 data class Booking(
     val id: String,
@@ -117,6 +157,7 @@ data class Booking(
     val createdAt: String,
     val updatedAt: String,
     val technician: BookingTechnician? = null,
+    val customer: TechnicianUser? = null,
     val repairRequest: BookingRepairRequest? = null
 )
 
@@ -130,7 +171,46 @@ data class BookingTechnician(
 data class BookingRepairRequest(
     val id: String,
     val description: String,
-    val category: ServiceCategory? = null
+    val photoUrl: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val status: String? = null,
+    val category: ServiceCategory,
+    val customer: TechnicianUser? = null
+)
+
+// Technician-facing booking (from /technician/bookings)
+@Serializable
+data class TechnicianBooking(
+    val id: String,
+    val scheduledAt: String,
+    val proposedAt: String? = null,
+    val proposedBy: String? = null,
+    val status: String,
+    val totalPrice: Double,
+    val paymentStatus: String,
+    val createdAt: String,
+    val updatedAt: String,
+    val customer: TechnicianUser,
+    val repairRequest: BookingRepairRequest
+)
+
+// Earnings
+@Serializable
+data class EarningsSummary(
+    val total: Double,
+    val thisMonth: Double,
+    val completedCount: Int,
+    val bookings: List<EarningEntry>
+)
+
+@Serializable
+data class EarningEntry(
+    val id: String,
+    val completedAt: String,
+    val totalPrice: Double,
+    val customerName: String,
+    val categoryName: String
 )
 
 @Serializable

@@ -35,6 +35,15 @@ interface BookingApi {
 
     @GET("bookings/{id}")
     suspend fun getBooking(@Path("id") id: String): Booking
+
+    @PATCH("bookings/{id}/cancel")
+    suspend fun cancelBooking(@Path("id") id: String): Booking
+
+    @PATCH("bookings/{id}/accept-proposal")
+    suspend fun acceptProposal(@Path("id") id: String): Booking
+
+    @PATCH("bookings/{id}/reject-proposal")
+    suspend fun rejectProposal(@Path("id") id: String): Booking
 }
 
 interface TechnicianApi {
@@ -43,6 +52,41 @@ interface TechnicianApi {
 
     @GET("technicians/{id}/reviews")
     suspend fun getReviews(@Path("id") id: String): ReviewsResponse
+}
+
+interface TechnicianDashboardApi {
+    @GET("technician/profile")
+    suspend fun getProfile(): TechnicianProfile
+
+    @PATCH("technician/profile")
+    suspend fun updateProfile(@Body body: UpdateProfileRequest): TechnicianProfile
+
+    @PATCH("technician/availability")
+    suspend fun updateAvailability(@Body body: UpdateAvailabilityRequest): TechnicianProfile
+
+    @GET("technician/bookings")
+    suspend fun getBookings(): List<TechnicianBooking>
+
+    @GET("technician/bookings/{id}")
+    suspend fun getBookingById(@Path("id") id: String): TechnicianBooking
+
+    @GET("technician/earnings")
+    suspend fun getEarnings(): EarningsSummary
+
+    @PATCH("bookings/{id}/accept")
+    suspend fun acceptBooking(@Path("id") id: String): TechnicianBooking
+
+    @PATCH("bookings/{id}/decline")
+    suspend fun declineBooking(@Path("id") id: String): TechnicianBooking
+
+    @PATCH("bookings/{id}/propose-time")
+    suspend fun proposeTime(@Path("id") id: String, @Body body: ProposeTimeRequest): TechnicianBooking
+
+    @PATCH("bookings/{id}/start")
+    suspend fun startJob(@Path("id") id: String): TechnicianBooking
+
+    @PATCH("bookings/{id}/complete")
+    suspend fun completeJob(@Path("id") id: String): TechnicianBooking
 }
 
 interface UploadApi {
