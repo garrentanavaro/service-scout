@@ -1,0 +1,72 @@
+package com.servicescout.app.data.repository
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.servicescout.app.data.remote.AuthApi
+import com.servicescout.app.data.remote.AuthResponse
+import com.servicescout.app.data.remote.LoginRequest
+import com.servicescout.app.data.remote.MeResponse
+import com.servicescout.app.data.remote.RegisterRequest
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class AuthRepository @Inject constructor(
+    private val api: AuthApi,
+    private val dataStore: DataStore<Preferences>
+) {
+    private val AUTH_TOKEN = stringPreferencesKey("auth_token")
+    private val IS_ONBOARDING_DONE = booleanPreferencesKey("is_onboarding_done")
+
+    val authToken: Flow<String?> = dataStore.data.map { preferences ->
+        preferences[AUTH_TOKEN]
+    }
+
+    val isOnboardingDone: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[IS_ONBOARDING_DONE] ?: false
+    }
+
+    suspend fun setOnboardingDone() {
+        dataStore.edit { preferences ->
+            preferences[IS_ONBOARDING_DONE] = true
+        }
+    }
+
+    suspend fun register(request: RegisterRequest): AuthResponse {
+        val response = api.register(request)
+        saveToken(response.token)
+        return response
+    }
+
+    suspend fun login(request: LoginRequest): AuthResponse {
+        val response = api.login(request)
+        saveToken(response.token)
+        return response
+    }
+
+    suspend fun getMe(): MeResponse {
+        return api.getMe()
+    }
+
+    suspend fun logout() {
+        dataStore.edit { preferences ->
+            preferences.remove(AUTH_TOKEN)
+        }
+    }
+
+    private suspend fun saveToken(token: String) {
+        dataStore.edit { preferences ->
+            preferences[AUTH_TOKEN] = token
+        }
+    }
+
+    suspend fun getToken(): String? {
+        return authToken.first()
+    }
+}

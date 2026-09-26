@@ -53,3 +53,5 @@ apps/android/app/debug/
 *.tmp
 *.bak
 setup_phase1.js
+setup_phase2_android.js
+setup_phase2_backend.js
