@@ -22,7 +22,13 @@ export class RepairRequestService {
     return prisma.repairRequest.findMany({
       where: { customerId },
       orderBy: { createdAt: 'desc' },
-      include: { category: true },
+      include: { 
+        category: true,
+        bookings: {
+          include: { technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } } },
+          orderBy: { createdAt: 'desc' }
+        }
+      },
     });
   }
 
@@ -32,7 +38,10 @@ export class RepairRequestService {
       include: {
         category: true,
         customer: { select: { id: true, name: true, email: true } },
-        bookings: { select: { technicianId: true } },
+        bookings: {
+          include: { technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } } },
+          orderBy: { createdAt: 'desc' }
+        },
       },
     });
   }

@@ -22,7 +22,8 @@ data class RepairRequest(
     val status: String,
     val createdAt: String,
     val updatedAt: String,
-    val category: ServiceCategory? = null
+    val category: ServiceCategory? = null,
+    val bookings: List<Booking>? = null
 )
 
 @Serializable
@@ -71,7 +72,7 @@ data class TechnicianDetail(
 )
 
 @Serializable
-data class TechnicianUser(val id: String, val name: String, val email: String)
+data class TechnicianUser(val id: String, val name: String, val email: String, val phone: String? = null)
 
 @Serializable
 data class TechnicianServiceItem(
@@ -108,6 +109,8 @@ data class Booking(
     val customerId: String,
     val technicianId: String,
     val scheduledAt: String,
+    val proposedAt: String? = null,
+    val proposedBy: String? = null,
     val status: String,
     val totalPrice: Double,
     val paymentStatus: String,

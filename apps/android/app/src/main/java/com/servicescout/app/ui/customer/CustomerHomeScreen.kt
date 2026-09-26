@@ -29,17 +29,25 @@ fun categoryIcon(name: String) = when {
 @Composable
 fun CustomerHomeScreen(
     onCategorySelected: (ServiceCategory) -> Unit,
+    onRequestSelected: (String) -> Unit,
+    onHistorySelected: () -> Unit,
     onLogout: () -> Unit
 ) {
     val viewModel: CustomerHomeViewModel = hiltViewModel()
     val authViewModel: AuthViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
 
+    // Refresh when screen is displayed
+    LaunchedEffect(Unit) { viewModel.load() }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("ServiceScout", fontWeight = FontWeight.Bold) },
                 actions = {
+                    IconButton(onClick = onHistorySelected) {
+                        Icon(Icons.Default.History, contentDescription = "Booking History")
+                    }
                     IconButton(onClick = { authViewModel.logout(onLogout) }) {
                         Icon(Icons.Default.Logout, contentDescription = "Logout")
                     }
@@ -50,6 +58,16 @@ fun CustomerHomeScreen(
         if (state.isLoading) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
+            }
+        } else if (state.error != null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Error loading data", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Text(state.error ?: "", color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { viewModel.load() }) { Text("Retry") }
+                }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
@@ -91,17 +109,24 @@ fun CustomerHomeScreen(
                     item { Text("No requests yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 } else {
                     items(state.myRequests.take(5)) { req ->
-                        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { onRequestSelected(req.id) }) {
                             ListItem(
                                 headlineContent = { Text(req.category?.name ?: "Unknown Category") },
                                 supportingContent = { Text(req.description.take(60), maxLines = 1) },
                                 trailingContent = {
-                                    AssistChip(
-                                        onClick = {},
-                                        label = { Text(req.status) }
-                                    )
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        AssistChip(onClick = {}, label = { Text(req.status, style = MaterialTheme.typography.labelSmall) })
+                                        if (!req.bookings.isNullOrEmpty()) {
+                                            Text("Booking: ${req.bookings.first().status}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
                                 }
                             )
+                        }
+                    }
+                    item {
+                        TextButton(onClick = onHistorySelected, modifier = Modifier.fillMaxWidth()) {
+                            Text("View All Bookings")
                         }
                     }
                 }

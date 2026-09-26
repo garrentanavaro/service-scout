@@ -1,24 +1,24 @@
 package com.servicescout.app.ui.customer
 
 import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.data.model.TechnicianMatch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
@@ -36,27 +36,27 @@ fun BookingScreen(
     val viewModel: BookingViewModel = hiltViewModel()
     val bookingState by viewModel.bookingState.collectAsState()
 
-    val timeSlots = listOf("08:00", "10:00", "13:00", "15:00", "17:00")
     var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
-    var selectedTime by remember { mutableStateOf(timeSlots[1]) }
+    var selectedTime by remember { mutableStateOf<LocalTime?>(null) }
 
-    // Track if button has been tapped; only re-enable on Error
+    // Prevent double-tap; re-enable only if API returns error
     var submitted by remember { mutableStateOf(false) }
 
     val dateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
-    val isValid = selectedDate != null
+    val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    val isValid = selectedDate != null && selectedTime != null
 
-    // Re-enable button when API returns an error
     LaunchedEffect(bookingState) {
         when (bookingState) {
             is BookingState.Success -> onConfirmed()
-            is BookingState.Error -> submitted = false  // re-enable so user can fix & retry
+            is BookingState.Error -> submitted = false
             else -> {}
         }
     }
 
+    val cal = Calendar.getInstance()
+
     val datePicker = remember {
-        val cal = Calendar.getInstance()
         DatePickerDialog(
             context,
             { _, y, m, d -> selectedDate = LocalDate.of(y, m + 1, d) },
@@ -64,6 +64,16 @@ fun BookingScreen(
             cal.get(Calendar.MONTH),
             cal.get(Calendar.DAY_OF_MONTH)
         ).apply { datePicker.minDate = System.currentTimeMillis() + 86400000 }
+    }
+
+    val timePicker = remember {
+        TimePickerDialog(
+            context,
+            { _, hour, minute -> selectedTime = LocalTime.of(hour, minute) },
+            cal.get(Calendar.HOUR_OF_DAY),
+            0, // default to top of hour
+            true // 24-hour format
+        )
     }
 
     Scaffold(
@@ -75,6 +85,8 @@ fun BookingScreen(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+
+            // Date picker card
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Select Date", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -87,24 +99,20 @@ fun BookingScreen(
                 }
             }
 
+            // Time picker card
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Select Time", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Column(Modifier.selectableGroup()) {
-                        timeSlots.forEach { slot ->
-                            Row(
-                                Modifier.fillMaxWidth().selectable(selected = selectedTime == slot, onClick = { selectedTime = slot }, role = Role.RadioButton).padding(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(selected = selectedTime == slot, onClick = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(slot)
-                            }
-                        }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { timePicker.show() }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Schedule, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(selectedTime?.format(timeFormatter) ?: "Choose a time")
                     }
                 }
             }
 
+            // Price breakdown
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Price Breakdown", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -113,11 +121,14 @@ fun BookingScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Base price"); Text("Rp ${match.basePrice.toLong()}") }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Service fee (5%)"); Text("Rp ${fee.toLong()}") }
                     HorizontalDivider()
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Total", fontWeight = FontWeight.Bold); Text("Rp ${total.toLong()}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Total", fontWeight = FontWeight.Bold)
+                        Text("Rp ${total.toLong()}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
 
-            // Show parsed error message from backend, not raw HTTP string
+            // Parsed backend error message
             if (bookingState is BookingState.Error) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -136,16 +147,18 @@ fun BookingScreen(
             Button(
                 onClick = {
                     submitted = true
-                    val dt = LocalDateTime.of(selectedDate!!, java.time.LocalTime.of(selectedTime.split(":")[0].toInt(), 0))
+                    val dt = LocalDateTime.of(selectedDate!!, selectedTime!!)
                     val iso = dt.atOffset(ZoneOffset.UTC).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
                     viewModel.createBooking(requestId, match.id, iso)
                 },
-                // Disabled while loading OR after successful first tap (until error resets it)
                 enabled = isValid && bookingState !is BookingState.Loading && !submitted,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (bookingState is BookingState.Loading) CircularProgressIndicator(Modifier.size(24.dp))
-                else Text("Confirm Booking")
+                if (bookingState is BookingState.Loading) {
+                    CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary)
+                } else {
+                    Text("Send Request to Technician")
+                }
             }
         }
     }

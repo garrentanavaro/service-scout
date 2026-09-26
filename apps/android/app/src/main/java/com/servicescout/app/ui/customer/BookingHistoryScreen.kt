@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.customer
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,10 +13,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.servicescout.app.ui.customer.components.BookingStatusChip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BookingHistoryScreen(onBack: () -> Unit) {
+fun BookingHistoryScreen(
+    onBack: () -> Unit,
+    onBookingSelected: (String) -> Unit
+) {
     val viewModel: BookingViewModel = hiltViewModel()
     val state by viewModel.historyState.collectAsState()
 
@@ -35,19 +40,42 @@ fun BookingHistoryScreen(onBack: () -> Unit) {
                 state.bookings.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No bookings yet.") }
                 else -> LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
                     items(state.bookings) { booking ->
-                        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                            ListItem(
-                                headlineContent = { Text(booking.repairRequest?.category?.name ?: "Booking") },
-                                supportingContent = {
-                                    Text("Technician: ${booking.technician?.user?.name ?: "-"}")
-                                },
-                                trailingContent = {
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        AssistChip(onClick = {}, label = { Text(booking.status, style = MaterialTheme.typography.labelSmall) })
-                                        Text("Rp ${booking.totalPrice.toLong()}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { onBookingSelected(booking.repairRequestId) }) {
+                            Column {
+                                ListItem(
+                                    headlineContent = { Text(booking.repairRequest?.category?.name ?: "Booking") },
+                                    supportingContent = {
+                                        Text("Technician: ${booking.technician?.user?.name ?: "-"}\nDate: ${booking.scheduledAt.take(16).replace("T", " ")}")
+                                    },
+                                    trailingContent = {
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            BookingStatusChip(booking.status)
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                "Rp ${booking.totalPrice.toLong()}",
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                )
+                                if (booking.status == "RESCHEDULE_PROPOSED") {
+                                    HorizontalDivider()
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text("Technician proposed a new time:", style = MaterialTheme.typography.bodySmall)
+                                        Text(booking.proposedAt?.take(16)?.replace("T", " ") ?: "-", fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.height(8.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick = { /* Phase 4 placeholder */ }, modifier = Modifier.weight(1f)) {
+                                                Text("Accept")
+                                            }
+                                            OutlinedButton(onClick = { /* Phase 4 placeholder */ }, modifier = Modifier.weight(1f)) {
+                                                Text("Reject")
+                                            }
+                                        }
                                     }
                                 }
-                            )
+                            }
                         }
                     }
                 }

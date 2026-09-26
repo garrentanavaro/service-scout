@@ -34,7 +34,7 @@ export class BookingService {
             customerId,
             technicianId,
             scheduledAt: new Date(scheduledAt),
-            status: 'SCHEDULED',
+            status: 'PENDING_ACCEPTANCE',
             totalPrice,
             paymentStatus: 'PENDING',
           },

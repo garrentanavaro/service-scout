@@ -73,6 +73,12 @@ fun ServiceScoutNavGraph() {
                     val catJson = java.net.URLEncoder.encode(json.encodeToString(ServiceCategory.serializer(), cat), "UTF-8")
                     navController.navigate("repair_request/$catJson")
                 },
+                onRequestSelected = { reqId ->
+                    navController.navigate("repair_request_detail/$reqId")
+                },
+                onHistorySelected = {
+                    navController.navigate("booking_history")
+                },
                 onLogout = { authViewModel.logout { navController.navigate("login") { popUpTo(0) } } }
             )
         }
@@ -84,6 +90,14 @@ fun ServiceScoutNavGraph() {
                 category = category,
                 onBack = { navController.popBackStack() },
                 onSuccess = { requestId -> navController.navigate("matching/$requestId") { popUpTo("customer_home") } }
+            )
+        }
+
+        composable("repair_request_detail/{requestId}", arguments = listOf(navArgument("requestId") { type = NavType.StringType })) { backStackEntry ->
+            val requestId = backStackEntry.arguments?.getString("requestId") ?: ""
+            RepairRequestDetailScreen(
+                requestId = requestId,
+                onBack = { navController.popBackStack() }
             )
         }
 
@@ -143,7 +157,12 @@ fun ServiceScoutNavGraph() {
         }
 
         composable("booking_history") {
-            BookingHistoryScreen(onBack = { navController.popBackStack() })
+            BookingHistoryScreen(
+                onBack = { navController.popBackStack() },
+                onBookingSelected = { requestId -> 
+                    navController.navigate("repair_request_detail/$requestId") 
+                }
+            )
         }
 
         composable("technician_home") {
