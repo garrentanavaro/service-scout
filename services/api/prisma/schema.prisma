@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  TECHNICIAN
+  ADMIN
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RequestStatus {
+  PENDING
+  MATCHED
+  ACCEPTED
+  CANCELLED
+}
+
+enum BookingStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id           String       @id @default(uuid())
+  email        String       @unique
+  phone        String       @unique
+  passwordHash String
+  name         String
+  role         Role
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  technicianProfile Technician?
+  repairRequests    RepairRequest[]
+  bookingsAsCustomer Booking[]      @relation("CustomerBookings")
+  reviewsGiven      Review[]        @relation("CustomerReviews")
+  messagesSent      Message[]
+}
+
+model Technician {
+  id                 String             @id @default(uuid())
+  userId             String             @unique
+  bio                String?
+  verificationStatus VerificationStatus @default(PENDING)
+  serviceAreas       String[]           // Note: Will be moved to a separate table in a later phase
+  basePrice          Float              @default(0)
+  rating             Float              @default(0)
+  totalReviews       Int                @default(0)
+  isAvailable        Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user               User               @relation(fields: [userId], references: [id])
+  services           TechnicianService[]
+  bookings           Booking[]          @relation("TechnicianBookings")
+  reviewsReceived    Review[]           @relation("TechnicianReviews")
+}
+
+model ServiceCategory {
+  id          String              @id @default(uuid())
+  name        String              @unique
+  description String?
+  basePrice   Float
+  
+  technicians TechnicianService[]
+  requests    RepairRequest[]
+}
+
+model TechnicianService {
+  id           String          @id @default(uuid())
+  technicianId String
+  categoryId   String
+  customPrice  Float?
+
+  technician   Technician      @relation(fields: [technicianId], references: [id])
+  category     ServiceCategory @relation(fields: [categoryId], references: [id])
+
+  @@unique([technicianId, categoryId])
+}
+
+model RepairRequest {
+  id          String        @id @default(uuid())
+  customerId  String
+  categoryId  String
+  description String
+  photoUrl    String?
+  latitude    Float         
+  longitude   Float         
+  status      RequestStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  customer    User          @relation(fields: [customerId], references: [id])
+  category    ServiceCategory @relation(fields: [categoryId], references: [id])
+  bookings    Booking[]
+}
+
+model Booking {
+  id              String        @id @default(uuid())
+  repairRequestId String
+  customerId      String
+  technicianId    String
+  scheduledAt     DateTime
+  status          BookingStatus @default(SCHEDULED)
+  totalPrice      Float
+  paymentStatus   PaymentStatus @default(PENDING)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  repairRequest   RepairRequest @relation(fields: [repairRequestId], references: [id])
+  customer        User          @relation("CustomerBookings", fields: [customerId], references: [id])
+  technician      Technician    @relation("TechnicianBookings", fields: [technicianId], references: [id])
+  messages        Message[]
+  review          Review?
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  bookingId String
+  senderId  String
+  content   String
+  createdAt DateTime @default(now())
+
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+  sender    User     @relation(fields: [senderId], references: [id])
+}
+
+model Review {
+  id           String   @id @default(uuid())
+  bookingId    String   @unique
+  customerId   String
+  technicianId String
+  rating       Int      // 1 to 5
+  comment      String?
+  createdAt    DateTime @default(now())
+
+  booking      Booking  @relation(fields: [bookingId], references: [id])
+  customer     User     @relation("CustomerReviews", fields: [customerId], references: [id])
+  technician   Technician @relation("TechnicianReviews", fields: [technicianId], references: [id])
+}
