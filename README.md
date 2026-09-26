@@ -12,14 +12,14 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 
 ## 🚀 Current Status & Features
 
-### ✅ Phase 1 & 2: Core Foundation & Authentication (Completed)
+### ✅ Phase 1 & 2: Core Foundation & Authentication
 - **Database & API**: PostgreSQL schema setup with Prisma ORM. RESTful API infrastructure.
 - **Android Architecture**: Jetpack Compose navigation, Hilt Dependency Injection, and Retrofit setup.
 - **Authentication**: JWT-based Auth.
 - **Role Management**: Support for three distinct user roles (`CUSTOMER`, `TECHNICIAN`, `ADMIN`).
 - **Session Handling**: Token persistence via Android DataStore, auto-login, and secure logout.
 
-### ✅ Phase 3: Customer Core (Completed)
+### ✅ Phase 3: Customer Core
 - **Service Categories**: Public fetching of repair categories (e.g., AC, Washing Machine, Refrigerator) and base prices.
 - **Repair Requests**: Customers can submit a repair request describing their issue, attaching a location (GPS coordinates), and a photo URL.
 - **Smart Technician Matching**: Based on the customer's repair request, the backend algorithm filters approved technicians and ranks them using distance (Haversine formula) and ratings.
@@ -31,15 +31,13 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
   - **My Requests Dashboard**: Displays active and past repair requests.
   - **Booking Details**: Dedicated screens showing status chips (e.g., `Awaiting Confirmation`, `Reschedule Proposed`, `Scheduled`, `In Progress`).
   - **History**: Full historical view of all customer interactions and costs.
-
+### ✅ Phase 4: Technician & Admin Core
+  - **Technician Inbox**: Interface for technicians to view incoming `PENDING_ACCEPTANCE` requests.
+  - **Booking Negotiation**: Allow technicians to Accept, Decline, or Propose a new time (`RESCHEDULE_PROPOSED`).
+  - **Admin Dashboard**: System for administrators to verify technician identities and monitor platform activity.
 ---
 
 ## 🛠️ Upcoming Phases
-
-### 🔜 Phase 4: Technician & Admin Core (Next)
-- **Technician Inbox**: Interface for technicians to view incoming `PENDING_ACCEPTANCE` requests.
-- **Booking Negotiation**: Allow technicians to Accept, Decline, or Propose a new time (`RESCHEDULE_PROPOSED`).
-- **Admin Dashboard**: System for administrators to verify technician identities and monitor platform activity.
 
 ### ⏳ Phase 5: Push Notifications
 - Integration with Firebase Cloud Messaging (FCM) to alert customers and technicians of booking status changes in real-time.
