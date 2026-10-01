@@ -15,7 +15,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.data.model.TechnicianBooking
-import com.servicescout.app.ui.customer.components.BookingStatusChip
+import com.servicescout.app.ui.components.StatusChip
+import com.servicescout.app.ui.components.bookingStatusOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -149,7 +150,7 @@ fun BookingCard(booking: TechnicianBooking, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
-                BookingStatusChip(booking.status)
+                StatusChip(bookingStatusOf(booking.status))
                 Spacer(Modifier.height(4.dp))
                 Text("Rp ${booking.totalPrice.toLong()}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }

@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
  * ServiceScout design tokens ("Coolant + Marigold").
  * Source of truth: CLAUDE_CODE_UI_HANDOFF.md §3.1. Light mode only.
  */
-object SsColors {
+object AppColors {
     // Neutrals
     val Canvas = Color(0xFFF1F3F1)
     val CanvasTop = Color(0xFFF7F8F6)

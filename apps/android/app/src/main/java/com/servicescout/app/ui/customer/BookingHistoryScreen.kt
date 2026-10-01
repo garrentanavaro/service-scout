@@ -13,7 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.servicescout.app.ui.customer.components.BookingStatusChip
+import com.servicescout.app.ui.components.StatusChip
+import com.servicescout.app.ui.components.bookingStatusOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,7 +50,7 @@ fun BookingHistoryScreen(
                                     },
                                     trailingContent = {
                                         Column(horizontalAlignment = Alignment.End) {
-                                            BookingStatusChip(booking.status)
+                                            StatusChip(bookingStatusOf(booking.status))
                                             Spacer(Modifier.height(4.dp))
                                             Text(
                                                 "Rp ${booking.totalPrice.toLong()}",

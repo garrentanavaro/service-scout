@@ -22,7 +22,7 @@ val Newsreader = FontFamily(
 )
 
 /** Type scale from CLAUDE_CODE_UI_HANDOFF.md §3.3. Instrument Sans has no ExtraBold, so ScoreXL is Bold. */
-object SsType {
+object AppType {
     val ScoreXL = TextStyle(
         fontFamily = InstrumentSans, fontWeight = FontWeight.Bold,
         fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-0.01).em,
@@ -47,7 +47,7 @@ object SsType {
         fontFamily = InstrumentSans, fontWeight = FontWeight.Normal,
         fontSize = 15.sp, lineHeight = 21.sp,
     )
-    val BodyMuted = Body.copy(fontSize = 14.sp, lineHeight = 20.sp, color = SsColors.InkSecondary)
+    val BodyMuted = Body.copy(fontSize = 14.sp, lineHeight = 20.sp, color = AppColors.InkSecondary)
     val SphereValue = TextStyle(
         fontFamily = InstrumentSans, fontWeight = FontWeight.Bold,
         fontSize = 20.sp, lineHeight = 22.sp,
@@ -68,19 +68,19 @@ object SsType {
  * (and screens not yet migrated) render in Instrument Sans.
  */
 val Typography = Typography(
-    displayLarge = SsType.ScoreXL,
-    displayMedium = SsType.ScoreXL.copy(fontSize = 36.sp, lineHeight = 40.sp),
-    displaySmall = SsType.ScoreXL.copy(fontSize = 30.sp, lineHeight = 36.sp),
-    headlineLarge = SsType.Title.copy(fontSize = 28.sp, lineHeight = 34.sp),
-    headlineMedium = SsType.Title.copy(fontSize = 24.sp, lineHeight = 30.sp),
-    headlineSmall = SsType.Title.copy(fontSize = 20.sp, lineHeight = 26.sp),
-    titleLarge = SsType.Title.copy(fontSize = 20.sp, lineHeight = 26.sp),
-    titleMedium = SsType.Title,
-    titleSmall = SsType.RowTitle.copy(fontSize = 14.sp, lineHeight = 20.sp),
-    bodyLarge = SsType.Body,
-    bodyMedium = SsType.Body.copy(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = SsType.Label.copy(fontWeight = FontWeight.Normal),
-    labelLarge = SsType.Label.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = SsType.Label,
-    labelSmall = SsType.Micro,
+    displayLarge = AppType.ScoreXL,
+    displayMedium = AppType.ScoreXL.copy(fontSize = 36.sp, lineHeight = 40.sp),
+    displaySmall = AppType.ScoreXL.copy(fontSize = 30.sp, lineHeight = 36.sp),
+    headlineLarge = AppType.Title.copy(fontSize = 28.sp, lineHeight = 34.sp),
+    headlineMedium = AppType.Title.copy(fontSize = 24.sp, lineHeight = 30.sp),
+    headlineSmall = AppType.Title.copy(fontSize = 20.sp, lineHeight = 26.sp),
+    titleLarge = AppType.Title.copy(fontSize = 20.sp, lineHeight = 26.sp),
+    titleMedium = AppType.Title,
+    titleSmall = AppType.RowTitle.copy(fontSize = 14.sp, lineHeight = 20.sp),
+    bodyLarge = AppType.Body,
+    bodyMedium = AppType.Body.copy(fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = AppType.Label.copy(fontWeight = FontWeight.Normal),
+    labelLarge = AppType.Label.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+    labelMedium = AppType.Label,
+    labelSmall = AppType.Micro,
 )

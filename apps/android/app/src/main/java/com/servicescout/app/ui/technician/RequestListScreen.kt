@@ -13,7 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.servicescout.app.ui.customer.components.BookingStatusChip
+import com.servicescout.app.ui.components.StatusChip
+import com.servicescout.app.ui.components.bookingStatusOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,7 +51,7 @@ fun RequestListScreen(
                             Column(Modifier.padding(16.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Text(booking.customer.name, fontWeight = FontWeight.Bold)
-                                    BookingStatusChip(booking.status)
+                                    StatusChip(bookingStatusOf(booking.status))
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(booking.repairRequest.category.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

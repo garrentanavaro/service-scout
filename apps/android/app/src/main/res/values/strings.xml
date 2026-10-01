@@ -1,3 +1,60 @@
 <resources>
     <string name="app_name">ServiceScout</string>
+
+    <!-- Common -->
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="cd_loading">Loading</string>
+    <string name="error_generic_title">Something went wrong</string>
+    <string name="error_generic_body">Check your connection and try again.</string>
+
+    <!-- Status chips (one combined status per request) -->
+    <string name="status_choose_technician">Choose a technician</string>
+    <string name="status_awaiting_confirmation">Awaiting confirmation</string>
+    <string name="status_new_time_proposed">New time proposed</string>
+    <string name="status_scheduled">Scheduled</string>
+    <string name="status_in_progress">In progress</string>
+    <string name="status_completed">Completed</string>
+    <string name="status_declined_by_technician">Declined by technician</string>
+    <string name="status_booking_cancelled">Booking cancelled</string>
+    <string name="status_request_cancelled">Request cancelled</string>
+
+    <!-- Meta chips -->
+    <string name="unit_rupiah">Rp</string>
+    <string name="unit_km">km</string>
+    <string name="cd_rating">Rating</string>
+    <string name="cd_distance">Distance</string>
+    <string name="cd_price">Price</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_requests">Requests</string>
+    <string name="nav_notifications">Notifications</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_jobs">Jobs</string>
+    <string name="nav_earnings">Earnings</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_technicians">Technicians</string>
+    <string name="nav_bookings">Bookings</string>
+    <string name="nav_more">More</string>
+    <string name="fab_new_request">New request</string>
+    <string name="fab_online">Online</string>
+    <string name="fab_offline">Offline</string>
+    <string name="fab_review_next">Review next</string>
+
+    <!-- Creation / input dock -->
+    <string name="dock_placeholder">What needs fixing?</string>
+    <string name="dock_add_photo">Add photo</string>
+    <string name="dock_pin_location">Pin location</string>
+    <string name="dock_location_pinned">Location pinned</string>
+    <string name="dock_submit">Submit</string>
+    <string name="dock_remove_photo">Remove photo</string>
+
+    <!-- Proposal card -->
+    <string name="proposal_title">%1$s suggested a new time</string>
+    <string name="proposal_accept">Accept new time</string>
+    <string name="proposal_keep">Keep my original time</string>
 </resources>
