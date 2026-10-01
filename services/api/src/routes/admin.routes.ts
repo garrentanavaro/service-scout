@@ -1,0 +1,25 @@
+import { Router } from 'express';
+import { AdminController } from '../controllers/admin.controller';
+import { authMiddleware } from '../middleware/auth.middleware';
+import { roleMiddleware } from '../middleware/role.middleware';
+import { verificationSchema, categorySchema } from '../validators/admin.validator';
+
+const router = Router();
+const validate = (schema: any) => (req: any, res: any, next: any) => {
+  try { schema.parse({ body: req.body }); next(); }
+  catch (err) { next(err); }
+};
+
+// All routes require ADMIN auth
+router.use(authMiddleware, roleMiddleware(['ADMIN']));
+
+router.get('/technicians', AdminController.getTechnicians);
+router.patch('/technicians/:id/verification', validate(verificationSchema), AdminController.setVerification);
+router.get('/bookings', AdminController.getBookings);
+router.patch('/bookings/:id/cancel', AdminController.cancelBooking);
+router.get('/categories', AdminController.getCategories);
+router.post('/categories', validate(categorySchema), AdminController.createCategory);
+router.patch('/categories/:id', validate(categorySchema), AdminController.updateCategory);
+router.get('/platform', AdminController.getPlatform);
+
+export default router;

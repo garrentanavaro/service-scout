@@ -62,7 +62,7 @@ export class TechnicianService {
   static async updateProfile(userId: string, data: any) {
     const tech = await this.findOrCreateByUser(userId);
 
-    const { bio, serviceAreas, basePrice, categoryIds } = data;
+    const { bio, serviceAreas, basePrice, categoryIds, latitude, longitude } = data;
 
     // Update base fields
     const updated = await prisma.technician.update({
@@ -70,7 +70,8 @@ export class TechnicianService {
       data: {
         ...(bio !== undefined && { bio }),
         ...(serviceAreas !== undefined && { serviceAreas }),
-        ...(basePrice !== undefined && { basePrice })
+        ...(basePrice !== undefined && { basePrice }),
+        ...(latitude !== undefined && longitude !== undefined && { latitude, longitude })
       }
     });
 

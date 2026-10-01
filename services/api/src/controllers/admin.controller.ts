@@ -1,0 +1,52 @@
+import { Request, Response, NextFunction } from 'express';
+import { AdminService } from '../services/admin.service';
+
+export class AdminController {
+  static async getTechnicians(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.getTechnicians());
+    } catch (error) { next(error); }
+  }
+
+  static async setVerification(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.setVerification(req.params.id, req.body.status));
+    } catch (error) { next(error); }
+  }
+
+  static async getBookings(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.getBookings());
+    } catch (error) { next(error); }
+  }
+
+  static async cancelBooking(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.cancelBooking(req.params.id));
+    } catch (error) { next(error); }
+  }
+
+  static async getCategories(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.getCategories());
+    } catch (error) { next(error); }
+  }
+
+  static async createCategory(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.status(201).json(await AdminService.createCategory(req.body));
+    } catch (error) { next(error); }
+  }
+
+  static async updateCategory(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.updateCategory(req.params.id, req.body));
+    } catch (error) { next(error); }
+  }
+
+  static async getPlatform(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.getPlatform());
+    } catch (error) { next(error); }
+  }
+}

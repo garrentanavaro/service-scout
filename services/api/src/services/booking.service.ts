@@ -3,7 +3,7 @@ const prisma = new PrismaClient();
 
 const SERVICE_FEE_RATE = 0.05; // 5%
 
-const bookingInclude = {
+export const bookingInclude = {
   technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } },
   customer: { select: { id: true, name: true, email: true, phone: true } },
   repairRequest: { include: { category: true } },

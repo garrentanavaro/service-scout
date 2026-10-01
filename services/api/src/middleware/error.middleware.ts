@@ -13,7 +13,7 @@ export const errorHandler = (err: any, req: Request, res: Response, next: NextFu
     return res.status(401).json({ error: { code: err.code, message: err.message || 'Invalid credentials' } });
   }
 
-  if (err.code === 'EMAIL_TAKEN' || err.code === 'PHONE_TAKEN') {
+  if (err.code === 'EMAIL_TAKEN' || err.code === 'PHONE_TAKEN' || err.code === 'CONFLICT') {
     return res.status(409).json({ error: { code: err.code, message: err.message || 'Conflict' } });
   }
   
