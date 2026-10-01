@@ -26,7 +26,7 @@ ServiceScout connects homeowners in Jakarta with verified appliance repair techn
 |---|---|
 | **Customer** | Describes a problem, gets matched with up to 3 technicians, picks one and proposes a visit time, and follows the job until it is done. |
 | **Technician** | Goes online to receive requests, accepts, declines or proposes another time, then starts and completes the job. Sees earnings. |
-| **Admin** | Verifies new technicians, watches all bookings, and manages service categories. The admin screens currently run on sample data (see [§11](#11-known-gaps-and-gotchas)). |
+| **Admin** | Verifies new technicians, watches all bookings (and cancels stuck ones), and manages service categories. |
 
 The booking is a negotiation, not an instant lock: the customer proposes a time, and the technician has to accept it (or counter with a new time) before the job is scheduled.
 
@@ -163,7 +163,7 @@ erDiagram
         datetime scheduledAt
         datetime proposedAt "technician's counter-offer"
         string proposedBy
-        Role cancelledBy "CUSTOMER | TECHNICIAN, set when cancelled"
+        Role cancelledBy "CUSTOMER | TECHNICIAN | ADMIN, set when cancelled"
         BookingStatus status
         float totalPrice
         PaymentStatus paymentStatus
@@ -250,15 +250,16 @@ stateDiagram-v2
     PENDING_ACCEPTANCE --> RESCHEDULE_PROPOSED: technician proposes a time
     RESCHEDULE_PROPOSED --> SCHEDULED: customer accepts proposal
     RESCHEDULE_PROPOSED --> PENDING_ACCEPTANCE: customer keeps original time
-    PENDING_ACCEPTANCE --> CANCELLED: technician declines\nor customer cancels
-    RESCHEDULE_PROPOSED --> CANCELLED: customer cancels
+    PENDING_ACCEPTANCE --> CANCELLED: technician declines\nor customer/admin cancels
+    RESCHEDULE_PROPOSED --> CANCELLED: customer/admin cancels
+    SCHEDULED --> CANCELLED: admin cancels
     SCHEDULED --> IN_PROGRESS: technician starts
     IN_PROGRESS --> COMPLETED: technician completes
     COMPLETED --> [*]
     CANCELLED --> [*]
 ```
 
-Every transition is checked in `booking.service.ts`. For example, `accept` throws `BAD_REQUEST` unless the booking is `PENDING_ACCEPTANCE`, and every technician action checks that the booking belongs to that technician. A cancelled booking records who cancelled it in `cancelledBy`, and both kinds of cancel reopen the request.
+Every transition is checked in `booking.service.ts`. For example, `accept` throws `BAD_REQUEST` unless the booking is `PENDING_ACCEPTANCE`, and every technician action checks that the booking belongs to that technician. A cancelled booking records who cancelled it in `cancelledBy` (`CUSTOMER`, `TECHNICIAN` or `ADMIN`), and every cancel reopens the request.
 
 ### Repair request status (backend enum `RequestStatus`)
 
@@ -282,7 +283,7 @@ Users never see raw enums. `ui/components/Status.kt` combines the request status
 | In progress | Latest booking `IN_PROGRESS` |
 | Completed | Latest booking `COMPLETED` |
 | Declined by technician | Latest booking `CANCELLED` with `cancelledBy = TECHNICIAN` |
-| Booking cancelled | Latest booking `CANCELLED` with `cancelledBy = CUSTOMER` |
+| Booking cancelled | Latest booking `CANCELLED` with `cancelledBy = CUSTOMER` or `ADMIN` |
 | Request cancelled | Request `CANCELLED` |
 
 There is no `DECLINED` value in the database; `cancelledBy` tells the two kinds of cancel apart. Bookings cancelled before that column existed have it empty, and fall back to the old rule: request back to `PENDING` = declined, request still `MATCHED` = cancelled by the customer.
@@ -316,7 +317,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | `INVALID_CREDENTIALS`, `UNAUTHORIZED` | 401 |
 | `FORBIDDEN` | 403 |
 | `NOT_FOUND` | 404 |
-| `EMAIL_TAKEN`, `PHONE_TAKEN` | 409 |
+| `EMAIL_TAKEN`, `PHONE_TAKEN`, `CONFLICT` | 409 |
 | anything else | 500 |
 
 ### Endpoints
@@ -348,11 +349,19 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/technicians/:id` | logged in | Public profile of an approved technician (name only, no email or phone) |
 | GET | `/technicians/:id/reviews` | logged in | Reviews, newest first (`?page=1&limit=10`) |
 | GET | `/technician/profile` | technician | Own profile with services |
-| PATCH | `/technician/profile` | technician | Update bio, service areas, base price, categories |
+| PATCH | `/technician/profile` | technician | Update bio, service areas, base price, categories, and work location (`latitude` + `longitude`, sent together) |
 | PATCH | `/technician/availability` | technician | Go online/offline |
 | GET | `/technician/bookings` | technician | All own bookings |
 | GET | `/technician/bookings/:id` | technician | One own booking |
 | GET | `/technician/earnings` | technician | Totals for all time and this month, plus the list of completed jobs |
+| GET | `/admin/technicians` | admin | All technicians with services, prices, location flag and jobs done |
+| PATCH | `/admin/technicians/:id/verification` | admin | Set `PENDING`, `APPROVED` or `REJECTED` (anything but approved also forces offline) |
+| GET | `/admin/bookings` | admin | All bookings, newest scheduled first |
+| PATCH | `/admin/bookings/:id/cancel` | admin | Cancel a `PENDING_ACCEPTANCE`, `RESCHEDULE_PROPOSED` or `SCHEDULED` booking (reopens the request) |
+| GET | `/admin/categories` | admin | Categories with the number of approved technicians offering each |
+| POST | `/admin/categories` | admin | Create a category (names are unique, case-insensitive → 409) |
+| PATCH | `/admin/categories/:id` | admin | Edit name, description, base price |
+| GET | `/admin/platform` | admin | Counts of customers, approved technicians and categories |
 
 Mind the two prefixes: `/technicians/...` (plural) is the public, customer-facing profile; `/technician/...` (singular) is the logged-in technician's own dashboard.
 
@@ -393,9 +402,9 @@ Screen (Composable)  ── user events ──▶  ViewModel  ──▶  Reposit
 |---|---|
 | `MainActivity.kt`, `ServiceScoutApp.kt` | Entry point (edge-to-edge, status bar scrim) and the Hilt application class |
 | `data/model/Models.kt` | All API data classes (`RepairRequest`, `Booking`, `TechnicianMatch`, `TechnicianBooking`, `EarningsSummary`…) |
-| `data/remote/` | Retrofit interfaces (`AuthApi`, `CustomerApi.kt` holds the rest) and `AuthInterceptor` |
-| `data/repository/` | `AuthRepository`, `CustomerRepository`, `TechnicianRepository`, `AdminRepository` (interface + `FakeAdminRepository`) |
-| `di/` | `NetworkModule` (Retrofit, OkHttp, DataStore, base URL) and `AdminModule` (binds the fake admin repository) |
+| `data/remote/` | Retrofit interfaces (`AuthApi`, `AdminApi`, `CustomerApi.kt` holds the rest) and `AuthInterceptor` |
+| `data/repository/` | `AuthRepository`, `CustomerRepository`, `TechnicianRepository`, `AdminRepository` (interface), `ApiAdminRepository` (real API) and `FakeAdminRepository` (sample data for previews and offline demos) |
+| `di/` | `NetworkModule` (Retrofit, OkHttp, DataStore, base URL) and `AdminModule` (binds `ApiAdminRepository`; swap in the fake one to demo without a backend) |
 | `ui/theme/` | Design tokens: `Color.kt` (`AppColors`), `Type.kt` (`AppType`), `Shape.kt` (`AppShapes`, `AppSpacing`, shadows), `Theme.kt` |
 | `ui/components/` | Reusable UI: buttons, inputs, chips, spheres, cards, bottom nav, sheets, empty/error/loading states, `Status.kt` |
 | `ui/util/` | `Formatters` (Rupiah, dates, UTC conversion), `Geo` (client-side distance), `Motion` (durations, easing, reduced motion) |
@@ -501,7 +510,9 @@ The short version (full commands in the [README](../README.md)):
 
 - To test the whole loop, log in as the customer and book the seed technician, then log out and log in as the technician to accept it.
 - The seed technician must be **online** to appear in matches. If matches are empty, log in as the technician and tap the center button.
-- `prisma studio` (`npx prisma studio` in `services/api`) gives you a browser view of the database. Use it to approve a newly registered technician and give them a location, since there is no admin API yet.
+- `prisma studio` (`npx prisma studio` in `services/api`) gives you a browser view of the database.
+- **To onboard a new technician end to end:** register as a technician, then log in as the admin and approve them (Review next). Back as the technician, tap **Set location** on Home (or **Use my location** in Profile), pick categories, and go online.
+- On the emulator, set a GPS position first (Extended controls → Location, or `adb emu geo fix <lng> <lat>`). The app waits up to 10 s for a fresh fix, then uses the last known one.
 - Apply new migrations with `npx prisma migrate deploy`. It only runs pending migrations and never resets the database (`migrate dev` may offer a reset if it detects drift).
 - Never delete the Docker volume `servicescout_pgdata` unless you want to lose all local data.
 
@@ -513,11 +524,10 @@ These are verified against the current code. Most are backend work that the new 
 
 **Missing backend features**
 
-- **No admin API.** The admin screens use `FakeAdminRepository` (in-memory sample data, reset on app restart). When the API exists, write a real `AdminRepository` implementation and change the binding in `di/AdminModule.kt`. No screen code needs to change.
-- **New technicians can't be approved or located from the app.** Registering creates a `PENDING`, offline profile with no location, and matching needs `APPROVED`, online and a location. Until the admin API and location editing exist, set these in the database (e.g. `npx prisma studio`).
 - **Admins can only be created by the seed.** The register validator allows `CUSTOMER` and `TECHNICIAN` only.
 - **No writing reviews, no chat, no payments**, although the tables exist. The Chat button and Help/Users rows show "Soon".
-- **No editing of work location or ID document upload** for technicians.
+- **No ID document upload** for technicians, and no list of users for admins (AD7 shows "Soon").
+- **Work location comes from the phone's GPS only.** There's no map picker, so a technician sets it while at their base.
 
 **Logic quirks**
 

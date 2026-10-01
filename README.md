@@ -37,7 +37,8 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
   - **Technician Inbox**: Interface for technicians to view incoming `PENDING_ACCEPTANCE` requests.
   - **Booking Negotiation**: Allow technicians to Accept, Decline, or Propose a new time (`RESCHEDULE_PROPOSED`).
   - **Availability**: Technicians go Online/Offline from the center button in the bottom nav.
-  - **Admin Dashboard**: Screens for verifying technicians, monitoring bookings, and managing categories. *These run on in-app sample data (`FakeAdminRepository`) until the admin API exists.*
+  - **Admin Dashboard**: Verify technicians, monitor and cancel bookings, and manage categories, backed by the `/admin` API.
+  - **Work location**: Technicians set their location from the phone's GPS, which matching uses for distance.
 
 ### ✅ UI Redesign (Figma v1)
 The whole Android app now follows the ServiceScout design system (`DESIGN.md` in the project root, frames in `docs/design/frames`).
@@ -59,9 +60,7 @@ The whole Android app now follows the ServiceScout design system (`DESIGN.md` in
 - Post-service rating and review system.
 
 ### ⏳ Backend gaps for the new UI
-- Admin API: technician verification, all bookings, and category management.
-- Approving technicians and setting their location from the app (today: directly in the database).
-- Editing a technician's work location.
+- Admin list of users (AD7).
 - ID document upload.
 - In-app chat. The Chat button currently shows "Soon".
 
