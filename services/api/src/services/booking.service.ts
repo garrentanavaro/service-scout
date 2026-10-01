@@ -20,9 +20,17 @@ export class BookingService {
 
     const technician = await prisma.technician.findUnique({ where: { id: technicianId } });
     if (!technician) throw { code: 'NOT_FOUND', message: 'Technician not found' };
+    if (technician.verificationStatus !== 'APPROVED') throw { code: 'BAD_REQUEST', message: 'Technician is not verified' };
 
-    const serviceFee = technician.basePrice * SERVICE_FEE_RATE;
-    const totalPrice = technician.basePrice + serviceFee;
+    // Same price the customer saw in the matches: the category's custom price, else the base price
+    const techService = await prisma.technicianService.findUnique({
+      where: { technicianId_categoryId: { technicianId, categoryId: repairRequest.categoryId } },
+    });
+    if (!techService) throw { code: 'BAD_REQUEST', message: 'Technician does not offer this service' };
+    const servicePrice = techService.customPrice ?? technician.basePrice;
+
+    const serviceFee = servicePrice * SERVICE_FEE_RATE;
+    const totalPrice = servicePrice + serviceFee;
 
     try {
       const [booking] = await prisma.$transaction([
@@ -72,11 +80,20 @@ export class BookingService {
     if (!['PENDING_ACCEPTANCE', 'RESCHEDULE_PROPOSED'].includes(booking.status)) {
       throw { code: 'BAD_REQUEST', message: 'Booking cannot be cancelled at this stage' };
     }
-    return prisma.booking.update({
-      where: { id: bookingId },
-      data: { status: 'CANCELLED' },
-      include: bookingInclude
-    });
+
+    // Reopen the request so the customer can book someone else or cancel it
+    const [updated] = await prisma.$transaction([
+      prisma.booking.update({
+        where: { id: bookingId },
+        data: { status: 'CANCELLED', cancelledBy: 'CUSTOMER' },
+        include: bookingInclude
+      }),
+      prisma.repairRequest.update({
+        where: { id: booking.repairRequestId },
+        data: { status: 'PENDING' }
+      })
+    ]);
+    return updated;
   }
 
   // TECHNICIAN ACTIONS
@@ -108,7 +125,7 @@ export class BookingService {
     const [updated] = await prisma.$transaction([
       prisma.booking.update({
         where: { id: bookingId },
-        data: { status: 'CANCELLED' },
+        data: { status: 'CANCELLED', cancelledBy: 'TECHNICIAN' },
         include: bookingInclude
       }),
       prisma.repairRequest.update({

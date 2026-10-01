@@ -18,8 +18,12 @@ export class AuthService {
 
     const passwordHash = await hashPassword(password);
 
+    // Technicians get their profile row right away (PENDING verification, offline)
     const user = await prisma.user.create({
-      data: { email, phone, passwordHash, name, role },
+      data: {
+        email, phone, passwordHash, name, role,
+        ...(role === Role.TECHNICIAN && { technicianProfile: { create: {} } }),
+      },
     });
 
     const token = generateToken({ userId: user.id, role: user.role });

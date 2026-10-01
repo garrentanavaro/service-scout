@@ -25,6 +25,9 @@ services/api/prisma/*.db
 services/api/prisma/*.db-journal
 services/api/prisma/migrations/dev.db*
 
+# User uploads (repair photos saved by the API)
+services/api/uploads/
+
 # OS
 .DS_Store
 Thumbs.db

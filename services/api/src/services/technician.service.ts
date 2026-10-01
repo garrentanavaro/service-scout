@@ -2,14 +2,31 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 export class TechnicianService {
+  /**
+   * The technician row for a TECHNICIAN user. Accounts registered before profiles were
+   * created at sign-up have none, so one is created on first use (PENDING, offline).
+   */
+  private static async findOrCreateByUser(userId: string) {
+    const existing = await prisma.technician.findUnique({ where: { userId } });
+    if (existing) return existing;
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.role !== 'TECHNICIAN') throw { code: 'NOT_FOUND', message: 'Technician profile not found' };
+    return prisma.technician.create({ data: { userId } });
+  }
+
+  // Public profile: only approved technicians, and no contact details
   static async getById(id: string) {
-    return prisma.technician.findUnique({
+    const tech = await prisma.technician.findUnique({
       where: { id },
       include: {
-        user: { select: { id: true, name: true, email: true } },
+        user: { select: { id: true, name: true } },
         services: { include: { category: true } }
       }
     });
+    if (!tech || tech.verificationStatus !== 'APPROVED') {
+      throw { code: 'NOT_FOUND', message: 'Technician not found' };
+    }
+    return tech;
   }
 
   static async getReviews(technicianId: string, page = 1, limit = 10) {
@@ -30,6 +47,7 @@ export class TechnicianService {
   }
 
   static async getProfile(userId: string) {
+    await this.findOrCreateByUser(userId);
     const tech = await prisma.technician.findUnique({
       where: { userId },
       include: {
@@ -42,8 +60,7 @@ export class TechnicianService {
   }
 
   static async updateProfile(userId: string, data: any) {
-    const tech = await prisma.technician.findUnique({ where: { userId } });
-    if (!tech) throw { code: 'NOT_FOUND', message: 'Technician profile not found' };
+    const tech = await this.findOrCreateByUser(userId);
 
     const { bio, serviceAreas, basePrice, categoryIds } = data;
 
@@ -74,8 +91,7 @@ export class TechnicianService {
   }
 
   static async updateAvailability(userId: string, isAvailable: boolean) {
-    const tech = await prisma.technician.findUnique({ where: { userId } });
-    if (!tech) throw { code: 'NOT_FOUND', message: 'Technician profile not found' };
+    const tech = await this.findOrCreateByUser(userId);
 
     return prisma.technician.update({
       where: { id: tech.id },
@@ -88,8 +104,7 @@ export class TechnicianService {
   }
 
   static async getBookings(userId: string) {
-    const tech = await prisma.technician.findUnique({ where: { userId } });
-    if (!tech) throw { code: 'NOT_FOUND', message: 'Technician profile not found' };
+    const tech = await this.findOrCreateByUser(userId);
 
     return prisma.booking.findMany({
       where: { technicianId: tech.id },
@@ -102,8 +117,7 @@ export class TechnicianService {
   }
 
   static async getBookingById(userId: string, bookingId: string) {
-    const tech = await prisma.technician.findUnique({ where: { userId } });
-    if (!tech) throw { code: 'NOT_FOUND', message: 'Technician profile not found' };
+    const tech = await this.findOrCreateByUser(userId);
 
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
@@ -120,8 +134,7 @@ export class TechnicianService {
   }
 
   static async getEarnings(userId: string) {
-    const tech = await prisma.technician.findUnique({ where: { userId } });
-    if (!tech) throw { code: 'NOT_FOUND', message: 'Technician profile not found' };
+    const tech = await this.findOrCreateByUser(userId);
 
     const completedBookings = await prisma.booking.findMany({
       where: { technicianId: tech.id, status: 'COMPLETED' },

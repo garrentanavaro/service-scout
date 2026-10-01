@@ -57,10 +57,16 @@ export class RepairRequestService {
   static async getMatches(id: string, customerId: string) {
     const request = await prisma.repairRequest.findUnique({
       where: { id },
-      include: { category: true },
+      include: {
+        category: true,
+        bookings: { where: { status: 'CANCELLED', cancelledBy: 'TECHNICIAN' }, select: { technicianId: true } },
+      },
     });
     if (!request) throw { code: 'NOT_FOUND', message: 'Repair request not found' };
     if (request.customerId !== customerId) throw { code: 'FORBIDDEN', message: 'Not your request' };
+
+    // Technicians who already declined this request aren't suggested again
+    const declinedBy = new Set(request.bookings.map(b => b.technicianId));
 
     // Find approved, available technicians who handle this category
     const technicianServices = await prisma.technicianService.findMany({
@@ -78,6 +84,7 @@ export class RepairRequestService {
     const eligible = technicianServices
       .map(ts => ts.technician)
       .filter(t =>
+        !declinedBy.has(t.id) &&
         t.verificationStatus === 'APPROVED' &&
         t.isAvailable &&
         t.latitude !== null &&

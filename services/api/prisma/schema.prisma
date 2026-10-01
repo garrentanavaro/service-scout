@@ -127,6 +127,7 @@ model Booking {
   scheduledAt     DateTime
   proposedAt      DateTime?     // Technician's counter-proposed time
   proposedBy      String?       // userId of the person who proposed the reschedule
+  cancelledBy     Role?         // Who cancelled: CUSTOMER (cancel) or TECHNICIAN (decline)
   status          BookingStatus @default(PENDING_ACCEPTANCE)
   totalPrice      Float
   paymentStatus   PaymentStatus @default(PENDING)
