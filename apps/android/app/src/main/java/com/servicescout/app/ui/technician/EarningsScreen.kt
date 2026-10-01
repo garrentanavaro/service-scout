@@ -1,72 +1,144 @@
 package com.servicescout.app.ui.technician
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.servicescout.app.R
+import com.servicescout.app.data.model.EarningsSummary
+import com.servicescout.app.ui.components.CenteredState
+import com.servicescout.app.ui.components.EmptyState
+import com.servicescout.app.ui.components.ErrorState
+import com.servicescout.app.ui.components.FloatingCard
+import com.servicescout.app.ui.components.ListRow
+import com.servicescout.app.ui.components.LoadingPattern
+import com.servicescout.app.ui.components.PreviewData
+import com.servicescout.app.ui.components.Sphere
+import com.servicescout.app.ui.theme.AppColors
+import com.servicescout.app.ui.theme.AppSpacing
+import com.servicescout.app.ui.theme.AppType
+import com.servicescout.app.ui.util.Formatters
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EarningsScreen(
     onNavigate: (String) -> Unit
 ) {
     val viewModel: EarningsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
+    LaunchedEffect(Unit) { viewModel.load() }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Earnings") }) },
-        bottomBar = { TechnicianBottomBar("tech_earnings", onNavigate) }
-    ) { padding ->
+    TechnicianTabShell(TechnicianRoutes.EARNINGS, onNavigate) {
+        val summary = state.summary
         when {
-            state.isLoading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
-            state.error != null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { Text(state.error ?: "") }
-            else -> state.summary?.let { summary ->
-                Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Card(Modifier.weight(1f)) {
-                            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("All Time", style = MaterialTheme.typography.labelMedium)
-                                Text("Rp ${summary.total.toLong()}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        Card(Modifier.weight(1f)) {
-                            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("This Month", style = MaterialTheme.typography.labelMedium)
-                                Text("Rp ${summary.thisMonth.toLong()}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
+            summary == null && state.isLoading -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                EarningsTitle()
+                LoadingPattern()
+            }
+            summary == null -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                EarningsTitle()
+                CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
+            }
+            else -> EarningsContent(summary)
+        }
+    }
+}
 
-                    Spacer(Modifier.height(24.dp))
-                    Text("Completed Jobs (${summary.completedCount})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
+@Composable
+private fun EarningsTitle() {
+    Text(
+        stringResource(R.string.earnings_title),
+        style = AppType.Title.copy(fontSize = 20.sp),
+        color = AppColors.InkPrimary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+    )
+}
 
-                    if (summary.bookings.isEmpty()) {
-                        Text("No completed jobs yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        LazyColumn {
-                            items(summary.bookings) { entry ->
-                                Card(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                                    Row(Modifier.padding(16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Column {
-                                            Text(entry.customerName, fontWeight = FontWeight.SemiBold)
-                                            Text(entry.categoryName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Text(entry.completedAt.take(10), style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        Text("+Rp ${entry.totalPrice.toLong()}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                    }
-                                }
-                            }
-                        }
-                    }
+/** T6 Earnings: serif line, Mint spheres (This month largest), completed jobs. Amounts are booking totals. */
+@Composable
+private fun EarningsContent(summary: EarningsSummary) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = AppSpacing.ScreenMargin),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        EarningsTitle()
+        Spacer(Modifier.height(4.dp))
+        Text(
+            when {
+                summary.thisMonth > 0 -> stringResource(R.string.earnings_line, "Rp " + Formatters.compactNumber(summary.thisMonth))
+                summary.completedCount > 0 -> stringResource(R.string.earnings_line_quiet)
+                else -> stringResource(R.string.earnings_line_empty)
+            },
+            style = AppType.SerifHeadline.copy(fontSize = 24.sp, lineHeight = 30.sp),
+            color = AppColors.InkPrimary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Sphere(Formatters.compactNumber(summary.total), AppColors.Mint[1], unit = stringResource(R.string.unit_rupiah),
+                label = stringResource(R.string.all_time), size = 64.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Sphere(Formatters.compactNumber(summary.thisMonth), AppColors.Mint[0], unit = stringResource(R.string.unit_rupiah), size = 100.dp)
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.this_month), style = AppType.Title.copy(fontSize = 18.sp), color = AppColors.InkPrimary)
+            }
+            Sphere(summary.completedCount.toString(), AppColors.Mint[2], label = stringResource(R.string.jobs_done), size = 64.dp)
+        }
+        Spacer(Modifier.height(20.dp))
+        if (summary.bookings.isEmpty()) {
+            FloatingCard(Modifier.fillMaxWidth()) {
+                EmptyState(Icons.Outlined.Payments, stringResource(R.string.earnings_empty_title), stringResource(R.string.earnings_empty_body))
+            }
+        } else {
+            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.completed), horizontalAlignment = Alignment.Start) {
+                summary.bookings.forEachIndexed { index, entry ->
+                    if (index > 0) HorizontalDivider(color = AppColors.Hairline)
+                    ListRow(
+                        title = entry.customerName,
+                        subtitle = "${entry.categoryName} · ${Formatters.date(entry.completedAt)}",
+                        trailing = {
+                            Text(
+                                "+" + Formatters.rupiah(entry.totalPrice),
+                                style = AppType.RowTitle.copy(fontWeight = FontWeight.Bold),
+                                color = AppColors.Primary,
+                            )
+                        },
+                    )
                 }
             }
         }
+        Spacer(Modifier.height(AppSpacing.NavListEnd))
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun EarningsPreview() {
+    TechnicianShell(TechnicianRoutes.EARNINGS, {}, isAvailable = true, isUpdating = false, onSetAvailable = {}) {
+        EarningsContent(PreviewData.earnings)
     }
 }

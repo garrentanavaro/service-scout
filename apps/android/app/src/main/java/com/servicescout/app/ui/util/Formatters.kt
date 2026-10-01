@@ -99,6 +99,21 @@ object Formatters {
         return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
     }
 
+    /** "just now", "5 hours ago", "1 day ago", "3 days ago"; older dates fall back to "29 Sep 2026". */
+    fun relativeAgo(iso: String?): String {
+        val date = parseIso(iso) ?: return "–"
+        val minutes = (System.currentTimeMillis() - date.time) / 60_000
+        return when {
+            minutes < 60 -> "just now"
+            minutes < 24 * 60 -> (minutes / 60).let { if (it == 1L) "1 hour ago" else "$it hours ago" }
+            minutes < 7 * 24 * 60 -> (minutes / (24 * 60)).let { if (it == 1L) "1 day ago" else "$it days ago" }
+            else -> fullDate(date)
+        }
+    }
+
+    /** "29 Sep 2026" */
+    fun fullDate(date: Date): String = format(date, "d MMM yyyy")
+
     /** Two-letter initials for avatar spheres ("Budi Santoso" → "BS"). */
     fun initials(name: String): String =
         name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)

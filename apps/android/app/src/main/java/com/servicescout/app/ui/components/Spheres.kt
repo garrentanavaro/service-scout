@@ -63,18 +63,18 @@ import com.servicescout.app.ui.util.Formatters
 import com.servicescout.app.ui.util.rememberReducedMotion
 
 /** White text on dark sphere steps (1–2), HeroInk on light steps (3–4). */
-fun onSphereColor(base: Color): Color = if (base.luminance() > 0.45f) AppColors.HeroInk else Color.White
+fun onSphereColor(base: Color): Color = if (base.luminance() > 0.45f) AppColors.HeroInk else AppColors.White
 
 /** Glossy fill: radial highlight at 35%/30% plus a 1dp white rim at 25%. Clip to a circle first. */
 fun Modifier.glossySphere(base: Color) = drawBehind {
     drawCircle(
         Brush.radialGradient(
-            listOf(lerp(base, Color.White, 0.18f), base),
+            listOf(lerp(base, AppColors.White, 0.18f), base),
             center = Offset(size.width * 0.35f, size.height * 0.3f),
             radius = size.minDimension * 0.8f,
         ),
     )
-    drawCircle(Color.White.copy(alpha = 0.25f), style = Stroke(1.dp.toPx()))
+    drawCircle(AppColors.White.copy(alpha = 0.25f), style = Stroke(1.dp.toPx()))
 }
 
 @Composable
@@ -187,12 +187,12 @@ fun LiquidSphere(
                     drawPath(
                         wave,
                         Brush.radialGradient(
-                            listOf(lerp(color, Color.White, 0.18f), color),
+                            listOf(lerp(color, AppColors.White, 0.18f), color),
                             center = Offset(this.size.width * 0.35f, this.size.height * 0.3f),
                             radius = this.size.minDimension * 0.8f,
                         ),
                     )
-                    drawCircle(Color.White.copy(alpha = 0.25f), style = Stroke(1.dp.toPx()))
+                    drawCircle(AppColors.White.copy(alpha = 0.25f), style = Stroke(1.dp.toPx()))
                 },
             contentAlignment = Alignment.Center,
         ) {
@@ -297,10 +297,10 @@ fun AvatarSphere(name: String, modifier: Modifier = Modifier, size: Dp = 48.dp) 
             .size(size)
             .clip(CircleShape)
             .background(Brush.linearGradient(listOf(AppColors.Slate[1], AppColors.Slate[0])))
-            .drawBehind { drawCircle(Color.White.copy(alpha = 0.25f), style = Stroke(1.dp.toPx())) },
+            .drawBehind { drawCircle(AppColors.White.copy(alpha = 0.25f), style = Stroke(1.dp.toPx())) },
         contentAlignment = Alignment.Center,
     ) {
-        Text(Formatters.initials(name), style = style, color = Color.White, maxLines = 1)
+        Text(Formatters.initials(name), style = style, color = AppColors.White, maxLines = 1)
     }
 }
 
@@ -409,7 +409,7 @@ fun TimelineStep(
                 TimelineState.Done -> Box(
                     Modifier.size(20.dp).clip(CircleShape).background(AppColors.Primary),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+                ) { Icon(Icons.Rounded.Check, null, tint = AppColors.White, modifier = Modifier.size(13.dp)) }
                 TimelineState.Current -> LiquidSphere(fill = 0.5f, color = AppColors.Accent, size = 20.dp)
                 TimelineState.Upcoming -> Box(
                     Modifier.size(20.dp).clip(CircleShape).background(AppColors.SurfaceSunken)

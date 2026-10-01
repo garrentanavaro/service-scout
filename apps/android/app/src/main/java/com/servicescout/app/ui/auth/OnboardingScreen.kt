@@ -205,8 +205,8 @@ private fun BookIllustration() {
             HeroRing(DisplayStatus.Scheduled.ringProgress, "3/5", diameter = 104.dp)
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("10:00", style = AppType.ScoreXL, color = AppColors.HeroInk)
-                Text("Thu, 3 Oct", style = AppType.Title, color = AppColors.InkPrimary)
+                Text(stringResource(R.string.onb3_time), style = AppType.ScoreXL, color = AppColors.HeroInk)
+                Text(stringResource(R.string.onb3_date), style = AppType.Title, color = AppColors.InkPrimary)
                 Text(stringResource(R.string.onb3_confirmed), style = AppType.Micro, color = AppColors.InkSecondary)
             }
         }

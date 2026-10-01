@@ -11,6 +11,8 @@ object AppColors {
     val Canvas = Color(0xFFF1F3F1)
     val CanvasTop = Color(0xFFF7F8F6)
     val Surface = Color(0xFFFFFFFF)
+    /** Text/icons on dark spheres and the glossy sphere rim. */
+    val White = Color(0xFFFFFFFF)
     val SurfaceSunken = Color(0xFFE7EBE9)
     val SurfaceTrack = Color(0xFFDAE0DE)
     val InkPrimary = Color(0xFF141C1B)

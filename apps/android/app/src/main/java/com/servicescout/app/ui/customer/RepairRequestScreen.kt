@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -223,7 +224,7 @@ private fun NewRequestContent(
     val imeVisible = WindowInsets.isImeVisible
     val showCategoryRow = !imeVisible || selectedCategory == null
 
-    Column(Modifier.fillMaxSize().ambientGlow()) {
+    Column(Modifier.fillMaxSize().ambientGlow().imePadding()) {
         Box(
             Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(horizontal = AppSpacing.ScreenMargin),
             contentAlignment = Alignment.Center,

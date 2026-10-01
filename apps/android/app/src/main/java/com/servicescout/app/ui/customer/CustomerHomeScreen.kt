@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -249,7 +250,14 @@ private fun ScoutTipCard(hero: Pair<RepairRequest, DisplayStatus>?, modifier: Mo
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AvatarSphere(techName, size = 40.dp)
                 Spacer(Modifier.width(10.dp))
-                Text(techName, style = AppType.Label, color = AppColors.AccentInk, maxLines = 1)
+                Text(
+                    techName,
+                    style = AppType.Label,
+                    color = AppColors.AccentInk,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }

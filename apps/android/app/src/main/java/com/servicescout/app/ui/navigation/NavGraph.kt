@@ -10,7 +10,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.model.TechnicianMatch
-import com.servicescout.app.ui.admin.AdminHomeScreen
+import com.servicescout.app.ui.admin.*
 import com.servicescout.app.ui.auth.*
 import com.servicescout.app.ui.customer.*
 import com.servicescout.app.ui.technician.*
@@ -30,9 +30,33 @@ fun ServiceScoutNavGraph() {
         }
     }
     val openNewRequest: () -> Unit = { navController.navigate("repair_request_new") }
+    // Admin bottom-nav tabs and the technician review screen (FAB "Review next", queue rows)
+    val navigateAdminTab: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(AdminRoutes.HOME) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    val openTechnicianReview: (String) -> Unit = { id -> navController.navigate("${AdminRoutes.TECHNICIAN}/$id") }
+    // Technician bottom-nav tabs: same pattern on top of the technician home
+    val navigateTechnicianTab: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(TechnicianRoutes.HOME) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
     val logoutToLogin: (AuthViewModel) -> Unit = { vm -> vm.logout { navController.navigate("login") { popUpTo(0) } } }
 
-    NavHost(navController = navController, startDestination = "splash") {
+    NavHost(
+        navController = navController,
+        startDestination = "splash",
+        enterTransition = { ssEnter() },
+        exitTransition = { ssExit() },
+        popEnterTransition = { ssPopEnter() },
+        popExitTransition = { ssPopExit() },
+    ) {
 
         composable("splash") {
             val viewModel: AuthViewModel = hiltViewModel()
@@ -197,32 +221,31 @@ fun ServiceScoutNavGraph() {
         }
 
         composable("tech_home") {
-            val authViewModel: AuthViewModel = hiltViewModel()
             TechnicianHomeScreen(
                 onRequestSelected = { reqId -> navController.navigate("tech_request_detail/$reqId") },
+                // Scheduled / in-progress jobs open the job screen (Start / Mark complete live there)
+                onJobSelected = { jobId -> navController.navigate("tech_job_detail/$jobId") },
                 onViewAllRequests = { navController.navigate("tech_request_list") },
-                onViewAllJobs = { navController.navigate("tech_jobs") },
-                onNavigate = { dest -> navController.navigate(dest) { popUpTo(0) } },
-                onLogout = { authViewModel.logout { navController.navigate("login") { popUpTo(0) } } }
+                onNavigateTab = navigateTechnicianTab,
             )
         }
 
         composable("tech_jobs") {
             ActiveJobsScreen(
-                onNavigate = { dest -> navController.navigate(dest) { popUpTo(0) } },
+                onNavigate = navigateTechnicianTab,
                 onJobSelected = { jobId -> navController.navigate("tech_job_detail/$jobId") }
             )
         }
 
         composable("tech_earnings") {
-            EarningsScreen(
-                onNavigate = { dest -> navController.navigate(dest) { popUpTo(0) } }
-            )
+            EarningsScreen(onNavigate = navigateTechnicianTab)
         }
 
         composable("tech_profile") {
+            val authViewModel: AuthViewModel = hiltViewModel()
             TechnicianProfileScreen(
-                onNavigate = { dest -> navController.navigate(dest) { popUpTo(0) } }
+                onNavigate = navigateTechnicianTab,
+                onLogout = { logoutToLogin(authViewModel) },
             )
         }
 
@@ -250,8 +273,63 @@ fun ServiceScoutNavGraph() {
         }
 
         composable("admin_home") {
-            val viewModel: AuthViewModel = hiltViewModel()
-            AdminHomeScreen(onLogout = { viewModel.logout { navController.navigate("login") { popUpTo(0) } } })
+            AdminHomeScreen(
+                onNavigateTab = navigateAdminTab,
+                onOpenTechnician = openTechnicianReview,
+                onReviewNext = openTechnicianReview,
+            )
+        }
+
+        composable(AdminRoutes.TECHNICIANS) {
+            AdminTechniciansScreen(
+                onNavigateTab = navigateAdminTab,
+                onOpenTechnician = openTechnicianReview,
+                onReviewNext = openTechnicianReview,
+            )
+        }
+
+        composable("${AdminRoutes.TECHNICIAN}/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStackEntry ->
+            AdminTechnicianReviewScreen(
+                technicianId = backStackEntry.arguments?.getString("id") ?: "",
+                onBack = { navController.popBackStack() },
+                // After a decision, land on the technicians list (flow F7)
+                onDecided = { _, _ ->
+                    navController.navigate(AdminRoutes.TECHNICIANS) {
+                        popUpTo(AdminRoutes.HOME)
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
+        composable(AdminRoutes.BOOKINGS) {
+            AdminBookingsScreen(
+                onNavigateTab = navigateAdminTab,
+                onOpenBooking = { id -> navController.navigate("${AdminRoutes.BOOKING}/$id") },
+                onReviewNext = openTechnicianReview,
+            )
+        }
+
+        composable("${AdminRoutes.BOOKING}/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStackEntry ->
+            AdminBookingDetailScreen(
+                bookingId = backStackEntry.arguments?.getString("id") ?: "",
+                onBack = { navController.popBackStack() },
+                onOpenTechnician = openTechnicianReview,
+            )
+        }
+
+        composable(AdminRoutes.CATEGORIES) {
+            AdminCategoriesScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(AdminRoutes.MORE) {
+            val authViewModel: AuthViewModel = hiltViewModel()
+            AdminMoreScreen(
+                onNavigateTab = navigateAdminTab,
+                onReviewNext = openTechnicianReview,
+                onOpenCategories = { navController.navigate(AdminRoutes.CATEGORIES) },
+                onLogout = { logoutToLogin(authViewModel) },
+            )
         }
     }
 }

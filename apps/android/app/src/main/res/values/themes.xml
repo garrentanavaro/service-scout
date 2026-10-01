@@ -3,5 +3,7 @@
     <style name="Theme.ServiceScout" parent="android:Theme.Material.Light.NoActionBar">
         <!-- Canvas color avoids a white flash before Compose draws. -->
         <item name="android:windowBackground">@color/ss_canvas</item>
+        <!-- Native date/time pickers pick up the brand Primary -->
+        <item name="android:colorAccent">@color/ss_primary</item>
     </style>
 </resources>

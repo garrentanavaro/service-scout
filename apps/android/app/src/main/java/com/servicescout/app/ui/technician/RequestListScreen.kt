@@ -1,22 +1,36 @@
 package com.servicescout.app.ui.technician
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.servicescout.app.ui.components.StatusChip
-import com.servicescout.app.ui.components.bookingStatusOf
+import com.servicescout.app.R
+import com.servicescout.app.data.model.TechnicianBooking
+import com.servicescout.app.ui.components.CenteredState
+import com.servicescout.app.ui.components.EmptyState
+import com.servicescout.app.ui.components.ErrorState
+import com.servicescout.app.ui.components.LoadingPattern
+import com.servicescout.app.ui.components.PreviewData
+import com.servicescout.app.ui.components.StackedCards
+import com.servicescout.app.ui.components.TopBar
+import com.servicescout.app.ui.components.canvasBackground
+import com.servicescout.app.ui.theme.AppSpacing
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RequestListScreen(
     onBack: () -> Unit,
@@ -24,48 +38,40 @@ fun RequestListScreen(
 ) {
     val viewModel: RequestListViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
+    LaunchedEffect(Unit) { viewModel.load() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Pending Requests") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } }
-            )
+    Column(Modifier.fillMaxSize().canvasBackground()) {
+        TopBar(stringResource(R.string.new_requests), onBack = onBack)
+        when {
+            state.isLoading && state.bookings.isEmpty() -> LoadingPattern(Modifier.padding(top = 8.dp))
+            state.error != null -> CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
+            else -> RequestListContent(state.bookings, onRequestSelected, Modifier.weight(1f))
         }
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when {
-                state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-                state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(state.error ?: "", color = MaterialTheme.colorScheme.error)
-                        Button(onClick = { viewModel.load() }) { Text("Retry") }
-                    }
-                }
-                state.bookings.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text("No pending requests.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                else -> LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
-                    items(state.bookings) { booking ->
-                        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { onRequestSelected(booking.id) }) {
-                            Column(Modifier.padding(16.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(booking.customer.name, fontWeight = FontWeight.Bold)
-                                    StatusChip(bookingStatusOf(booking.status))
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                Text(booking.repairRequest.category.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                                Text(booking.repairRequest.description.take(80), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.height(8.dp))
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("📅 ${booking.scheduledAt.take(16).replace("T", " ")}", style = MaterialTheme.typography.labelSmall)
-                                    Text("Rp ${booking.totalPrice.toLong()}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+    }
+}
+
+/** T3: every request still awaiting an answer, newest first; tap to answer on T2. */
+@Composable
+private fun RequestListContent(bookings: List<TechnicianBooking>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+    if (bookings.isEmpty()) {
+        CenteredState(modifier) {
+            EmptyState(Icons.Outlined.Inbox, stringResource(R.string.no_new_requests_title), stringResource(R.string.no_new_requests_body))
         }
+        return
+    }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin).navigationBarsPadding()) {
+        Spacer(Modifier.height(8.dp))
+        StackedCards(bookings, expandedIndex = null, onCardClick = { onOpen(bookings[it].id) }) { booking, _ ->
+            IncomingRequestCard(booking, distanceKm = null, expanded = false, onAccept = {}, onPropose = {}, onDecline = {})
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 700)
+@Composable
+private fun RequestListPreview() {
+    Column(Modifier.canvasBackground()) {
+        RequestListContent(listOf(PreviewData.techBooking("PENDING_ACCEPTANCE"), PreviewData.techBooking("PENDING_ACCEPTANCE", id = "tb-2")), {})
     }
 }

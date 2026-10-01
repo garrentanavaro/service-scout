@@ -1,159 +1,359 @@
 package com.servicescout.app.ui.technician
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExitToApp
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.servicescout.app.R
 import com.servicescout.app.data.model.TechnicianBooking
+import com.servicescout.app.data.model.TechnicianProfile
+import com.servicescout.app.ui.components.BrandLogo
+import com.servicescout.app.ui.components.CenteredState
+import com.servicescout.app.ui.components.CircleIconButton
+import com.servicescout.app.ui.components.CounterPill
+import com.servicescout.app.ui.components.DisplayStatus
+import com.servicescout.app.ui.components.EmptyState
+import com.servicescout.app.ui.components.ErrorState
+import com.servicescout.app.ui.components.FloatingCard
+import com.servicescout.app.ui.components.HeroRing
+import com.servicescout.app.ui.components.InfoCard
+import com.servicescout.app.ui.components.InfoTone
+import com.servicescout.app.ui.components.LoadingPattern
+import com.servicescout.app.ui.components.NeutralSphere
+import com.servicescout.app.ui.components.PreviewData
+import com.servicescout.app.ui.components.StackedCards
 import com.servicescout.app.ui.components.StatusChip
-import com.servicescout.app.ui.components.bookingStatusOf
+import com.servicescout.app.ui.components.rememberToastState
+import com.servicescout.app.ui.theme.AppColors
+import com.servicescout.app.ui.theme.AppSpacing
+import com.servicescout.app.ui.theme.AppType
+import com.servicescout.app.ui.util.Formatters
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TechnicianHomeScreen(
     onRequestSelected: (String) -> Unit,
+    onJobSelected: (String) -> Unit,
     onViewAllRequests: () -> Unit,
-    onViewAllJobs: () -> Unit,
-    onNavigate: (String) -> Unit,
-    onLogout: () -> Unit
+    onNavigateTab: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val viewModel: TechnicianHomeViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
+    val toastState = rememberToastState()
+    val prompts = rememberRequestPrompts()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("ServiceScout") },
-                actions = {
-                    state.profile?.let { profile ->
-                        Text(
-                            if (profile.isAvailable) "Available" else "Offline",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (profile.isAvailable) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 8.dp)
-                        )
-                        Switch(
-                            checked = profile.isAvailable,
-                            onCheckedChange = { viewModel.toggleAvailability(profile.isAvailable) },
-                            enabled = !state.isTogglingAvailability
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(onClick = onLogout) { Icon(Icons.Default.ExitToApp, "Logout") }
-                }
-            )
+    LaunchedEffect(Unit) { viewModel.load() }
+    AvailabilityToastEffect(state.profile?.isAvailable, state.isTogglingAvailability, toastState)
+    LaunchedEffect(state.actionError) {
+        state.actionError?.let {
+            toastState.show(it)
+            viewModel.clearActionError()
+        }
+    }
+
+    TechnicianShell(
+        activeRoute = TechnicianRoutes.HOME,
+        onNavigateTab = onNavigateTab,
+        isAvailable = state.profile?.isAvailable,
+        isUpdating = state.isTogglingAvailability,
+        onSetAvailable = set@{ available ->
+            val current = state.profile?.isAvailable ?: return@set
+            if (current != available) viewModel.toggleAvailability(current)
         },
-        bottomBar = { TechnicianBottomBar("tech_home", onNavigate) }
-    ) { padding ->
+        toastState = toastState,
+    ) {
+        val profile = state.profile
         when {
-            state.isLoading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
-            state.error != null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Error: ${state.error}", color = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { viewModel.load() }) { Text("Retry") }
-                }
+            profile == null && state.isLoading -> Column(Modifier.fillMaxSize()) {
+                HomeHeader(0, onViewAllRequests)
+                LoadingPattern()
             }
-            else -> {
-                val bookings = state.bookings
-                val pending = bookings.filter { it.status == "PENDING_ACCEPTANCE" }
-                val active = bookings.filter { it.status in listOf("SCHEDULED", "IN_PROGRESS") }
-                val profile = state.profile
-
-                LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-                    // Stats row
-                    item {
-                        Spacer(Modifier.height(16.dp))
-                        profile?.let {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                StatCard("Today's Jobs", "${active.size}", Modifier.weight(1f))
-                                StatCard("Rating", "%.1f".format(it.rating), Modifier.weight(1f))
-                                StatCard("Reviews", "${it.totalReviews}", Modifier.weight(1f))
-                            }
-                        }
-                        Spacer(Modifier.height(24.dp))
-                    }
-
-                    // Pending Requests section
-                    item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Pending Requests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            if (pending.size > 3) TextButton(onClick = onViewAllRequests) { Text("View All") }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-
-                    if (pending.isEmpty()) {
-                        item { Text("No pending requests.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    } else {
-                        items(pending.take(3)) { booking ->
-                            BookingCard(booking, onClick = { onRequestSelected(booking.id) })
-                        }
-                    }
-
-                    // Active Jobs section
-                    item {
-                        Spacer(Modifier.height(24.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Active Jobs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            if (active.size > 3) TextButton(onClick = onViewAllJobs) { Text("View All") }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-
-                    if (active.isEmpty()) {
-                        item { Text("No active jobs.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    } else {
-                        items(active.take(3)) { booking ->
-                            BookingCard(booking, onClick = { onRequestSelected(booking.id) })
-                        }
-                    }
-                    item { Spacer(Modifier.height(16.dp)) }
-                }
+            profile == null -> Column(Modifier.fillMaxSize()) {
+                HomeHeader(0, onViewAllRequests)
+                CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
             }
+            else -> TechnicianHomeContent(
+                profile = profile,
+                bookings = state.bookings,
+                acting = state.isActing,
+                onRequestSelected = onRequestSelected,
+                onJobSelected = onJobSelected,
+                onViewAllRequests = onViewAllRequests,
+                onAccept = { prompts.accept(it) },
+                onPropose = { prompts.propose(context, it) },
+                onDecline = { prompts.decline(it) },
+            )
         }
     }
+
+    RequestPromptSheets(
+        prompts = prompts,
+        context = context,
+        loading = state.isActing,
+        onAccept = { viewModel.accept(it) },
+        onDecline = { viewModel.decline(it) },
+        onPropose = { id, iso -> viewModel.proposeTime(id, iso) },
+    )
 }
 
+/** T1 Home: Today ring + Next job, stats, new requests (answerable inline), requests waiting on the customer. */
 @Composable
-fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier) {
-        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
+private fun TechnicianHomeContent(
+    profile: TechnicianProfile,
+    bookings: List<TechnicianBooking>,
+    acting: Boolean,
+    onRequestSelected: (String) -> Unit,
+    onJobSelected: (String) -> Unit,
+    onViewAllRequests: () -> Unit,
+    onAccept: (TechnicianBooking) -> Unit,
+    onPropose: (TechnicianBooking) -> Unit,
+    onDecline: (TechnicianBooking) -> Unit,
+) {
+    val online = profile.isAvailable
+    val pending = bookings.filter { it.status == "PENDING_ACCEPTANCE" }
+    val waiting = bookings.filter { it.status == "RESCHEDULE_PROPOSED" }
+    val active = bookings.filter { it.status == "SCHEDULED" || it.status == "IN_PROGRESS" }
+    val today = bookings.filter { Formatters.isToday(it.scheduledAt) && it.status in setOf("SCHEDULED", "IN_PROGRESS", "COMPLETED") }
+    val doneToday = today.count { it.status == "COMPLETED" }
+    val nextJob = active.sortedWith(
+        compareBy<TechnicianBooking> { if (it.status == "IN_PROGRESS") 0 else 1 }
+            .thenBy { Formatters.parseIso(it.scheduledAt)?.time ?: Long.MAX_VALUE }
+    ).firstOrNull()
+    var showBanner by remember { mutableStateOf(true) }
+    var expanded by remember { mutableStateOf<Int?>(0) }
 
-@Composable
-fun BookingCard(booking: TechnicianBooking, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable(onClick = onClick)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(booking.customer.name, fontWeight = FontWeight.SemiBold)
-                Text(booking.repairRequest.category.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    booking.repairRequest.description.take(60) + if (booking.repairRequest.description.length > 60) "…" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        HomeHeader(pending.size, onViewAllRequests)
+        Column(Modifier.padding(horizontal = AppSpacing.ScreenMargin), verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap)) {
+            if (showBanner && profile.verificationStatus != "APPROVED") {
+                if (profile.verificationStatus == "REJECTED") {
+                    InfoCard(InfoTone.Ember, Icons.Rounded.Warning, stringResource(R.string.rejected_title),
+                        body = stringResource(R.string.rejected_body), onDismiss = { showBanner = false })
+                } else {
+                    InfoCard(InfoTone.Butter, Icons.Rounded.HourglassTop, stringResource(R.string.under_review_title),
+                        body = stringResource(R.string.under_review_body), onDismiss = { showBanner = false })
+                }
+            }
+            if (!online) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Icon(Icons.Outlined.CloudOff, null, tint = AppColors.InkSecondary, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.offline_line), style = AppType.Body, color = AppColors.InkSecondary)
+                }
+            }
+
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(AppSpacing.CardGap)) {
+                FloatingCard(Modifier.weight(1f).fillMaxHeight(), title = stringResource(R.string.today), onTitleClick = {}) {
+                    HeroRing(
+                        progress = if (today.isEmpty()) 0f else doneToday / today.size.toFloat(),
+                        centerText = if (today.isEmpty()) "0" else "$doneToday/${today.size}",
+                        diameter = 96.dp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (today.isEmpty()) stringResource(R.string.no_jobs_today) else stringResource(R.string.jobs_done_of, doneToday, today.size),
+                        style = AppType.Micro.copy(fontSize = 12.sp),
+                        color = AppColors.InkSecondary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                FloatingCard(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    title = stringResource(R.string.next_job),
+                    onTitleClick = nextJob?.let { { onJobSelected(it.id) } },
+                    onClick = nextJob?.let { { onJobSelected(it.id) } },
+                ) {
+                    if (nextJob == null) {
+                        Box(
+                            Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(AppColors.SurfaceSunken),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Outlined.CalendarMonth, null, tint = AppColors.InkSecondary) }
+                        Spacer(Modifier.height(10.dp))
+                        Text(stringResource(R.string.no_jobs_lined_up), style = AppType.RowTitle.copy(fontSize = 15.sp), color = AppColors.InkPrimary, textAlign = TextAlign.Center)
+                    } else {
+                        Text(Formatters.time(nextJob.scheduledAt), style = AppType.ScoreXL.copy(fontSize = 34.sp, lineHeight = 38.sp), color = AppColors.HeroInk)
+                        // The next job may be on another day (or overdue), so always say which day
+                        Text(
+                            if (Formatters.isToday(nextJob.scheduledAt)) stringResource(R.string.today) else Formatters.date(nextJob.scheduledAt),
+                            style = AppType.Label,
+                            color = AppColors.InkSecondary,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(nextJob.customer.name, style = AppType.RowTitle.copy(fontSize = 15.sp), color = AppColors.InkPrimary, maxLines = 1)
+                        Text(
+                            listOfNotNull(nextJob.repairRequest.category.name, nextJob.distanceFrom(profile)?.let { Formatters.distance(it) }).joinToString(" · "),
+                            style = AppType.Micro.copy(fontSize = 12.sp),
+                            color = AppColors.InkSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+
+            if (!online) {
+                EmptyState(
+                    Icons.Outlined.Bedtime,
+                    stringResource(R.string.offline_title),
+                    stringResource(R.string.offline_body),
+                    modifier = Modifier.padding(top = 24.dp),
+                    iconTint = AppColors.InkSecondary,
+                    iconBackground = AppColors.SurfaceSunken,
                 )
+            } else {
+                FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.your_stats)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        NeutralSphere(Formatters.rating(profile.rating), label = stringResource(R.string.stat_rating), size = 64.dp)
+                        NeutralSphere(profile.totalReviews.toString(), label = stringResource(R.string.stat_reviews), size = 64.dp)
+                        NeutralSphere(active.size.toString(), label = stringResource(R.string.stat_active_jobs), size = 64.dp)
+                    }
+                }
+                SectionTitle(stringResource(R.string.new_requests), onClick = onViewAllRequests)
+                if (pending.isEmpty()) {
+                    FloatingCard(Modifier.fillMaxWidth()) {
+                        EmptyState(Icons.Outlined.Inbox, stringResource(R.string.no_new_requests_title), stringResource(R.string.no_new_requests_body))
+                    }
+                } else {
+                    val shown = pending.take(3)
+                    StackedCards(
+                        shown,
+                        expandedIndex = expanded,
+                        onCardClick = { i -> if (expanded == i) onRequestSelected(shown[i].id) else expanded = i },
+                    ) { booking, isOpen ->
+                        IncomingRequestCard(
+                            booking = booking,
+                            distanceKm = booking.distanceFrom(profile),
+                            expanded = isOpen,
+                            onAccept = { onAccept(booking) },
+                            onPropose = { onPropose(booking) },
+                            onDecline = { onDecline(booking) },
+                            enabled = !acting,
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                StatusChip(bookingStatusOf(booking.status))
-                Spacer(Modifier.height(4.dp))
-                Text("Rp ${booking.totalPrice.toLong()}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+
+            if (waiting.isNotEmpty()) {
+                SectionTitle(stringResource(R.string.waiting_for_customer))
+                StackedCards(waiting, expandedIndex = null, onCardClick = { onRequestSelected(waiting[it].id) }) { booking, _ ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${booking.customer.name} · ${booking.repairRequest.category.name}", style = AppType.RowTitle, color = AppColors.InkPrimary, maxLines = 1)
+                            Text(
+                                stringResource(R.string.you_suggested, Formatters.dateTime(booking.proposedAt)),
+                                style = AppType.Micro.copy(fontSize = 12.sp),
+                                color = AppColors.InkSecondary,
+                            )
+                        }
+                        StatusChip(DisplayStatus.NewTimeProposed)
+                    }
+                }
             }
+            Spacer(Modifier.height(AppSpacing.NavListEnd))
         }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Text(text, style = AppType.Title.copy(fontSize = 18.sp), color = AppColors.InkPrimary)
+        if (onClick != null) Text(" ›", style = AppType.Title.copy(fontSize = 18.sp), color = AppColors.InkTertiary)
+    }
+}
+
+@Composable
+private fun HomeHeader(pendingCount: Int, onViewAllRequests: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = AppSpacing.ScreenMargin, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Notifications arrive with push (Phase 5)
+        CircleIconButton(Icons.Outlined.Notifications, stringResource(R.string.cd_notifications), {}, modifier = Modifier.align(Alignment.CenterStart))
+        BrandLogo(size = 44.dp)
+        CounterPill(
+            Icons.Outlined.Inbox,
+            pendingCount,
+            contentDescription = stringResource(R.string.cd_new_requests),
+            modifier = Modifier.align(Alignment.CenterEnd),
+            onClick = onViewAllRequests,
+        )
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 1000)
+@Composable
+private fun TechnicianHomeOnlinePreview() {
+    TechnicianShell(TechnicianRoutes.HOME, {}, isAvailable = true, isUpdating = false, onSetAvailable = {}) {
+        TechnicianHomeContent(
+            profile = PreviewData.techProfile,
+            bookings = listOf(
+                PreviewData.techBooking("PENDING_ACCEPTANCE"),
+                PreviewData.techBooking("PENDING_ACCEPTANCE", id = "tb-2"),
+                PreviewData.techBooking("SCHEDULED", id = "tb-3"),
+            ),
+            acting = false, onRequestSelected = {}, onJobSelected = {}, onViewAllRequests = {},
+            onAccept = {}, onPropose = {}, onDecline = {},
+        )
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun TechnicianHomeOfflinePreview() {
+    TechnicianShell(TechnicianRoutes.HOME, {}, isAvailable = false, isUpdating = false, onSetAvailable = {}) {
+        TechnicianHomeContent(
+            profile = PreviewData.techProfile.copy(isAvailable = false, verificationStatus = "PENDING"),
+            bookings = emptyList(),
+            acting = false, onRequestSelected = {}, onJobSelected = {}, onViewAllRequests = {},
+            onAccept = {}, onPropose = {}, onDecline = {},
+        )
     }
 }

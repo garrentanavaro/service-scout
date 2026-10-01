@@ -3,6 +3,9 @@ package com.servicescout.app.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -49,6 +52,7 @@ import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
 import com.servicescout.app.ui.theme.AppType
 import com.servicescout.app.ui.theme.cardShadow
+import com.servicescout.app.ui.util.rememberReducedMotion
 import kotlinx.coroutines.delay
 
 enum class MetaType { Rating, Distance, Price }
@@ -67,9 +71,9 @@ fun MetaChip(type: MetaType, value: String, modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             when (type) {
-                MetaType.Rating -> Icon(Icons.Outlined.StarOutline, description, tint = Color.White, modifier = Modifier.size(12.dp))
-                MetaType.Distance -> Icon(Icons.Rounded.NearMe, description, tint = Color.White, modifier = Modifier.size(11.dp))
-                MetaType.Price -> Icon(Icons.Outlined.LocalOffer, description, tint = Color.White, modifier = Modifier.size(11.dp))
+                MetaType.Rating -> Icon(Icons.Outlined.StarOutline, description, tint = AppColors.White, modifier = Modifier.size(12.dp))
+                MetaType.Distance -> Icon(Icons.Rounded.NearMe, description, tint = AppColors.White, modifier = Modifier.size(11.dp))
+                MetaType.Price -> Icon(Icons.Outlined.LocalOffer, description, tint = AppColors.White, modifier = Modifier.size(11.dp))
             }
         }
         Spacer(Modifier.width(5.dp))
@@ -96,9 +100,11 @@ fun CounterPill(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val reducedMotion = rememberReducedMotion()
+        val shown by animateIntAsState(count, if (reducedMotion) snap() else tween(800), label = "counter")
         Icon(icon, contentDescription, tint = AppColors.Primary, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(count.toString(), style = AppType.Title, color = AppColors.InkPrimary)
+        Text(shown.toString(), style = AppType.Title, color = AppColors.InkPrimary)
     }
 }
 
@@ -131,9 +137,9 @@ fun ToastMessage(message: String, modifier: Modifier = Modifier, tone: ToastTone
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = AppColors.White, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(message, style = AppType.Label, color = Color.White)
+        Text(message, style = AppType.Label, color = AppColors.White)
     }
 }
 

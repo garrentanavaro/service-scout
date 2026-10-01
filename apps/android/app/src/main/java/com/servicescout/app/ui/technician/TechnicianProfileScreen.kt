@@ -1,132 +1,311 @@
 package com.servicescout.app.ui.technician
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.servicescout.app.R
 import com.servicescout.app.data.model.ServiceCategory
+import com.servicescout.app.data.model.TechnicianProfile
+import com.servicescout.app.ui.components.AvatarSphere
+import com.servicescout.app.ui.components.ButtonKind
+import com.servicescout.app.ui.components.ButtonSize
+import com.servicescout.app.ui.components.CategorySphere
+import com.servicescout.app.ui.components.CenteredState
+import com.servicescout.app.ui.components.ConfirmSheet
+import com.servicescout.app.ui.components.ErrorState
+import com.servicescout.app.ui.components.FloatingCard
+import com.servicescout.app.ui.components.InputField
+import com.servicescout.app.ui.components.LoadingPattern
+import com.servicescout.app.ui.components.PillButton
+import com.servicescout.app.ui.components.PreviewData
+import com.servicescout.app.ui.components.ToastTone
+import com.servicescout.app.ui.components.rememberToastState
+import com.servicescout.app.ui.theme.AppColors
+import com.servicescout.app.ui.theme.AppShapes
+import com.servicescout.app.ui.theme.AppSpacing
+import com.servicescout.app.ui.theme.AppType
+import kotlin.math.roundToLong
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TechnicianProfileScreen(
-    onNavigate: (String) -> Unit
+    onNavigate: (String) -> Unit,
+    onLogout: () -> Unit,
 ) {
     val viewModel: TechnicianProfileViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
+    val toastState = rememberToastState()
+    val savedText = stringResource(R.string.profile_saved)
+    var confirmLogout by remember { mutableStateOf(false) }
 
-    var bio by remember { mutableStateOf("") }
-    var basePrice by remember { mutableStateOf("") }
-    var serviceAreasStr by remember { mutableStateOf("") }
-    val selectedCategories = remember { mutableStateListOf<String>() }
-    var initialized by remember { mutableStateOf(false) }
+    LaunchedEffect(state.saveSuccess) { if (state.saveSuccess) toastState.show(savedText, ToastTone.Primary) }
 
-    LaunchedEffect(state.profile) {
-        if (!initialized && state.profile != null) {
-            bio = state.profile?.bio ?: ""
-            basePrice = state.profile?.basePrice?.toLong()?.toString() ?: ""
-            serviceAreasStr = state.profile?.serviceAreas?.joinToString(", ") ?: ""
-            selectedCategories.clear()
-            state.profile?.services?.let { services ->
-                selectedCategories.addAll(services.map { it.categoryId })
+    TechnicianTabShell(TechnicianRoutes.PROFILE, onNavigate, toastState) {
+        val profile = state.profile
+        when {
+            profile == null && state.isLoading -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                ProfileTopBar(saveEnabled = false, saving = false, onSave = {})
+                LoadingPattern()
             }
-            initialized = true
+            profile == null -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                ProfileTopBar(saveEnabled = false, saving = false, onSave = {})
+                CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
+            }
+            else -> ProfileForm(
+                profile = profile,
+                categories = state.allCategories,
+                saving = state.isSaving,
+                saveError = state.saveError,
+                onSave = { bio, areas, price, ids -> viewModel.save(bio, areas, price, ids) },
+                onLogout = { confirmLogout = true },
+            )
         }
     }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Profile") }) },
-        bottomBar = { TechnicianBottomBar("tech_profile", onNavigate) }
-    ) { padding ->
-        when {
-            state.isLoading && !initialized -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
-            state.error != null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { Text(state.error ?: "") }
-            else -> {
-                Column(
-                    Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    state.profile?.let { profile ->
-                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Column {
-                                Text(profile.user.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                Text(profile.user.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Badge(containerColor = if (profile.verificationStatus == "VERIFIED") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) {
-                                Text(profile.verificationStatus, Modifier.padding(4.dp))
-                            }
+    if (confirmLogout) {
+        ConfirmSheet(
+            title = stringResource(R.string.log_out_confirm_title),
+            body = stringResource(R.string.log_out_confirm_body),
+            confirmText = stringResource(R.string.log_out),
+            confirmKind = ButtonKind.Secondary,
+            onConfirm = { confirmLogout = false; onLogout() },
+            onDismiss = { confirmLogout = false },
+        )
+    }
+}
+
+@Composable
+private fun ProfileTopBar(saveEnabled: Boolean, saving: Boolean, onSave: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = AppSpacing.ScreenMargin).height(60.dp), contentAlignment = Alignment.Center) {
+        Text(stringResource(R.string.profile_title), style = AppType.Title.copy(fontSize = 20.sp), color = AppColors.InkPrimary)
+        PillButton(
+            stringResource(R.string.save),
+            onSave,
+            Modifier.align(Alignment.CenterEnd),
+            kind = ButtonKind.Text,
+            size = ButtonSize.Small,
+            enabled = saveEnabled,
+            loading = saving,
+        )
+    }
+}
+
+/** T7 Profile: account (verification, log out), bio / price / areas / work location, services offered. Save stays disabled until something changes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProfileForm(
+    profile: TechnicianProfile,
+    categories: List<ServiceCategory>,
+    saving: Boolean,
+    saveError: String?,
+    onSave: (String?, List<String>, Double?, List<String>) -> Unit,
+    onLogout: () -> Unit,
+) {
+    val initialPrice = profile.basePrice.roundToLong().toString()
+    val initialCategories = profile.services.orEmpty().map { it.categoryId }.toSet()
+    var bio by remember(profile.id) { mutableStateOf(profile.bio.orEmpty()) }
+    var price by remember(profile.id) { mutableStateOf(initialPrice) }
+    val areas = remember(profile.id) { mutableStateListOf<String>().apply { addAll(profile.serviceAreas) } }
+    val selected = remember(profile.id) { mutableStateListOf<String>().apply { addAll(initialCategories) } }
+    var addingArea by remember { mutableStateOf(false) }
+    var newArea by remember { mutableStateOf("") }
+
+    // Re-baseline after a successful save returns the updated profile
+    val dirty = bio != profile.bio.orEmpty() ||
+        price != initialPrice ||
+        areas.toList() != profile.serviceAreas ||
+        selected.toSet() != initialCategories
+
+    fun commitArea() {
+        val area = newArea.trim()
+        if (area.isNotEmpty() && area !in areas) areas.add(area)
+        newArea = ""
+        addingArea = false
+    }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+        ProfileTopBar(
+            saveEnabled = dirty && !saving,
+            saving = saving,
+            onSave = { onSave(bio, areas.toList(), price.toDoubleOrNull() ?: 0.0, selected.toList()) },
+        )
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap),
+        ) {
+            FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AvatarSphere(profile.user.name, size = 64.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(profile.user.name, style = AppType.SerifName.copy(fontSize = 22.sp), color = AppColors.InkPrimary)
+                        Text(profile.user.email, style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary, maxLines = 1)
+                        Spacer(Modifier.height(6.dp))
+                        VerificationChip(profile.verificationStatus)
+                    }
+                    PillButton(stringResource(R.string.log_out), onLogout, kind = ButtonKind.DangerText, size = ButtonSize.Small)
+                }
+            }
+            FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                InputField(bio, { bio = it }, label = stringResource(R.string.field_bio), singleLine = false, minLines = 3)
+                Spacer(Modifier.height(16.dp))
+                InputField(
+                    price,
+                    { input -> price = input.filter { it.isDigit() }.take(9) },
+                    label = stringResource(R.string.field_base_price),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.service_areas), style = AppType.Label, color = AppColors.InkSecondary)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    areas.forEach { area ->
+                        Row(
+                            Modifier.clip(AppShapes.Pill).background(AppColors.SurfaceSunken).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(area, style = AppType.Body, color = AppColors.InkPrimary)
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                Icons.Rounded.Close,
+                                stringResource(R.string.cd_remove_area, area),
+                                tint = AppColors.InkSecondary,
+                                modifier = Modifier.size(18.dp).clip(AppShapes.Pill).clickable { areas.remove(area) },
+                            )
                         }
                     }
-
-                    OutlinedTextField(
-                        value = bio,
-                        onValueChange = { bio = it },
-                        label = { Text("Bio") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 3
-                    )
-
-                    OutlinedTextField(
-                        value = basePrice,
-                        onValueChange = { basePrice = it },
-                        label = { Text("Base Price (Rp)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-
-                    OutlinedTextField(
-                        value = serviceAreasStr,
-                        onValueChange = { serviceAreasStr = it },
-                        label = { Text("Service Areas (comma separated)") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Text("Services Offered", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(8.dp)) {
-                            state.allCategories.forEach { cat ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = selectedCategories.contains(cat.id),
-                                        onCheckedChange = { checked ->
-                                            if (checked) selectedCategories.add(cat.id)
-                                            else selectedCategories.remove(cat.id)
-                                        }
-                                    )
-                                    Text(cat.name)
-                                }
-                            }
+                    if (!addingArea) {
+                        Row(
+                            Modifier.clip(AppShapes.Pill).border(1.dp, AppColors.SurfaceTrack, AppShapes.Pill)
+                                .clickable { addingArea = true }.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.Add, null, tint = AppColors.Primary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.add), style = AppType.Body, color = AppColors.Primary)
                         }
                     }
-
-                    if (state.saveError != null) {
-                        Text(state.saveError ?: "", color = MaterialTheme.colorScheme.error)
-                    }
-                    if (state.saveSuccess) {
-                        Text("Profile saved successfully", color = MaterialTheme.colorScheme.primary)
-                    }
-
-                    Button(
-                        onClick = {
-                            val price = basePrice.toDoubleOrNull() ?: 0.0
-                            val areas = serviceAreasStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                            viewModel.save(bio, areas, price, selectedCategories)
-                        },
-                        Modifier.fillMaxWidth(),
-                        enabled = !state.isSaving
-                    ) {
-                        if (state.isSaving) CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary)
-                        else Text("Save Profile")
+                }
+                if (addingArea) {
+                    Spacer(Modifier.height(8.dp))
+                    InputField(
+                        newArea,
+                        { newArea = it },
+                        label = stringResource(R.string.service_areas),
+                        placeholder = stringResource(R.string.add_area_placeholder),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { commitArea() }),
+                        trailing = { PillButton(stringResource(R.string.add), { commitArea() }, kind = ButtonKind.Text, size = ButtonSize.Small) },
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                // Work location can't be set from the app yet (no endpoint takes coordinates)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.LocationOn, null, tint = AppColors.InkSecondary, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    val hasLocation = profile.latitude != null && profile.longitude != null
+                    Text(
+                        "${stringResource(R.string.work_location)} · ${stringResource(if (hasLocation) R.string.pinned else R.string.not_set)}",
+                        style = AppType.Body,
+                        color = AppColors.InkPrimary,
+                    )
+                }
+            }
+            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.services_offered)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    categories.forEach { cat ->
+                        CategorySphere(
+                            cat.name,
+                            selected = cat.id in selected,
+                            onClick = { if (cat.id in selected) selected.remove(cat.id) else selected.add(cat.id) },
+                        )
                     }
                 }
             }
+            if (saveError != null) {
+                Text(saveError, style = AppType.Label, color = AppColors.Ember[0], textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(AppSpacing.NavListEnd))
         }
+    }
+}
+
+@Composable
+private fun VerificationChip(status: String) {
+    val (icon: ImageVector, label: Int, color: Color) = when (status) {
+        "APPROVED" -> Triple(Icons.Outlined.Verified, R.string.verified, AppColors.Primary)
+        "REJECTED" -> Triple(Icons.Rounded.Warning, R.string.rejected, AppColors.Ember[0])
+        else -> Triple(Icons.Rounded.HourglassTop, R.string.pending_review, AppColors.AccentInk)
+    }
+    val background = when (status) {
+        "APPROVED" -> AppColors.PrimarySoft
+        "REJECTED" -> AppColors.Ember[3]
+        else -> AppColors.Butter.copy(alpha = 0.3f)
+    }
+    Row(
+        Modifier.clip(AppShapes.Pill).background(background).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(stringResource(label), style = AppType.Label, color = color)
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 1000)
+@Composable
+private fun TechnicianProfilePreview() {
+    TechnicianShell(TechnicianRoutes.PROFILE, {}, isAvailable = true, isUpdating = false, onSetAvailable = {}) {
+        ProfileForm(PreviewData.techProfile, PreviewData.categories, saving = false, saveError = null, onSave = { _, _, _, _ -> }, onLogout = {})
     }
 }

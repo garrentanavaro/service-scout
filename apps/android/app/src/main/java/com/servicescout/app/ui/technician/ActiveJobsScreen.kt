@@ -1,20 +1,55 @@
 package com.servicescout.app.ui.technician
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.servicescout.app.R
+import com.servicescout.app.data.model.TechnicianBooking
+import com.servicescout.app.data.model.TechnicianProfile
+import com.servicescout.app.ui.components.CategoryIcon
+import com.servicescout.app.ui.components.CenteredState
+import com.servicescout.app.ui.components.EmptyState
+import com.servicescout.app.ui.components.ErrorState
+import com.servicescout.app.ui.components.FloatingCard
+import com.servicescout.app.ui.components.LoadingPattern
+import com.servicescout.app.ui.components.MetaChip
+import com.servicescout.app.ui.components.MetaType
+import com.servicescout.app.ui.components.PreviewData
+import com.servicescout.app.ui.components.SegmentedControl
 import com.servicescout.app.ui.components.StatusChip
 import com.servicescout.app.ui.components.bookingStatusOf
+import com.servicescout.app.ui.theme.AppColors
+import com.servicescout.app.ui.theme.AppSpacing
+import com.servicescout.app.ui.theme.AppType
+import com.servicescout.app.ui.util.Formatters
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActiveJobsScreen(
     onNavigate: (String) -> Unit,
@@ -22,62 +57,105 @@ fun ActiveJobsScreen(
 ) {
     val viewModel: ActiveJobsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Scheduled", "In Progress")
+    LaunchedEffect(Unit) { viewModel.load() }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Active Jobs") }) },
-        bottomBar = { TechnicianBottomBar("tech_jobs", onNavigate) }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            TabRow(selectedTabIndex = selectedTabIndex) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = selectedTabIndex == index,
-                        onClick = { selectedTabIndex = index },
-                        text = { Text(title) }
-                    )
+    TechnicianTabShell(TechnicianRoutes.JOBS, onNavigate) {
+        JobsContent(
+            scheduled = state.scheduled,
+            inProgress = state.inProgress,
+            profile = state.profile,
+            loading = state.isLoading,
+            error = state.error,
+            onRetry = { viewModel.load() },
+            onJobSelected = onJobSelected,
+        )
+    }
+}
+
+/** T4 Jobs: Scheduled / In progress, one card per job. */
+@Composable
+private fun JobsContent(
+    scheduled: List<TechnicianBooking>,
+    inProgress: List<TechnicianBooking>,
+    profile: TechnicianProfile?,
+    loading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
+    onJobSelected: (String) -> Unit,
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = AppSpacing.ScreenMargin)) {
+        Text(
+            stringResource(R.string.jobs_title),
+            style = AppType.Title.copy(fontSize = 20.sp),
+            color = AppColors.InkPrimary,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp),
+        )
+        SegmentedControl(
+            listOf(stringResource(R.string.tab_scheduled), stringResource(R.string.tab_in_progress)),
+            selected = tab,
+            onSelect = { tab = it },
+            fillWidth = true,
+        )
+        Spacer(Modifier.height(16.dp))
+        val jobs = if (tab == 0) scheduled else inProgress
+        when {
+            loading -> LoadingPattern()
+            error != null -> CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = onRetry) }
+            jobs.isEmpty() -> CenteredState(Modifier.weight(1f).padding(bottom = AppSpacing.NavSafeSpace)) {
+                if (tab == 0) {
+                    EmptyState(Icons.Outlined.EventAvailable, stringResource(R.string.no_scheduled_title), stringResource(R.string.no_scheduled_body))
+                } else {
+                    EmptyState(Icons.Outlined.Handyman, stringResource(R.string.no_in_progress_title), stringResource(R.string.no_in_progress_body))
                 }
             }
-
-            Box(Modifier.fillMaxSize()) {
-                when {
-                    state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-                    state.error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(state.error ?: "", color = MaterialTheme.colorScheme.error)
-                            Button(onClick = { viewModel.load() }) { Text("Retry") }
-                        }
-                    }
-                    else -> {
-                        val jobsToShow = if (selectedTabIndex == 0) state.scheduled else state.inProgress
-                        if (jobsToShow.isEmpty()) {
-                            Box(Modifier.fillMaxSize(), Alignment.Center) {
-                                Text("No jobs found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        } else {
-                            LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
-                                items(jobsToShow) { booking ->
-                                    Card(Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { onJobSelected(booking.id) }) {
-                                        Column(Modifier.padding(16.dp)) {
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                Text(booking.customer.name, fontWeight = FontWeight.Bold)
-                                                StatusChip(bookingStatusOf(booking.status))
-                                            }
-                                            Spacer(Modifier.height(4.dp))
-                                            Text(booking.repairRequest.category.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                                            Spacer(Modifier.height(8.dp))
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                Text("📅 ${booking.scheduledAt.take(16).replace("T", " ")}", style = MaterialTheme.typography.labelSmall)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+            else -> Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap),
+            ) {
+                jobs.sortedBy { Formatters.parseIso(it.scheduledAt)?.time ?: Long.MAX_VALUE }.forEach { job ->
+                    JobCard(job, job.distanceFrom(profile), onClick = { onJobSelected(job.id) })
                 }
+                Spacer(Modifier.height(AppSpacing.NavListEnd))
             }
         }
+    }
+}
+
+@Composable
+private fun JobCard(job: TechnicianBooking, distanceKm: Double?, onClick: () -> Unit) {
+    FloatingCard(Modifier.fillMaxWidth(), onClick = onClick, horizontalAlignment = Alignment.Start) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CategoryIcon(job.repairRequest.category.name, size = 40.dp)
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(job.customer.name, style = AppType.RowTitle.copy(fontSize = 17.sp), color = AppColors.InkPrimary)
+                val day = if (Formatters.isToday(job.scheduledAt)) stringResource(R.string.today) else Formatters.date(job.scheduledAt)
+                Text(
+                    "${job.repairRequest.category.name} · $day · ${Formatters.time(job.scheduledAt)}",
+                    style = AppType.Micro.copy(fontSize = 12.sp),
+                    color = AppColors.InkSecondary,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            distanceKm?.let { MetaChip(MetaType.Distance, Formatters.distance(it)) }
+            MetaChip(MetaType.Price, Formatters.rupiah(job.totalPrice))
+            StatusChip(bookingStatusOf(job.status))
+        }
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun JobsPreview() {
+    TechnicianShell(TechnicianRoutes.JOBS, {}, isAvailable = true, isUpdating = false, onSetAvailable = {}) {
+        JobsContent(
+            scheduled = listOf(PreviewData.techBooking("SCHEDULED"), PreviewData.techBooking("SCHEDULED", id = "tb-2")),
+            inProgress = emptyList(),
+            profile = PreviewData.techProfile,
+            loading = false, error = null, onRetry = {}, onJobSelected = {},
+        )
     }
 }

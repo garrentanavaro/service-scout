@@ -1,0 +1,231 @@
+package com.servicescout.app.ui.admin
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.servicescout.app.R
+import com.servicescout.app.data.repository.AdminTechnician
+import com.servicescout.app.data.repository.FakeAdminRepository
+import com.servicescout.app.ui.components.AvatarSphere
+import com.servicescout.app.ui.components.BottomActionPanel
+import com.servicescout.app.ui.components.ButtonKind
+import com.servicescout.app.ui.components.CategorySphere
+import com.servicescout.app.ui.components.CenteredState
+import com.servicescout.app.ui.components.ConfirmSheet
+import com.servicescout.app.ui.components.ErrorState
+import com.servicescout.app.ui.components.FloatingCard
+import com.servicescout.app.ui.components.InfoCard
+import com.servicescout.app.ui.components.InfoTone
+import com.servicescout.app.ui.components.LoadingPattern
+import com.servicescout.app.ui.components.NeutralSphere
+import com.servicescout.app.ui.components.PillButton
+import com.servicescout.app.ui.components.TopBar
+import com.servicescout.app.ui.components.canvasBackground
+import com.servicescout.app.ui.customer.firstName
+import com.servicescout.app.ui.theme.AppColors
+import com.servicescout.app.ui.theme.AppShapes
+import com.servicescout.app.ui.theme.AppSpacing
+import com.servicescout.app.ui.theme.AppType
+import com.servicescout.app.ui.util.Formatters
+import kotlinx.coroutines.runBlocking
+
+@Composable
+fun AdminTechnicianReviewScreen(
+    technicianId: String,
+    onBack: () -> Unit,
+    onDecided: (approved: Boolean, name: String) -> Unit,
+) {
+    val viewModel: AdminViewModel = hiltViewModel()
+    val state by viewModel.state.collectAsState()
+    var confirmReject by remember { mutableStateOf(false) }
+    val technician = state.technician(technicianId)
+
+    Box(Modifier.fillMaxSize().canvasBackground()) {
+        Column(Modifier.fillMaxSize()) {
+            TopBar(stringResource(R.string.technician_review), onBack = onBack)
+            when {
+                technician == null && state.isLoading -> LoadingPattern(Modifier.padding(top = 8.dp))
+                technician == null -> CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
+                else -> ReviewContent(technician, Modifier.weight(1f))
+            }
+        }
+        if (technician != null) {
+            BottomActionPanel(Modifier.align(Alignment.BottomCenter)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    when (technician.verificationStatus) {
+                        "PENDING" -> {
+                            PillButton(
+                                stringResource(R.string.approve),
+                                { viewModel.setVerification(technician.id, "APPROVED") { ok -> if (ok) onDecided(true, technician.name) } },
+                                Modifier.weight(1.6f),
+                                loading = state.isActing,
+                            )
+                            PillButton(stringResource(R.string.reject), { confirmReject = true }, Modifier.weight(1f), kind = ButtonKind.DangerText, enabled = !state.isActing)
+                        }
+                        "REJECTED" -> PillButton(
+                            stringResource(R.string.approve_anyway),
+                            { viewModel.setVerification(technician.id, "APPROVED") { ok -> if (ok) onDecided(true, technician.name) } },
+                            Modifier.weight(1f),
+                            loading = state.isActing,
+                        )
+                        else -> PillButton(stringResource(R.string.revoke), { confirmReject = true }, Modifier.weight(1f), kind = ButtonKind.DangerText, enabled = !state.isActing)
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmReject && technician != null) {
+        ConfirmSheet(
+            title = stringResource(R.string.reject_confirm_title, firstName(technician.name)),
+            body = stringResource(R.string.reject_confirm_body),
+            confirmText = stringResource(R.string.reject),
+            confirmKind = ButtonKind.Secondary,
+            loading = state.isActing,
+            onConfirm = {
+                confirmReject = false
+                viewModel.setVerification(technician.id, "REJECTED") { ok -> if (ok) onDecided(false, technician.name) }
+            },
+            onDismiss = { confirmReject = false },
+        )
+    }
+}
+
+/** AD3 Technician review: identity + status, location warning, services & areas, details, performance (approved). */
+@Composable
+private fun ReviewContent(technician: AdminTechnician, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap),
+    ) {
+        Spacer(Modifier.height(4.dp))
+        FloatingCard(Modifier.fillMaxWidth()) {
+            AvatarSphere(technician.name, size = 72.dp)
+            Spacer(Modifier.height(10.dp))
+            Text(technician.name, style = AppType.SerifName, color = AppColors.InkPrimary)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                VerificationPill(technician.verificationStatus)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.joined_on, Formatters.parseIso(technician.joinedAt)?.let { Formatters.fullDate(it) } ?: "–"),
+                    style = AppType.Micro.copy(fontSize = 12.sp),
+                    color = AppColors.InkSecondary,
+                )
+            }
+        }
+        if (!technician.hasWorkLocation) {
+            InfoCard(
+                InfoTone.Ember,
+                Icons.Outlined.LocationOn,
+                stringResource(R.string.no_location_title),
+                body = stringResource(R.string.no_location_body, firstName(technician.name)),
+            )
+        }
+        FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.services), horizontalAlignment = Alignment.Start) {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                technician.services.forEach { (category, price) -> CategorySphere(category.name, price = price, selected = true) }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(stringResource(R.string.service_areas), style = AppType.Label, color = AppColors.InkSecondary)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                technician.serviceAreas.forEach { area ->
+                    Text(area, style = AppType.Body, color = AppColors.InkPrimary,
+                        modifier = Modifier.clip(AppShapes.Pill).background(AppColors.SurfaceSunken).padding(horizontal = 14.dp, vertical = 8.dp))
+                }
+            }
+        }
+        if (technician.verificationStatus == "APPROVED") {
+            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.performance)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    NeutralSphere(Formatters.rating(technician.rating), label = stringResource(R.string.stat_rating), size = 64.dp)
+                    NeutralSphere(technician.totalReviews.toString(), label = stringResource(R.string.stat_reviews), size = 64.dp)
+                    NeutralSphere(technician.jobsDone.toString(), label = stringResource(R.string.jobs_done), size = 64.dp)
+                }
+            }
+        }
+        FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.details), horizontalAlignment = Alignment.Start) {
+            DetailRow(stringResource(R.string.field_email), technician.email)
+            HorizontalDivider(color = AppColors.Hairline)
+            DetailRow(stringResource(R.string.field_phone), technician.phone)
+            HorizontalDivider(color = AppColors.Hairline)
+            DetailRow(stringResource(R.string.field_base_price), Formatters.rupiah(technician.basePrice))
+            HorizontalDivider(color = AppColors.Hairline)
+            DetailRow(stringResource(R.string.availability), stringResource(if (technician.isAvailable) R.string.fab_online else R.string.fab_offline))
+            HorizontalDivider(color = AppColors.Hairline)
+            // No ID upload exists in the backend yet
+            DetailRow(stringResource(R.string.id_document), stringResource(R.string.not_available_yet), muted = true)
+            if (!technician.bio.isNullOrBlank()) {
+                HorizontalDivider(color = AppColors.Hairline)
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.field_bio), style = AppType.Label, color = AppColors.InkSecondary)
+                Text(technician.bio, style = AppType.Body, color = AppColors.InkPrimary)
+            }
+        }
+        Spacer(Modifier.height(140.dp))
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String, muted: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = AppType.Body, color = AppColors.InkSecondary, modifier = Modifier.weight(1f))
+        Text(value, style = AppType.Body, color = if (muted) AppColors.InkTertiary else AppColors.InkPrimary)
+    }
+}
+
+@Composable
+fun VerificationPill(status: String) {
+    val (label, color: Color) = when (status) {
+        "APPROVED" -> R.string.status_approved to AppColors.Primary
+        "REJECTED" -> R.string.status_rejected to AppColors.Ember[0]
+        else -> R.string.pending_review to AppColors.Butter
+    }
+    Row(
+        Modifier.clip(AppShapes.Pill).background(color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.padding(end = 6.dp).clip(AppShapes.Pill).background(color).width(6.dp).height(6.dp))
+        Text(stringResource(label), style = AppType.Label, color = AppColors.InkPrimary)
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 1200)
+@Composable
+private fun ReviewPreview() {
+    val t = runBlocking { FakeAdminRepository().technicians().first() }
+    Column(Modifier.canvasBackground()) { ReviewContent(t) }
+}

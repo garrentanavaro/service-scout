@@ -46,8 +46,8 @@ fun defaultBookingTime(): Calendar = Calendar.getInstance().apply {
     set(Calendar.MILLISECOND, 0)
 }
 
-/** Native date picker (restyled through the theme's colorAccent), earliest date = tomorrow. */
-fun showBookingDatePicker(context: Context, current: Calendar, onPicked: (Calendar) -> Unit) {
+/** Native date picker (restyled through the theme's colorAccent). Customers book from tomorrow; technicians may suggest today. */
+fun showBookingDatePicker(context: Context, current: Calendar, minDaysAhead: Int = 1, onPicked: (Calendar) -> Unit) {
     DatePickerDialog(
         context,
         { _, year, month, day ->
@@ -58,7 +58,7 @@ fun showBookingDatePicker(context: Context, current: Calendar, onPicked: (Calend
         current.get(Calendar.DAY_OF_MONTH),
     ).apply {
         datePicker.minDate = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_YEAR, 1)
+            add(Calendar.DAY_OF_YEAR, minDaysAhead)
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
         }.timeInMillis
@@ -84,8 +84,8 @@ fun showBookingTimePicker(context: Context, current: Calendar, onPicked: (Calend
 }
 
 /** Date then time, back to back ("Choose a time" → C6). */
-fun pickBookingDateTime(context: Context, start: Calendar, onPicked: (Calendar) -> Unit) {
-    showBookingDatePicker(context, start) { withDate ->
+fun pickBookingDateTime(context: Context, start: Calendar, minDaysAhead: Int = 1, onPicked: (Calendar) -> Unit) {
+    showBookingDatePicker(context, start, minDaysAhead) { withDate ->
         showBookingTimePicker(context, withDate, onPicked)
     }
 }

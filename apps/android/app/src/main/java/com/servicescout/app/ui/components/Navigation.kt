@@ -26,7 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.HowToReg
+import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -156,7 +156,7 @@ fun CenterFab(
                         Icons.Rounded.PowerSettingsNew, contentDescription, tint = iconTint, modifier = Modifier.size(26.dp),
                     )
                     FabKind.Loading -> CircularProgressIndicator(Modifier.size(24.dp), color = AppColors.OnPrimary, strokeWidth = 2.dp)
-                    FabKind.Review -> Icon(Icons.Rounded.HowToReg, contentDescription, tint = iconTint, modifier = Modifier.size(26.dp))
+                    FabKind.Review -> Icon(Icons.Outlined.Badge, contentDescription, tint = iconTint, modifier = Modifier.size(28.dp))
                 }
             }
             if (badge != null && badge > 0) {

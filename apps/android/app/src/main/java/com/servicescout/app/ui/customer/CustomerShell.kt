@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.ListAlt
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.runtime.Composable
@@ -29,7 +29,7 @@ object CustomerRoutes {
 
 val customerTabs = listOf(
     NavTab(CustomerRoutes.HOME, Icons.Outlined.Home, R.string.nav_home),
-    NavTab(CustomerRoutes.REQUESTS, Icons.Outlined.ListAlt, R.string.nav_requests),
+    NavTab(CustomerRoutes.REQUESTS, Icons.AutoMirrored.Outlined.ListAlt, R.string.nav_requests),
     NavTab(CustomerRoutes.NOTIFICATIONS, Icons.Outlined.Notifications, R.string.nav_notifications),
     NavTab(CustomerRoutes.PROFILE, Icons.Outlined.Person, R.string.nav_profile),
 )

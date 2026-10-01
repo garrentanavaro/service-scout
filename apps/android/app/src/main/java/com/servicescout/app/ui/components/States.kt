@@ -240,10 +240,16 @@ fun ConfirmSheet(
                 .navigationBarsPadding()
                 .padding(start = AppSpacing.CardPadding, end = AppSpacing.CardPadding, bottom = 16.dp, top = 8.dp),
         ) {
-            Text(title, style = AppType.Title.copy(fontSize = 20.sp, lineHeight = 26.sp), color = AppColors.InkPrimary)
+            Text(
+                title,
+                style = AppType.Title.copy(fontSize = 20.sp, lineHeight = 26.sp),
+                color = AppColors.InkPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (body != null) {
                 Spacer(Modifier.height(6.dp))
-                Text(body, style = AppType.BodyMuted)
+                Text(body, style = AppType.BodyMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             if (content != null) {
                 Spacer(Modifier.height(16.dp))

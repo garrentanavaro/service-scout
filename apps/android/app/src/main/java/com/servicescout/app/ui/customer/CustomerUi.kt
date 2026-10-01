@@ -63,10 +63,10 @@ fun priceFromTotal(total: Double): PriceSplit {
 }
 
 @Composable
-fun PriceBreakdown(price: PriceSplit, modifier: Modifier = Modifier, divider: Boolean = true) {
+fun PriceBreakdown(price: PriceSplit, modifier: Modifier = Modifier, divider: Boolean = true, feeLabel: String? = null) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PriceRow(stringResource(R.string.price_service), Formatters.rupiah(price.service))
-        PriceRow(stringResource(R.string.price_fee), Formatters.rupiah(price.fee))
+        PriceRow(feeLabel ?: stringResource(R.string.price_fee), Formatters.rupiah(price.fee))
         if (divider) HorizontalDivider(color = AppColors.Hairline)
         PriceRow(stringResource(R.string.price_total), Formatters.rupiah(price.total), bold = true)
     }

@@ -17,7 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.HomeRepairService
-import androidx.compose.material.icons.outlined.ListAlt
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -126,7 +126,7 @@ private fun RequestsContent(
                     CenteredState(Modifier.weight(1f)) {
                         if (tab == 0) {
                             EmptyState(
-                                Icons.Outlined.ListAlt,
+                                Icons.AutoMirrored.Outlined.ListAlt,
                                 stringResource(R.string.requests_empty_title),
                                 stringResource(R.string.requests_empty_body),
                                 actionText = stringResource(R.string.book_a_repair),

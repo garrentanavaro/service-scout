@@ -18,8 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.ListAlt
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -130,9 +130,9 @@ private fun ProfileContent(user: UserDto?, onMyRequests: () -> Unit, onLogout: (
         }
         Spacer(Modifier.height(AppSpacing.CardGap))
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-            MenuRow(Icons.Outlined.ListAlt, stringResource(R.string.home_my_requests), trailing = "›", onClick = onMyRequests)
+            MenuRow(Icons.AutoMirrored.Outlined.ListAlt, stringResource(R.string.home_my_requests), trailing = "›", onClick = onMyRequests)
             HorizontalDivider(color = AppColors.Hairline)
-            MenuRow(Icons.Outlined.HelpOutline, stringResource(R.string.help), trailing = stringResource(R.string.soon))
+            MenuRow(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.help), trailing = stringResource(R.string.soon))
             HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.log_out), tint = AppColors.Ember[0], onClick = onLogout)
         }
