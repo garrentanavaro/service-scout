@@ -54,6 +54,7 @@ import com.servicescout.app.ui.components.PreviewData
 import com.servicescout.app.ui.components.SegmentedControl
 import com.servicescout.app.ui.components.StackedCards
 import com.servicescout.app.ui.components.StatusChip
+import com.servicescout.app.ui.components.isOpen
 import com.servicescout.app.ui.components.requestStatusOf
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
@@ -121,7 +122,8 @@ private fun RequestsContent(
             loading -> LoadingPattern(Modifier.padding(horizontal = 0.dp))
             error != null -> CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = onRetry) }
             else -> {
-                val items = requests.filter { (requestStatusOf(it) in pastStatuses) == (tab == 1) }
+                // An open request (e.g. after cancelling its booking) can still be booked, so it stays Active
+                val items = requests.filter { (requestStatusOf(it) in pastStatuses && !it.isOpen) == (tab == 1) }
                 if (items.isEmpty()) {
                     CenteredState(Modifier.weight(1f)) {
                         if (tab == 0) {

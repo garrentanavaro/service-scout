@@ -216,6 +216,7 @@
     <string name="line_in_progress">%1$s is working on it.</string>
     <string name="line_completed">All done. Thanks for using ServiceScout.</string>
     <string name="line_booking_cancelled">This booking was cancelled.</string>
+    <string name="line_booking_cancelled_open">You cancelled this booking. Your request is still open.</string>
     <string name="line_request_cancelled">You cancelled this request.</string>
     <string name="choose_a_technician">Choose a technician</string>
     <string name="choose_another_technician">Choose another technician</string>

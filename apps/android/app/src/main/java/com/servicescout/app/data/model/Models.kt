@@ -109,7 +109,7 @@ data class UpdateAvailabilityRequest(val isAvailable: Boolean)
 data class TechnicianUser(
     val id: String,
     val name: String,
-    val email: String,
+    val email: String = "", // left out by the public technician profile (GET /technicians/:id)
     val phone: String? = null
 )
 
@@ -151,6 +151,7 @@ data class Booking(
     val scheduledAt: String,
     val proposedAt: String? = null,
     val proposedBy: String? = null,
+    val cancelledBy: String? = null, // "CUSTOMER" or "TECHNICIAN"; null on bookings cancelled before this field existed
     val status: String,
     val totalPrice: Double,
     val paymentStatus: String,

@@ -140,7 +140,7 @@ private fun AdminBookingContent(
             Spacer(Modifier.height(8.dp))
             PersonRow(
                 name = booking.customer?.name.orEmpty(),
-                meta = listOfNotNull(booking.customer?.email, booking.customer?.phone).joinToString(" · "),
+                meta = listOfNotNull(booking.customer?.email, booking.customer?.phone).filter { it.isNotBlank() }.joinToString(" · "),
             )
             HorizontalDivider(color = AppColors.Hairline, modifier = Modifier.padding(vertical = 12.dp))
             Text(stringResource(R.string.technician), style = AppType.Label, color = AppColors.InkSecondary)

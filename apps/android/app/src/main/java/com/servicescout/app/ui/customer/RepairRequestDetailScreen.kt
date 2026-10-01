@@ -62,6 +62,7 @@ import com.servicescout.app.ui.components.TimelineState
 import com.servicescout.app.ui.components.TimelineStep
 import com.servicescout.app.ui.components.TopBar
 import com.servicescout.app.ui.components.canvasBackground
+import com.servicescout.app.ui.components.isOpen
 import com.servicescout.app.ui.components.requestStatusOf
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
@@ -103,9 +104,9 @@ fun RepairRequestDetailScreen(
         }
         if (request != null) {
             val status = requestStatusOf(request)
-            if (status == DisplayStatus.DeclinedByTechnician || status == DisplayStatus.ChooseTechnician) {
+            if (request.isOpen) {
                 PrimaryCta(
-                    stringResource(if (status == DisplayStatus.DeclinedByTechnician) R.string.find_another_technician else R.string.find_a_technician),
+                    stringResource(if (status == DisplayStatus.ChooseTechnician) R.string.find_a_technician else R.string.find_another_technician),
                     onClick = { onFindTechnician(request.id) },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -199,7 +200,9 @@ private fun BookingDetailContent(
                             DisplayStatus.Scheduled -> stringResource(R.string.line_scheduled, first)
                             DisplayStatus.InProgress -> stringResource(R.string.line_in_progress, first)
                             DisplayStatus.Completed -> stringResource(R.string.line_completed)
-                            DisplayStatus.BookingCancelled -> stringResource(R.string.line_booking_cancelled)
+                            DisplayStatus.BookingCancelled -> stringResource(
+                                if (request.isOpen) R.string.line_booking_cancelled_open else R.string.line_booking_cancelled,
+                            )
                             else -> stringResource(R.string.line_request_cancelled)
                         }
                         Text(line, style = AppType.BodyMuted)
@@ -222,16 +225,16 @@ private fun BookingDetailContent(
                     }
                 }
             }
-            when (status) {
-                DisplayStatus.AwaitingConfirmation -> {
+            when {
+                status == DisplayStatus.AwaitingConfirmation -> {
                     Spacer(Modifier.height(8.dp))
                     PillButton(stringResource(R.string.cancel_booking), onCancelBooking, kind = ButtonKind.DangerText, size = ButtonSize.Small)
                 }
-                DisplayStatus.ChooseTechnician -> {
+                // Open again (new, declined, or booking cancelled): the whole request can be dropped
+                request.isOpen -> {
                     Spacer(Modifier.height(8.dp))
                     PillButton(stringResource(R.string.cancel_request), onCancelRequest, kind = ButtonKind.DangerText, size = ButtonSize.Small)
                 }
-                else -> Unit
             }
         }
 

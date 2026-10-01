@@ -62,18 +62,22 @@ fun bookingStatusOf(status: String): DisplayStatus = when (status) {
 
 /**
  * Combined status for a repair request and its latest booking.
- * A technician decline sets the booking to CANCELLED and reopens the request (PENDING),
- * which is how "Declined by technician" is told apart from a customer cancel.
+ * A cancelled booking says who cancelled it (`cancelledBy`). Bookings cancelled before that
+ * field existed fall back to the old rule: only a technician decline reopened the request.
  */
 fun requestStatusOf(request: RepairRequest): DisplayStatus {
     if (request.status == "CANCELLED") return DisplayStatus.RequestCancelled
     val latest = request.bookings?.firstOrNull() ?: return DisplayStatus.ChooseTechnician
-    return if (latest.status == "CANCELLED") {
-        if (request.status == "PENDING") DisplayStatus.DeclinedByTechnician else DisplayStatus.BookingCancelled
-    } else {
-        bookingStatusOf(latest.status)
+    if (latest.status != "CANCELLED") return bookingStatusOf(latest.status)
+    return when (latest.cancelledBy) {
+        "TECHNICIAN" -> DisplayStatus.DeclinedByTechnician
+        "CUSTOMER" -> DisplayStatus.BookingCancelled
+        else -> if (request.status == "PENDING") DisplayStatus.DeclinedByTechnician else DisplayStatus.BookingCancelled
     }
 }
+
+/** The request is open again (no booking, declined, or the customer cancelled the booking) and can be booked or cancelled. */
+val RepairRequest.isOpen: Boolean get() = status == "PENDING"
 
 /** Pill chip: status color at 16% background, 6dp dot, InkPrimary label (In progress uses MintInk). [Figma 7:160] */
 @Composable
