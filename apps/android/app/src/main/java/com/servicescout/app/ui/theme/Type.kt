@@ -34,6 +34,8 @@ object AppType {
         fontSize = 22.sp, lineHeight = 28.sp,
     )
     val SerifName = SerifHeadline.copy(fontSize = 26.sp, lineHeight = 32.sp)
+    /** Larger serif title used on onboarding and auth screens (per Figma A2–A4). */
+    val SerifDisplay = SerifHeadline.copy(fontSize = 28.sp, lineHeight = 34.sp)
     val Quote = TextStyle(
         fontFamily = InstrumentSans, fontWeight = FontWeight.Bold,
         fontSize = 20.sp, lineHeight = 26.sp, textAlign = TextAlign.Center,

@@ -57,4 +57,185 @@
     <string name="proposal_title">%1$s suggested a new time</string>
     <string name="proposal_accept">Accept new time</string>
     <string name="proposal_keep">Keep my original time</string>
+
+    <!-- Auth: onboarding -->
+    <string name="onb_skip">Skip</string>
+    <string name="onb_next">Next</string>
+    <string name="onb_get_started">Get started</string>
+    <string name="onb1_title">Tell us what’s broken.</string>
+    <string name="onb1_body">Describe it in your own words. Add a photo if it helps.</string>
+    <string name="onb1_quote">My AC is blowing warm air</string>
+    <string name="onb_photo">Photo</string>
+    <string name="onb_location">Location</string>
+    <string name="onb2_title">Compare trusted technicians.</string>
+    <string name="onb2_body">Verified pros near you, ranked by rating and distance.</string>
+    <string name="onb3_title">Book a time that works.</string>
+    <string name="onb3_body">Pick a slot. Your technician confirms or suggests another.</string>
+    <string name="onb3_confirmed">Budi confirmed</string>
+    <string name="verified_technician">Verified technician</string>
+
+    <!-- Auth: login & register -->
+    <string name="login_title">Welcome back.</string>
+    <string name="login_subtitle">Log in to see your requests and bookings.</string>
+    <string name="field_email_or_phone">Email or phone</string>
+    <string name="field_password">Password</string>
+    <string name="field_name">Name</string>
+    <string name="field_email">Email</string>
+    <string name="field_phone">Phone</string>
+    <string name="login_cta">Log in</string>
+    <string name="login_no_account">Don’t have an account?</string>
+    <string name="login_register">Register</string>
+    <string name="error_login_empty">Enter your email or phone and your password.</string>
+    <string name="register_title">Create your account.</string>
+    <string name="register_subtitle">Tell us how you’ll use ServiceScout.</string>
+    <string name="role_customer">I need a repair</string>
+    <string name="role_technician">I’m a technician</string>
+    <string name="password_hint">At least 6 characters.</string>
+    <string name="register_cta">Create account</string>
+    <string name="register_have_account">Already have an account?</string>
+    <string name="register_login">Log in</string>
+    <string name="error_name_short">Name must be at least 2 characters.</string>
+    <string name="error_email_invalid">Enter a valid email address.</string>
+    <string name="error_phone_short">Phone must be at least 8 digits.</string>
+    <string name="error_password_short">Password must be at least 6 characters.</string>
+
+    <!-- Customer: shell & home (C1) -->
+    <string name="cd_notifications">Notifications</string>
+    <string name="cd_active_bookings">Active bookings</string>
+    <string name="home_active_job">Active job</string>
+    <string name="home_nothing_broken">Nothing broken today</string>
+    <string name="home_scout_tip">Scout tip</string>
+    <string name="tip_default">Describe it in your own words. We’ll find the right hands.</string>
+    <string name="tip_proposal">%1$s suggested a new time. Take a look.</string>
+    <string name="tip_scheduled">Your %1$s technician arrives %2$s at %3$s.</string>
+    <string name="tip_in_progress">%1$s is on it. We’ll let you know when it’s done.</string>
+    <string name="tip_awaiting">Request sent. %1$s will confirm your time soon.</string>
+    <string name="tip_declined">%1$s couldn’t take it. Pick someone else nearby.</string>
+    <string name="home_services">Services</string>
+    <string name="home_my_requests">My requests</string>
+    <string name="home_no_requests_title">No requests yet</string>
+    <string name="home_no_requests_body">Tap + and tell us what’s broken. We’ll find a technician near you.</string>
+    <string name="request_title">%1$s repair</string>
+    <string name="ring_step">%1$d/5</string>
+
+    <!-- Customer: new request (C2) -->
+    <string name="new_request_title">New repair request</string>
+    <string name="choose_category">Choose a category</string>
+    <string name="assist_title">Not sure what’s wrong? That’s fine.</string>
+    <string name="assist_body">Describe what you see or hear. We’ll match the right technician.</string>
+    <string name="cd_change_category">Change category</string>
+    <string name="dock_hint_category">Choose a category to continue.</string>
+    <string name="dock_hint_short">Add a few more words (at least 10 characters).</string>
+    <string name="dock_hint_location">Pin your location to continue. Photo is optional.</string>
+    <string name="dock_hint_ready">Looks good. Tap ✓ to find technicians.</string>
+    <string name="location_locating">Locating…</string>
+    <string name="location_default">Using Jakarta (default)</string>
+    <string name="location_denied">Location permission is needed to find technicians near you.</string>
+    <string name="photo_failed">Photo didn’t upload. You can still continue.</string>
+
+    <!-- Customer: matching (C3/C4) -->
+    <string name="matching_status">Finding technicians near you…</string>
+    <string name="matches_title_one">1 technician matched</string>
+    <string name="matches_title_many">%1$d technicians matched</string>
+    <string name="matches_subtitle">Best-rated first, then closest.</string>
+    <string name="action_book">Book</string>
+    <string name="matches_empty_title">No technicians nearby right now</string>
+    <string name="matches_empty_body">Your request is saved. Try again in a bit.</string>
+    <string name="matches_error_title">Couldn’t find matches</string>
+
+    <!-- Customer: technician profile & booking (C5/C6) -->
+    <string name="stat_rating">Rating</string>
+    <string name="stat_reviews">Reviews</string>
+    <string name="stat_distance">Distance</string>
+    <string name="pricing">Pricing</string>
+    <string name="service_label">%1$s service</string>
+    <string name="price_service">Service price</string>
+    <string name="price_fee" formatted="false">Service fee (5%)</string>
+    <string name="price_total">Total</string>
+    <string name="also_fixes">Also fixes</string>
+    <string name="about">About</string>
+    <string name="reviews">Reviews</string>
+    <string name="reviews_empty">No reviews yet. Reviews appear after completed jobs.</string>
+    <string name="choose_time">Choose a time</string>
+    <string name="already_booked">This request has already been booked.</string>
+    <string name="booking_sheet_title">Send booking request?</string>
+    <string name="booking_note">%1$s confirms the time first. Nothing is locked until then.</string>
+    <string name="send_request">Send request</string>
+    <string name="change_time">Change time</string>
+    <string name="pick_date">Pick a date</string>
+    <string name="pick_time">Pick a time</string>
+    <string name="book_title">Book %1$s</string>
+
+    <!-- Customer: request sent (C7) -->
+    <string name="request_sent_title">Request sent</string>
+    <string name="request_sent_body">Waiting for %1$s to confirm %2$s.</string>
+    <string name="request_sent_body_generic">Waiting for the technician to confirm your time.</string>
+    <string name="status">Status</string>
+    <string name="back_to_home">Back to home</string>
+    <string name="see_my_requests">See my requests</string>
+
+    <!-- Customer: requests (C8) -->
+    <string name="requests_title">My requests</string>
+    <string name="tab_active">Active</string>
+    <string name="tab_past">Past</string>
+    <string name="your_time">Your time: %1$s</string>
+    <string name="requested_no_tech">Requested %1$s · no technician yet</string>
+    <string name="proposal_short">%1$s suggested %2$s</string>
+    <string name="keep_my_time">Keep my time</string>
+    <string name="requests_empty_title">No bookings yet</string>
+    <string name="requests_empty_body">Your repairs will show up here.</string>
+    <string name="requests_past_empty_title">Nothing here yet</string>
+    <string name="requests_past_empty_body">Finished and cancelled repairs show up here.</string>
+    <string name="book_a_repair">Book a repair</string>
+
+    <!-- Customer: booking detail (C9) -->
+    <string name="cancel_booking">Cancel booking</string>
+    <string name="cancel_request">Cancel request</string>
+    <string name="cancel_booking_confirm_title">Cancel this booking?</string>
+    <string name="cancel_booking_confirm_body">%1$s won’t come at this time. You can book someone else afterwards.</string>
+    <string name="cancel_request_confirm_title">Cancel this request?</string>
+    <string name="cancel_request_confirm_body">It will move to your past requests.</string>
+    <string name="keep_it">Keep it</string>
+    <string name="your_request">Your request</string>
+    <string name="requested_at">Requested %1$s</string>
+    <string name="timeline">Timeline</string>
+    <string name="step_requested">Requested</string>
+    <string name="step_sent">Sent to technician</string>
+    <string name="step_confirmed">Confirmed</string>
+    <string name="step_in_progress">In progress</string>
+    <string name="step_done">Done</string>
+    <string name="sub_waiting_for">Waiting for %1$s to confirm</string>
+    <string name="sub_suggested">%1$s suggested a new time</string>
+    <string name="cost">Cost</string>
+    <string name="payment_soon">Pay in the app is coming soon.</string>
+    <string name="line_awaiting">Waiting for %1$s to confirm.</string>
+    <string name="line_original_time">Your original time</string>
+    <string name="line_scheduled">%1$s will arrive around this time.</string>
+    <string name="line_in_progress">%1$s is working on it.</string>
+    <string name="line_completed">All done. Thanks for using ServiceScout.</string>
+    <string name="line_booking_cancelled">This booking was cancelled.</string>
+    <string name="line_request_cancelled">You cancelled this request.</string>
+    <string name="choose_a_technician">Choose a technician</string>
+    <string name="choose_another_technician">Choose another technician</string>
+    <string name="details_saved">Your description, photo and location are saved.</string>
+    <string name="declined_title">%1$s couldn’t take this one.</string>
+    <string name="declined_body">It happens. Your request is still open, so you can pick someone else nearby.</string>
+    <string name="find_a_technician">Find a technician</string>
+    <string name="find_another_technician">Find another technician</string>
+    <string name="chat">Chat</string>
+    <string name="original_time">Your original time: %1$s</string>
+    <string name="cd_call">Call</string>
+    <string name="error_action_failed">That didn’t go through. Try again.</string>
+
+    <!-- Customer: notifications & profile (C10/C11) -->
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_empty_title">Nothing new</string>
+    <string name="notifications_empty_body">We’ll let you know when your technician responds.</string>
+    <string name="profile_title">Profile</string>
+    <string name="help">Help</string>
+    <string name="soon">Soon</string>
+    <string name="log_out">Log out</string>
+    <string name="log_out_confirm_title">Log out of ServiceScout?</string>
+    <string name="log_out_confirm_body">You can log back in any time.</string>
+    <string name="app_footer">ServiceScout for Android</string>
 </resources>

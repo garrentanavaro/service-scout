@@ -21,6 +21,17 @@ fun ServiceScoutNavGraph() {
     val navController = rememberNavController()
     val json = remember { Json { ignoreUnknownKeys = true } }
 
+    // Customer bottom-nav tabs: keep one copy of each tab on top of Home
+    val navigateCustomerTab: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(CustomerRoutes.HOME) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    val openNewRequest: () -> Unit = { navController.navigate("repair_request_new") }
+    val logoutToLogin: (AuthViewModel) -> Unit = { vm -> vm.logout { navController.navigate("login") { popUpTo(0) } } }
+
     NavHost(navController = navController, startDestination = "splash") {
 
         composable("splash") {
@@ -67,7 +78,6 @@ fun ServiceScoutNavGraph() {
         }
 
         composable("customer_home") {
-            val authViewModel: AuthViewModel = hiltViewModel()
             CustomerHomeScreen(
                 onCategorySelected = { cat ->
                     val catJson = java.net.URLEncoder.encode(json.encodeToString(ServiceCategory.serializer(), cat), "UTF-8")
@@ -76,10 +86,30 @@ fun ServiceScoutNavGraph() {
                 onRequestSelected = { reqId ->
                     navController.navigate("repair_request_detail/$reqId")
                 },
-                onHistorySelected = {
-                    navController.navigate("booking_history")
-                },
-                onLogout = { authViewModel.logout { navController.navigate("login") { popUpTo(0) } } }
+                onNavigateTab = navigateCustomerTab,
+                onNewRequest = openNewRequest,
+            )
+        }
+
+        // FAB "+" entry: same screen, category chosen inside the sheet
+        composable("repair_request_new") {
+            RepairRequestScreen(
+                category = null,
+                onBack = { navController.popBackStack() },
+                onSuccess = { requestId -> navController.navigate("matching/$requestId") { popUpTo("customer_home") } }
+            )
+        }
+
+        composable(CustomerRoutes.NOTIFICATIONS) {
+            CustomerNotificationsScreen(onNavigateTab = navigateCustomerTab, onNewRequest = openNewRequest)
+        }
+
+        composable(CustomerRoutes.PROFILE) {
+            val authViewModel: AuthViewModel = hiltViewModel()
+            CustomerProfileScreen(
+                onNavigateTab = navigateCustomerTab,
+                onNewRequest = openNewRequest,
+                onLogout = { logoutToLogin(authViewModel) },
             )
         }
 
@@ -97,7 +127,8 @@ fun ServiceScoutNavGraph() {
             val requestId = backStackEntry.arguments?.getString("requestId") ?: ""
             RepairRequestDetailScreen(
                 requestId = requestId,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onFindTechnician = { id -> navController.navigate("matching/$id") }
             )
         }
 
@@ -126,10 +157,8 @@ fun ServiceScoutNavGraph() {
                 match = match,
                 requestId = requestId,
                 onBack = { navController.popBackStack() },
-                onBook = {
-                    val matchEncoded = java.net.URLEncoder.encode(matchJson, "UTF-8")
-                    navController.navigate("booking/$requestId/$matchEncoded")
-                }
+                // C6 is a sheet on this screen now; the "booking/..." route below stays available
+                onBookingSent = { navController.navigate("booking_confirmation") { popUpTo("customer_home") } }
             )
         }
 
@@ -152,16 +181,18 @@ fun ServiceScoutNavGraph() {
 
         composable("booking_confirmation") {
             BookingConfirmationScreen(
-                onGoHome = { navController.navigate("customer_home") { popUpTo(0) } }
+                onGoHome = { navController.navigate("customer_home") { popUpTo(0) } },
+                onSeeRequests = { navController.navigate("booking_history") { popUpTo("customer_home") } }
             )
         }
 
         composable("booking_history") {
             BookingHistoryScreen(
-                onBack = { navController.popBackStack() },
-                onBookingSelected = { requestId -> 
-                    navController.navigate("repair_request_detail/$requestId") 
-                }
+                onBookingSelected = { requestId ->
+                    navController.navigate("repair_request_detail/$requestId")
+                },
+                onNavigateTab = navigateCustomerTab,
+                onNewRequest = openNewRequest,
             )
         }
 

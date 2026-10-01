@@ -2,6 +2,7 @@ package com.servicescout.app.ui.customer
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.servicescout.app.data.model.RepairRequest
 import com.servicescout.app.data.model.TechnicianMatch
 import com.servicescout.app.data.repository.CustomerRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,7 +24,17 @@ class MatchingViewModel @Inject constructor(
     private val _state = MutableStateFlow<MatchingState>(MatchingState.Loading)
     val state: StateFlow<MatchingState> = _state
 
+    private val _request = MutableStateFlow<RepairRequest?>(null)
+    val request: StateFlow<RepairRequest?> = _request
+
     fun loadMatches(requestId: String) {
+        viewModelScope.launch {
+            try {
+                _request.value = repository.getRepairRequest(requestId)
+            } catch (_: Exception) {
+                // Quote is optional on the processing screen
+            }
+        }
         viewModelScope.launch {
             _state.value = MatchingState.Loading
             try {

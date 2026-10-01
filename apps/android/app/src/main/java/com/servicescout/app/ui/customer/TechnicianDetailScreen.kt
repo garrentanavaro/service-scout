@@ -1,144 +1,272 @@
 package com.servicescout.app.ui.customer
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.servicescout.app.R
+import com.servicescout.app.data.model.Review
 import com.servicescout.app.data.model.TechnicianMatch
+import com.servicescout.app.ui.components.AvatarSphere
+import com.servicescout.app.ui.components.BottomActionPanel
+import com.servicescout.app.ui.components.CircleIconButton
+import com.servicescout.app.ui.components.CircleSurface
+import com.servicescout.app.ui.components.ConfirmSheet
+import com.servicescout.app.ui.components.FloatingCard
+import com.servicescout.app.ui.components.InfoCard
+import com.servicescout.app.ui.components.InfoTone
+import com.servicescout.app.ui.components.NeutralSphere
+import com.servicescout.app.ui.components.PreviewData
+import com.servicescout.app.ui.components.PrimaryCta
+import com.servicescout.app.ui.components.Skeleton
+import com.servicescout.app.ui.components.SkeletonKind
+import com.servicescout.app.ui.components.Sphere
+import com.servicescout.app.ui.components.canvasBackground
+import com.servicescout.app.ui.theme.AppColors
+import com.servicescout.app.ui.theme.AppShapes
+import com.servicescout.app.ui.theme.AppSpacing
+import com.servicescout.app.ui.theme.AppType
+import com.servicescout.app.ui.theme.cardShadow
+import com.servicescout.app.ui.util.Formatters
+import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TechnicianDetailScreen(
     match: TechnicianMatch,
     requestId: String,
     onBack: () -> Unit,
-    onBook: () -> Unit
+    onBookingSent: () -> Unit,
 ) {
+    val context = LocalContext.current
     val viewModel: BookingViewModel = hiltViewModel()
     val profileState by viewModel.profileState.collectAsState()
     val repairRequest by viewModel.repairRequest.collectAsState()
+    val bookingState by viewModel.bookingState.collectAsState()
+
+    var pickedAt by remember { mutableStateOf<Calendar?>(null) }
 
     LaunchedEffect(match.id) { viewModel.loadTechnicianProfile(match.id) }
     LaunchedEffect(requestId) { viewModel.loadRepairRequest(requestId) }
+    LaunchedEffect(bookingState) {
+        if (bookingState is BookingState.Success) {
+            pickedAt = null
+            onBookingSent()
+        }
+    }
 
-    // Only show the book button if the request is still PENDING
+    // Only allow booking while the request is still PENDING
     val requestIsPending = repairRequest == null || repairRequest?.status == "PENDING"
+    val categoryName = repairRequest?.category?.name
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(match.name) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } }
+    TechnicianProfileContent(
+        match = match,
+        categoryName = categoryName,
+        reviews = profileState.reviews?.reviews.orEmpty(),
+        reviewsLoading = profileState.isLoading,
+        canBook = requestIsPending,
+        onBack = onBack,
+        onChooseTime = { pickBookingDateTime(context, pickedAt ?: defaultBookingTime()) { pickedAt = it } },
+    )
+
+    pickedAt?.let { at ->
+        ConfirmSheet(
+            title = stringResource(R.string.booking_sheet_title),
+            confirmText = stringResource(R.string.send_request),
+            onConfirm = { viewModel.createBooking(requestId, match.id, at.toApiIso()) },
+            onDismiss = { if (bookingState !is BookingState.Loading) pickedAt = null },
+            dismissText = stringResource(R.string.change_time),
+            onSecondary = { pickBookingDateTime(context, at) { pickedAt = it } },
+            loading = bookingState is BookingState.Loading,
+        ) {
+            BookingSummary(
+                match = match,
+                categoryName = categoryName,
+                at = at,
+                onPickDate = { showBookingDatePicker(context, at) { pickedAt = it } },
+                onPickTime = { showBookingTimePicker(context, at) { pickedAt = it } },
+                error = (bookingState as? BookingState.Error)?.message,
             )
-        },
-        bottomBar = {
-            BottomAppBar {
-                if (requestIsPending) {
-                    Button(onClick = onBook, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        Text("Book This Technician – Rp ${match.basePrice.toLong()}")
-                    }
-                } else {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                    ) {
-                        Text(
-                            "This request has already been booked.",
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+        }
+    }
+}
+
+/** C5 Technician profile: banner + avatar, serif name, verified badge, stats, pricing, about, reviews, "Choose a time". */
+@Composable
+private fun TechnicianProfileContent(
+    match: TechnicianMatch,
+    categoryName: String?,
+    reviews: List<Review>,
+    reviewsLoading: Boolean,
+    canBook: Boolean,
+    onBack: () -> Unit,
+    onChooseTime: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize().canvasBackground()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .padding(horizontal = AppSpacing.ScreenMargin),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap),
+        ) {
+            Spacer(Modifier.height(16.dp))
+            ProfileHeader(match, onBack)
+            PricingCard(match, categoryName)
+            if (!match.bio.isNullOrBlank()) {
+                FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.about), horizontalAlignment = Alignment.Start) {
+                    Text(match.bio, style = AppType.Body, color = AppColors.InkPrimary)
+                }
+            }
+            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.reviews)) {
+                when {
+                    reviewsLoading -> Skeleton(SkeletonKind.Row)
+                    reviews.isEmpty() -> Text(stringResource(R.string.reviews_empty), style = AppType.BodyMuted, textAlign = TextAlign.Center)
+                    else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        reviews.forEach { review ->
+                            Column {
+                                Text("★".repeat(review.rating.coerceIn(0, 5)), style = AppType.Label, color = AppColors.Accent)
+                                Text(review.customer?.name.orEmpty(), style = AppType.Micro, color = AppColors.InkSecondary)
+                                if (!review.comment.isNullOrBlank()) Text(review.comment, style = AppType.Body, color = AppColors.InkPrimary)
+                            }
+                        }
                     }
                 }
             }
+            Spacer(Modifier.height(140.dp))
         }
-    ) { padding ->
-        if (profileState.isLoading) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        if (canBook) {
+            PrimaryCta(stringResource(R.string.choose_time), onChooseTime, Modifier.align(Alignment.BottomCenter))
         } else {
-            LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(72.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(match.name.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            }
-                        }
-                        Spacer(Modifier.width(16.dp))
-                        Column {
-                            Text(match.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                Text(" %.1f (${match.totalReviews} reviews)".format(match.rating))
-                            }
-                            Text("${match.distanceKm} km away", color = MaterialTheme.colorScheme.secondary)
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                }
-                item {
-                    if (!match.bio.isNullOrBlank()) {
-                        Text("About", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(match.bio ?: "")
-                        Spacer(Modifier.height(12.dp))
-                    }
-                }
-                item {
-                    Text("Service Categories", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    match.serviceCategories.forEach { cat ->
-                        AssistChip(onClick = {}, label = { Text(cat) }, modifier = Modifier.padding(end = 8.dp, top = 4.dp))
-                    }
-                    Spacer(Modifier.height(12.dp))
-                }
-                item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Price Estimate", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            val fee = match.basePrice * 0.05
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Service price"); Text("Rp ${match.basePrice.toLong()}")
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Service fee (5%)"); Text("Rp ${fee.toLong()}")
-                            }
-                            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Total", fontWeight = FontWeight.Bold); Text("Rp ${(match.basePrice + fee).toLong()}", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                }
-                item {
-                    Text("Reviews", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                }
-                val reviews = profileState.reviews?.reviews ?: emptyList()
-                if (reviews.isEmpty()) {
-                    item { Text("No reviews yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                } else {
-                    items(reviews) { review ->
-                        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                            Column(Modifier.padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    repeat(review.rating) { Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp)) }
-                                    Text(" ${review.customer?.name ?: "Customer"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                if (!review.comment.isNullOrBlank()) Text(review.comment ?: "", style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
+            BottomActionPanel(Modifier.align(Alignment.BottomCenter)) {
+                InfoCard(InfoTone.Neutral, Icons.Outlined.Info, stringResource(R.string.already_booked))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileHeader(match: TechnicianMatch, onBack: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .cardShadow(AppShapes.CardXL)
+            .clip(AppShapes.CardXL)
+            .background(AppColors.Surface),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(104.dp)
+                .background(Brush.horizontalGradient(listOf(AppColors.AccentSoft, AppColors.Mint[3], AppColors.Ice[3]))),
+        )
+        CircleIconButton(
+            Icons.AutoMirrored.Rounded.ArrowBack,
+            stringResource(R.string.action_back),
+            onBack,
+            modifier = Modifier.padding(12.dp),
+            surface = CircleSurface.Raised,
+        )
+        Column(
+            Modifier.fillMaxWidth().padding(top = 68.dp, bottom = AppSpacing.HeroPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AvatarSphere(match.name, size = 72.dp)
+            Spacer(Modifier.height(10.dp))
+            Text(match.name, style = AppType.SerifName, color = AppColors.InkPrimary)
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.clip(AppShapes.Pill).background(AppColors.PrimarySoft).padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Verified, null, tint = AppColors.Primary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.verified_technician), style = AppType.Label, color = AppColors.Primary)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                NeutralSphere(Formatters.rating(match.rating), label = stringResource(R.string.stat_rating), size = 64.dp)
+                NeutralSphere(match.totalReviews.toString(), label = stringResource(R.string.stat_reviews), size = 64.dp)
+                NeutralSphere(
+                    String.format(java.util.Locale.US, "%.1f", match.distanceKm),
+                    unit = stringResource(R.string.unit_km),
+                    label = stringResource(R.string.stat_distance),
+                    size = 64.dp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PricingCard(match: TechnicianMatch, categoryName: String?) {
+    FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.pricing), horizontalAlignment = Alignment.Start) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Sphere(
+                Formatters.compactNumber(match.basePrice),
+                AppColors.Slate[1],
+                unit = stringResource(R.string.unit_rupiah),
+                label = categoryName?.let { stringResource(R.string.service_label, it) },
+            )
+            Spacer(Modifier.width(16.dp))
+            PriceBreakdown(priceFromService(match.basePrice), Modifier.weight(1f))
+        }
+        val others = match.serviceCategories.filterNot { it.equals(categoryName, ignoreCase = true) }
+        if (others.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.also_fixes), style = AppType.Label, color = AppColors.InkSecondary)
+                others.forEach { name ->
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        name,
+                        style = AppType.Label,
+                        color = AppColors.InkPrimary,
+                        modifier = Modifier.clip(AppShapes.Pill).background(AppColors.SurfaceSunken).padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
                 }
             }
         }
     }
+}
+
+@Preview(widthDp = 360, heightDp = 900)
+@Composable
+private fun TechnicianProfilePreview() {
+    TechnicianProfileContent(PreviewData.budi, "AC", emptyList(), false, true, {}, {})
 }

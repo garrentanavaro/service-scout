@@ -3,6 +3,7 @@ package com.servicescout.app.ui.technician
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.TechnicianBooking
+import com.servicescout.app.data.model.TechnicianProfile
 import com.servicescout.app.data.repository.TechnicianRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +14,7 @@ import javax.inject.Inject
 data class ActiveJobsState(
     val scheduled: List<TechnicianBooking> = emptyList(),
     val inProgress: List<TechnicianBooking> = emptyList(),
+    val profile: TechnicianProfile? = null,
     val isLoading: Boolean = false,
     val error: String? = null
 )
@@ -31,7 +33,9 @@ class ActiveJobsViewModel @Inject constructor(
             _state.value = ActiveJobsState(isLoading = true)
             try {
                 val all = repository.getBookings()
+                val profile = runCatching { repository.getProfile() }.getOrNull()
                 _state.value = ActiveJobsState(
+                    profile = profile,
                     scheduled = all.filter { it.status == "SCHEDULED" },
                     inProgress = all.filter { it.status == "IN_PROGRESS" }
                 )

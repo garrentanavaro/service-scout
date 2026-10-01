@@ -79,7 +79,7 @@ fun InputField(
     val fill = if (focused && enabled) AppColors.Surface else AppColors.SurfaceTrack
 
     Column(modifier) {
-        Text(label, style = AppType.Label, color = if (enabled) AppColors.InkPrimary else AppColors.InkTertiary)
+        Text(label, style = AppType.Label, color = if (enabled) AppColors.InkSecondary else AppColors.InkTertiary)
         Spacer(Modifier.height(6.dp))
         BasicTextField(
             value = value,

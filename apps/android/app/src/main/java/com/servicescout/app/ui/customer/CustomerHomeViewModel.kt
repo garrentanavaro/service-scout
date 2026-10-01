@@ -27,6 +27,21 @@ class CustomerHomeViewModel @Inject constructor(
 
     init { load() }
 
+    fun acceptProposal(bookingId: String) = act { repository.acceptProposal(bookingId) }
+
+    fun rejectProposal(bookingId: String) = act { repository.rejectProposal(bookingId) }
+
+    private fun act(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+                load()
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(error = e.message)
+            }
+        }
+    }
+
     fun load() {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, error = null)

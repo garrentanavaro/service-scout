@@ -16,7 +16,9 @@ data class TechnicianHomeState(
     val bookings: List<TechnicianBooking> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
-    val isTogglingAvailability: Boolean = false
+    val isTogglingAvailability: Boolean = false,
+    val isActing: Boolean = false,
+    val actionError: String? = null
 )
 
 @HiltViewModel
@@ -41,6 +43,27 @@ class TechnicianHomeViewModel @Inject constructor(
         }
     }
 
+    fun accept(id: String) = act { repository.acceptBooking(id) }
+    fun decline(id: String) = act { repository.declineBooking(id) }
+    fun proposeTime(id: String, proposedAt: String) = act { repository.proposeTime(id, proposedAt) }
+
+    private fun act(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isActing = true, actionError = null)
+            try {
+                block()
+                val bookings = repository.getBookings()
+                _state.value = _state.value.copy(bookings = bookings, isActing = false)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(isActing = false, actionError = e.message ?: "Action failed")
+            }
+        }
+    }
+
+    fun clearActionError() {
+        _state.value = _state.value.copy(actionError = null)
+    }
+
     fun toggleAvailability(current: Boolean) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isTogglingAvailability = true)
@@ -48,7 +71,7 @@ class TechnicianHomeViewModel @Inject constructor(
                 val updated = repository.updateAvailability(!current)
                 _state.value = _state.value.copy(profile = updated, isTogglingAvailability = false)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isTogglingAvailability = false, error = e.message)
+                _state.value = _state.value.copy(isTogglingAvailability = false, actionError = e.message)
             }
         }
     }

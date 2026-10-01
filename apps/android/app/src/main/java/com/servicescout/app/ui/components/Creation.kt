@@ -39,8 +39,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.servicescout.app.R
 import com.servicescout.app.ui.theme.AppColors
@@ -75,9 +76,9 @@ import kotlinx.coroutines.launch
 enum class DockState { Empty, Typing, Ready, Submitting }
 
 /**
- * Input dock at the bottom of the creation sheet [Figma 11:539].
- * Empty: placeholder + photo/location buttons. Typing/Ready: the buttons move into a chip row and a
- * 36dp ✓ appears (enabled only in Ready). Grows to 4 lines, then scrolls.
+ * Input dock at the bottom of the creation sheet [Figma 11:539]:
+ * text on top (grows to 4 lines, then scrolls), then a row with photo, location and a 40dp ✓
+ * (enabled only in Ready), and an optional helper line below.
  */
 @Composable
 fun InputDock(
@@ -94,7 +95,8 @@ fun InputDock(
     onRemovePhoto: (() -> Unit)? = null,
     locationLabel: String? = null,
     locationLoading: Boolean = false,
-    aboveInput: (@Composable () -> Unit)? = null,
+    helper: String? = null,
+    helperIsError: Boolean = false,
 ) {
     Column(
         modifier
@@ -103,107 +105,94 @@ fun InputDock(
             .clip(AppShapes.SheetTop)
             .background(AppColors.Surface)
             .navigationBarsPadding()
-            .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
+            .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 14.dp),
     ) {
-        if (aboveInput != null) {
-            aboveInput()
-            Spacer(Modifier.height(10.dp))
-        }
-        if (state != DockState.Empty || photoModel != null || locationLabel != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (photoModel != null) {
-                    Box {
-                        AsyncImage(
-                            model = photoModel,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceSunken)
-                                .alpha(if (photoUploading) 0.5f else 1f),
-                        )
-                        if (photoUploading) {
-                            CircularProgressIndicator(
-                                Modifier.size(18.dp).align(Alignment.Center),
-                                color = AppColors.Primary,
-                                strokeWidth = 2.dp,
-                            )
-                        } else if (onRemovePhoto != null) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 4.dp, y = (-4).dp)
-                                    .size(18.dp)
-                                    .clip(CircleShape)
-                                    .background(AppColors.HeroInk)
-                                    .clickable(onClick = onRemovePhoto),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(Icons.Rounded.Close, stringResource(R.string.dock_remove_photo), tint = AppColors.OnHeroInk, modifier = Modifier.size(12.dp))
-                            }
-                        }
-                    }
-                } else {
-                    DockChip(Icons.Rounded.PhotoCamera, stringResource(R.string.dock_add_photo), active = false, onClick = onPhoto)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            textStyle = AppType.Body.copy(fontSize = 16.sp, lineHeight = 22.sp, color = AppColors.InkPrimary),
+            cursorBrush = SolidColor(AppColors.Primary),
+            maxLines = 4,
+            enabled = state != DockState.Submitting,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp),
+            decorationBox = { inner ->
+                Box {
+                    if (value.isEmpty()) Text(placeholder, style = AppType.Body.copy(fontSize = 16.sp), color = AppColors.InkTertiary)
+                    inner()
                 }
-                DockChip(
-                    Icons.Rounded.LocationOn,
-                    locationLabel ?: stringResource(R.string.dock_pin_location),
-                    active = locationLabel != null,
-                    loading = locationLoading,
-                    onClick = onLocation,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-        Row(verticalAlignment = Alignment.Bottom) {
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                textStyle = AppType.Body.copy(color = AppColors.InkPrimary),
-                cursorBrush = SolidColor(AppColors.Primary),
-                maxLines = 4,
-                modifier = Modifier.weight(1f).heightIn(min = 40.dp).padding(vertical = 9.dp),
-                decorationBox = { inner ->
-                    Box {
-                        if (value.isEmpty()) Text(placeholder, style = AppType.Body, color = AppColors.InkTertiary)
-                        inner()
-                    }
-                },
-            )
-            Spacer(Modifier.width(8.dp))
-            AnimatedContent(
-                targetState = state == DockState.Empty,
-                transitionSpec = { (fadeIn(tween(200)) + scaleIn(initialScale = 0.8f)) togetherWith fadeOut(tween(150)) },
-                label = "dockTrailing",
-            ) { empty ->
-                if (empty) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircleIconButton(Icons.Rounded.PhotoCamera, stringResource(R.string.dock_add_photo), onPhoto)
-                        CircleIconButton(Icons.Rounded.LocationOn, stringResource(R.string.dock_pin_location), onLocation)
-                    }
-                } else {
-                    val ready = state == DockState.Ready
-                    Box(
-                        Modifier
-                            .padding(2.dp)
-                            .size(36.dp)
+            },
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (photoModel != null) {
+                Box {
+                    AsyncImage(
+                        model = photoModel,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(if (ready || state == DockState.Submitting) AppColors.Primary else AppColors.SurfaceTrack)
-                            .clickable(enabled = ready, role = Role.Button, onClick = onSubmit),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (state == DockState.Submitting) {
-                            CircularProgressIndicator(Modifier.size(18.dp), color = AppColors.OnPrimary, strokeWidth = 2.dp)
-                        } else {
-                            Icon(
-                                Icons.Rounded.Check,
-                                stringResource(R.string.dock_submit),
-                                tint = if (ready) AppColors.OnPrimary else AppColors.InkTertiary,
-                                modifier = Modifier.size(20.dp),
-                            )
+                            .background(AppColors.SurfaceSunken)
+                            .alpha(if (photoUploading) 0.5f else 1f),
+                    )
+                    if (photoUploading) {
+                        CircularProgressIndicator(
+                            Modifier.size(18.dp).align(Alignment.Center),
+                            color = AppColors.Primary,
+                            strokeWidth = 2.dp,
+                        )
+                    } else if (onRemovePhoto != null) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 4.dp, y = (-4).dp)
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(AppColors.HeroInk)
+                                .clickable(onClick = onRemovePhoto),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.Close, stringResource(R.string.dock_remove_photo), tint = AppColors.OnHeroInk, modifier = Modifier.size(12.dp))
                         }
                     }
                 }
+            } else {
+                DockChip(Icons.Outlined.PhotoCamera, stringResource(R.string.onb_photo), active = false, onClick = onPhoto)
             }
+            Spacer(Modifier.width(8.dp))
+            DockChip(
+                Icons.Outlined.LocationOn,
+                locationLabel ?: stringResource(R.string.onb_location),
+                active = locationLabel != null,
+                loading = locationLoading,
+                onClick = onLocation,
+            )
+            Spacer(Modifier.weight(1f))
+            val ready = state == DockState.Ready
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (ready || state == DockState.Submitting) AppColors.Primary else AppColors.SurfaceTrack)
+                    .clickable(enabled = ready, role = Role.Button, onClick = onSubmit),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (state == DockState.Submitting) {
+                    CircularProgressIndicator(Modifier.size(18.dp), color = AppColors.OnPrimary, strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        Icons.Rounded.Check,
+                        stringResource(R.string.dock_submit),
+                        tint = if (ready) AppColors.OnPrimary else AppColors.InkTertiary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+        if (helper != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(helper, style = AppType.Micro.copy(fontSize = 12.sp), color = if (helperIsError) AppColors.Ember[0] else AppColors.InkSecondary)
         }
     }
 }
@@ -218,20 +207,20 @@ private fun DockChip(
 ) {
     Row(
         Modifier
-            .height(32.dp)
+            .height(36.dp)
             .clip(AppShapes.Pill)
             .background(if (active) AppColors.PrimarySoft else AppColors.SurfaceSunken)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (loading) {
-            CircularProgressIndicator(Modifier.size(14.dp), color = AppColors.Primary, strokeWidth = 2.dp)
+            CircularProgressIndicator(Modifier.size(16.dp), color = AppColors.Primary, strokeWidth = 2.dp)
         } else {
-            Icon(icon, null, tint = if (active) AppColors.Primary else AppColors.InkSecondary, modifier = Modifier.size(16.dp))
+            Icon(icon, null, tint = if (active) AppColors.Primary else AppColors.InkPrimary, modifier = Modifier.size(18.dp))
         }
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = AppType.Label, color = if (active) AppColors.Primary else AppColors.InkPrimary, maxLines = 1)
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = AppType.Body, color = if (active) AppColors.Primary else AppColors.InkPrimary, maxLines = 1)
     }
 }
 
@@ -350,7 +339,7 @@ private fun CreationSheetPreview() {
 @Composable
 private fun InputDockEmptyPreview() {
     Box(Modifier.fillMaxSize().ambientGlow(), contentAlignment = Alignment.BottomCenter) {
-        InputDock("", {}, DockState.Empty, {}, {}, {})
+        InputDock("", {}, DockState.Empty, {}, {}, {}, helper = "Pin your location to continue. Photo is optional.")
     }
 }
 

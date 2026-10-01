@@ -207,6 +207,8 @@ fun ConfirmSheet(
     modifier: Modifier = Modifier,
     body: String? = null,
     dismissText: String = stringResource(R.string.action_cancel),
+    /** Secondary text action; defaults to dismissing the sheet. */
+    onSecondary: (() -> Unit)? = null,
     confirmKind: ButtonKind = ButtonKind.Primary,
     confirmEnabled: Boolean = true,
     loading: Boolean = false,
@@ -257,7 +259,7 @@ fun ConfirmSheet(
                 loading = loading,
             )
             Spacer(Modifier.height(4.dp))
-            PillButton(dismissText, onDismiss, Modifier.fillMaxWidth(), kind = ButtonKind.Text, enabled = !loading)
+            PillButton(dismissText, onSecondary ?: onDismiss, Modifier.fillMaxWidth(), kind = ButtonKind.Text, enabled = !loading)
         }
     }
 }

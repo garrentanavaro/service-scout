@@ -107,6 +107,17 @@ class BookingViewModel @Inject constructor(
         }
     }
 
+    /** C7 summary: the newest booking (GET /bookings is ordered by createdAt desc). */
+    fun loadLatestBooking() {
+        viewModelScope.launch {
+            try {
+                _confirmedBooking.value = repository.getMyBookings().firstOrNull()
+            } catch (_: Exception) {
+                // Summary card is optional; the screen still shows the confirmation
+            }
+        }
+    }
+
     fun loadBookingHistory() {
         viewModelScope.launch {
             _historyState.value = BookingHistoryState(isLoading = true)

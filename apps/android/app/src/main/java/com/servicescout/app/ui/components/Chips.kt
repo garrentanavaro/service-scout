@@ -22,8 +22,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.rounded.NearMe
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +53,7 @@ import kotlinx.coroutines.delay
 
 enum class MetaType { Rating, Distance, Price }
 
-/** 18dp colored glyph + value: ★ rating (Accent), distance (Ice), Rp price (Heat). [Figma 7:173] */
+/** 18dp colored glyph + value: ★ rating (Accent), distance (Ice), price tag (Heat). [Figma 7:173] */
 @Composable
 fun MetaChip(type: MetaType, value: String, modifier: Modifier = Modifier) {
     val (color, description) = when (type) {
@@ -66,13 +67,9 @@ fun MetaChip(type: MetaType, value: String, modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             when (type) {
-                MetaType.Rating -> Icon(Icons.Rounded.Star, description, tint = Color.White, modifier = Modifier.size(12.dp))
+                MetaType.Rating -> Icon(Icons.Outlined.StarOutline, description, tint = Color.White, modifier = Modifier.size(12.dp))
                 MetaType.Distance -> Icon(Icons.Rounded.NearMe, description, tint = Color.White, modifier = Modifier.size(11.dp))
-                MetaType.Price -> Text(
-                    stringResource(R.string.unit_rupiah),
-                    style = AppType.Micro.copy(fontSize = 8.sp, lineHeight = 8.sp, fontWeight = FontWeight.Bold),
-                    color = Color.White,
-                )
+                MetaType.Price -> Icon(Icons.Outlined.LocalOffer, description, tint = Color.White, modifier = Modifier.size(11.dp))
             }
         }
         Spacer(Modifier.width(5.dp))
@@ -187,7 +184,7 @@ fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
 private fun ChipsPreview() {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetaChip(MetaType.Rating, "4.8")
+            MetaChip(MetaType.Rating, "4.8 (25)")
             MetaChip(MetaType.Distance, "2.1 km")
             MetaChip(MetaType.Price, "Rp150k")
         }

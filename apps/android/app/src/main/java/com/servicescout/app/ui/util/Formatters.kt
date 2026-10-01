@@ -78,6 +78,9 @@ object Formatters {
     /** "Thu, 3 Oct" */
     fun date(iso: String?): String = parseIso(iso)?.let { format(it, "EEE, d MMM") } ?: "–"
 
+    /** "Thu" */
+    fun weekday(iso: String?): String = parseIso(iso)?.let { format(it, "EEE") } ?: ""
+
     /** "10:00" */
     fun time(iso: String?): String = parseIso(iso)?.let { format(it, "HH:mm") } ?: "–"
 

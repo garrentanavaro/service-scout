@@ -65,7 +65,8 @@ import com.servicescout.app.ui.util.rememberReducedMotion
 /** White text on dark sphere steps (1–2), HeroInk on light steps (3–4). */
 fun onSphereColor(base: Color): Color = if (base.luminance() > 0.45f) AppColors.HeroInk else Color.White
 
-private fun Modifier.glossySphere(base: Color) = drawBehind {
+/** Glossy fill: radial highlight at 35%/30% plus a 1dp white rim at 25%. Clip to a circle first. */
+fun Modifier.glossySphere(base: Color) = drawBehind {
     drawCircle(
         Brush.radialGradient(
             listOf(lerp(base, Color.White, 0.18f), base),
@@ -254,7 +255,7 @@ fun CategorySphere(
 ) {
     Column(
         modifier
-            .width(size + 16.dp)
+            .width(size + 26.dp)
             .then(if (onClick != null) Modifier.clip(AppShapes.Inner).clickable(role = Role.RadioButton, onClick = onClick) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -270,14 +271,15 @@ fun CategorySphere(
         Spacer(Modifier.height(4.dp))
         Text(
             name,
-            style = AppType.Label,
+            style = AppType.Body.copy(fontSize = 14.sp, lineHeight = 18.sp),
             color = AppColors.InkPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
         if (price != null) {
-            Text(Formatters.rupiahCompact(price), style = AppType.Micro, color = AppColors.InkSecondary, maxLines = 1)
+            Spacer(Modifier.height(2.dp))
+            Text(Formatters.rupiah(price), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary, maxLines = 1)
         }
     }
 }

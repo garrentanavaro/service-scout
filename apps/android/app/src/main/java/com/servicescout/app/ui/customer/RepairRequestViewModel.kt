@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.CreateRepairRequestBody
 import com.servicescout.app.data.model.RepairRequest
+import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.repository.CustomerRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,26 @@ class RepairRequestViewModel @Inject constructor(
 
     private val _isUploading = MutableStateFlow(false)
     val isUploading: StateFlow<Boolean> = _isUploading
+
+    // UI state for the category row in the creation sheet (C2)
+    private val _categories = MutableStateFlow<List<ServiceCategory>>(emptyList())
+    val categories: StateFlow<List<ServiceCategory>> = _categories
+
+    init { loadCategories() }
+
+    fun loadCategories() {
+        viewModelScope.launch {
+            try {
+                _categories.value = repository.getCategories()
+            } catch (_: Exception) {
+                // Non-blocking: the screen falls back to the category passed in, if any
+            }
+        }
+    }
+
+    fun clearPhoto() {
+        _uploadedPhotoUrl.value = null
+    }
 
     fun uploadPhoto(context: Context, uri: Uri) {
         viewModelScope.launch {
