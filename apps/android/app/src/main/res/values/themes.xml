@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ServiceScout" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.ServiceScout" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Canvas color avoids a white flash before Compose draws. -->
+        <item name="android:windowBackground">@color/ss_canvas</item>
+    </style>
 </resources>

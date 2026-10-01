@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mirrors SsColors in ui/theme/Color.kt; only used by XML (window background, launcher icon). -->
+    <color name="ss_canvas">#F1F3F1</color>
+    <color name="ss_primary">#0E5E63</color>
+</resources>
