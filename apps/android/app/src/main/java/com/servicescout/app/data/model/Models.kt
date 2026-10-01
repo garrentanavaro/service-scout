@@ -99,7 +99,10 @@ data class UpdateProfileRequest(
     val bio: String? = null,
     val serviceAreas: List<String>? = null,
     val basePrice: Double? = null,
-    val categoryIds: List<String>? = null
+    val categoryIds: List<String>? = null,
+    // Work location; null fields aren't sent, so a normal profile save leaves it unchanged
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
 
 @Serializable
@@ -151,7 +154,7 @@ data class Booking(
     val scheduledAt: String,
     val proposedAt: String? = null,
     val proposedBy: String? = null,
-    val cancelledBy: String? = null, // "CUSTOMER" or "TECHNICIAN"; null on bookings cancelled before this field existed
+    val cancelledBy: String? = null, // "CUSTOMER", "TECHNICIAN" or "ADMIN"; null on bookings cancelled before this field existed
     val status: String,
     val totalPrice: Double,
     val paymentStatus: String,

@@ -80,13 +80,18 @@ class AdminViewModel @Inject constructor(
             } catch (_: Exception) {
                 false
             }
-            _state.value = _state.value.copy(
-                technicians = repository.technicians(),
-                bookings = repository.bookings(),
-                categories = repository.categories(),
-                platform = repository.platform(),
-                isActing = false,
-            )
+            // Refresh everything the action may have changed; keep the old data if the refresh fails
+            _state.value = try {
+                _state.value.copy(
+                    technicians = repository.technicians(),
+                    bookings = repository.bookings(),
+                    categories = repository.categories(),
+                    platform = repository.platform(),
+                    isActing = false,
+                )
+            } catch (_: Exception) {
+                _state.value.copy(isActing = false)
+            }
             onDone(ok)
         }
     }

@@ -70,6 +70,7 @@ fun AdminHomeScreen(
     val toastState = rememberToastState()
     val verifiedText = stringResource(R.string.toast_verified, "%s")
     val rejectedText = stringResource(R.string.toast_rejected, "%s")
+    val failedText = stringResource(R.string.toast_action_failed)
     LaunchedEffect(Unit) { viewModel.load() }
 
     AdminShell(
@@ -93,10 +94,10 @@ fun AdminHomeScreen(
                 onNavigateTab = onNavigateTab,
                 onOpenTechnician = onOpenTechnician,
                 onApprove = { t ->
-                    viewModel.setVerification(t.id, "APPROVED") { ok -> if (ok) toastState.show(verifiedText.format(t.name), ToastTone.Primary) }
+                    viewModel.setVerification(t.id, "APPROVED") { ok -> if (ok) toastState.show(verifiedText.format(t.name), ToastTone.Primary) else toastState.show(failedText) }
                 },
                 onReject = { t ->
-                    viewModel.setVerification(t.id, "REJECTED") { ok -> if (ok) toastState.show(rejectedText.format(t.name)) }
+                    viewModel.setVerification(t.id, "REJECTED") { ok -> if (ok) toastState.show(rejectedText.format(t.name)) else toastState.show(failedText) }
                 },
             )
         }

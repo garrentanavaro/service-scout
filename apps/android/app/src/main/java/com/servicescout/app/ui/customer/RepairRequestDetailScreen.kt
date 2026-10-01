@@ -201,7 +201,11 @@ private fun BookingDetailContent(
                             DisplayStatus.InProgress -> stringResource(R.string.line_in_progress, first)
                             DisplayStatus.Completed -> stringResource(R.string.line_completed)
                             DisplayStatus.BookingCancelled -> stringResource(
-                                if (request.isOpen) R.string.line_booking_cancelled_open else R.string.line_booking_cancelled,
+                                when {
+                                    !request.isOpen -> R.string.line_booking_cancelled
+                                    booking.cancelledBy == "ADMIN" -> R.string.line_booking_cancelled_admin
+                                    else -> R.string.line_booking_cancelled_open
+                                },
                             )
                             else -> stringResource(R.string.line_request_cancelled)
                         }

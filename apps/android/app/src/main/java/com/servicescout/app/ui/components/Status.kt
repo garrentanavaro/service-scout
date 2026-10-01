@@ -71,7 +71,7 @@ fun requestStatusOf(request: RepairRequest): DisplayStatus {
     if (latest.status != "CANCELLED") return bookingStatusOf(latest.status)
     return when (latest.cancelledBy) {
         "TECHNICIAN" -> DisplayStatus.DeclinedByTechnician
-        "CUSTOMER" -> DisplayStatus.BookingCancelled
+        "CUSTOMER", "ADMIN" -> DisplayStatus.BookingCancelled
         else -> if (request.status == "PENDING") DisplayStatus.DeclinedByTechnician else DisplayStatus.BookingCancelled
     }
 }

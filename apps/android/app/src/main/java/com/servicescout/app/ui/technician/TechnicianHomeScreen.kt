@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Warning
@@ -50,6 +51,8 @@ import com.servicescout.app.R
 import com.servicescout.app.data.model.TechnicianBooking
 import com.servicescout.app.data.model.TechnicianProfile
 import com.servicescout.app.ui.components.BrandLogo
+import com.servicescout.app.ui.components.ButtonKind
+import com.servicescout.app.ui.components.ButtonSize
 import com.servicescout.app.ui.components.CenteredState
 import com.servicescout.app.ui.components.CircleIconButton
 import com.servicescout.app.ui.components.CounterPill
@@ -62,6 +65,7 @@ import com.servicescout.app.ui.components.InfoCard
 import com.servicescout.app.ui.components.InfoTone
 import com.servicescout.app.ui.components.LoadingPattern
 import com.servicescout.app.ui.components.NeutralSphere
+import com.servicescout.app.ui.components.PillButton
 import com.servicescout.app.ui.components.PreviewData
 import com.servicescout.app.ui.components.StackedCards
 import com.servicescout.app.ui.components.StatusChip
@@ -124,6 +128,7 @@ fun TechnicianHomeScreen(
                 onAccept = { prompts.accept(it) },
                 onPropose = { prompts.propose(context, it) },
                 onDecline = { prompts.decline(it) },
+                onSetLocation = { onNavigateTab(TechnicianRoutes.PROFILE) },
             )
         }
     }
@@ -150,6 +155,7 @@ private fun TechnicianHomeContent(
     onAccept: (TechnicianBooking) -> Unit,
     onPropose: (TechnicianBooking) -> Unit,
     onDecline: (TechnicianBooking) -> Unit,
+    onSetLocation: () -> Unit = {},
 ) {
     val online = profile.isAvailable
     val pending = bookings.filter { it.status == "PENDING_ACCEPTANCE" }
@@ -175,6 +181,14 @@ private fun TechnicianHomeContent(
                     InfoCard(InfoTone.Butter, Icons.Rounded.HourglassTop, stringResource(R.string.under_review_title),
                         body = stringResource(R.string.under_review_body), onDismiss = { showBanner = false })
                 }
+            }
+            // Matching needs a location, so without one the technician never gets requests
+            if (profile.latitude == null || profile.longitude == null) {
+                InfoCard(
+                    InfoTone.Butter, Icons.Outlined.LocationOn, stringResource(R.string.tech_no_location_title),
+                    body = stringResource(R.string.tech_no_location_body),
+                    action = { PillButton(stringResource(R.string.set_location), onSetLocation, kind = ButtonKind.Text, size = ButtonSize.Small) },
+                )
             }
             if (!online) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {

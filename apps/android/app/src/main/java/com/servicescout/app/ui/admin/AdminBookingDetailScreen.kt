@@ -56,6 +56,9 @@ import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
 import com.servicescout.app.ui.util.Formatters
+import com.servicescout.app.ui.components.ToastHost
+import com.servicescout.app.ui.components.ToastTone
+import com.servicescout.app.ui.components.rememberToastState
 import kotlinx.coroutines.runBlocking
 
 @Composable
@@ -68,6 +71,9 @@ fun AdminBookingDetailScreen(
     val state by viewModel.state.collectAsState()
     var confirmCancel by remember { mutableStateOf(false) }
     val booking = state.booking(bookingId)
+    val toastState = rememberToastState()
+    val cancelledText = stringResource(R.string.toast_booking_cancelled)
+    val failedText = stringResource(R.string.toast_action_failed)
 
     Box(Modifier.fillMaxSize().canvasBackground()) {
         Column(Modifier.fillMaxSize()) {
@@ -84,6 +90,7 @@ fun AdminBookingDetailScreen(
                 )
             }
         }
+        ToastHost(toastState, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp))
     }
 
     if (confirmCancel && booking != null) {
@@ -94,7 +101,10 @@ fun AdminBookingDetailScreen(
             confirmKind = ButtonKind.Secondary,
             dismissText = stringResource(R.string.keep_it),
             loading = state.isActing,
-            onConfirm = { confirmCancel = false; viewModel.cancelBooking(booking.id) },
+            onConfirm = {
+                confirmCancel = false
+                viewModel.cancelBooking(booking.id) { ok -> if (ok) toastState.show(cancelledText, ToastTone.Primary) else toastState.show(failedText) }
+            },
             onDismiss = { confirmCancel = false },
         )
     }

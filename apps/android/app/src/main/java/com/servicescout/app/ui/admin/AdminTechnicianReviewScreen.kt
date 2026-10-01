@@ -59,6 +59,9 @@ import com.servicescout.app.ui.theme.AppShapes
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
 import com.servicescout.app.ui.util.Formatters
+import com.servicescout.app.ui.components.ToastHost
+import com.servicescout.app.ui.components.ToastTone
+import com.servicescout.app.ui.components.rememberToastState
 import kotlinx.coroutines.runBlocking
 
 @Composable
@@ -71,6 +74,15 @@ fun AdminTechnicianReviewScreen(
     val state by viewModel.state.collectAsState()
     var confirmReject by remember { mutableStateOf(false) }
     val technician = state.technician(technicianId)
+    val toastState = rememberToastState()
+    val failedText = stringResource(R.string.toast_action_failed)
+    val decide: (approved: Boolean) -> Unit = { approved ->
+        technician?.let { t ->
+            viewModel.setVerification(t.id, if (approved) "APPROVED" else "REJECTED") { ok ->
+                if (ok) onDecided(approved, t.name) else toastState.show(failedText)
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize().canvasBackground()) {
         Column(Modifier.fillMaxSize()) {
@@ -88,7 +100,7 @@ fun AdminTechnicianReviewScreen(
                         "PENDING" -> {
                             PillButton(
                                 stringResource(R.string.approve),
-                                { viewModel.setVerification(technician.id, "APPROVED") { ok -> if (ok) onDecided(true, technician.name) } },
+                                { decide(true) },
                                 Modifier.weight(1.6f),
                                 loading = state.isActing,
                             )
@@ -96,7 +108,7 @@ fun AdminTechnicianReviewScreen(
                         }
                         "REJECTED" -> PillButton(
                             stringResource(R.string.approve_anyway),
-                            { viewModel.setVerification(technician.id, "APPROVED") { ok -> if (ok) onDecided(true, technician.name) } },
+                            { decide(true) },
                             Modifier.weight(1f),
                             loading = state.isActing,
                         )
@@ -105,6 +117,7 @@ fun AdminTechnicianReviewScreen(
                 }
             }
         }
+        ToastHost(toastState, Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp))
     }
 
     if (confirmReject && technician != null) {
@@ -116,7 +129,7 @@ fun AdminTechnicianReviewScreen(
             loading = state.isActing,
             onConfirm = {
                 confirmReject = false
-                viewModel.setVerification(technician.id, "REJECTED") { ok -> if (ok) onDecided(false, technician.name) }
+                decide(false)
             },
             onDismiss = { confirmReject = false },
         )
@@ -155,16 +168,24 @@ private fun ReviewContent(technician: AdminTechnician, modifier: Modifier = Modi
             )
         }
         FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.services), horizontalAlignment = Alignment.Start) {
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                technician.services.forEach { (category, price) -> CategorySphere(category.name, price = price, selected = true) }
+            if (technician.services.isEmpty()) {
+                Text(stringResource(R.string.no_services_yet), style = AppType.BodyMuted)
+            } else {
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    technician.services.forEach { (category, price) -> CategorySphere(category.name, price = price, selected = true) }
+                }
             }
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.service_areas), style = AppType.Label, color = AppColors.InkSecondary)
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                technician.serviceAreas.forEach { area ->
-                    Text(area, style = AppType.Body, color = AppColors.InkPrimary,
-                        modifier = Modifier.clip(AppShapes.Pill).background(AppColors.SurfaceSunken).padding(horizontal = 14.dp, vertical = 8.dp))
+            if (technician.serviceAreas.isEmpty()) {
+                Text(stringResource(R.string.no_areas_yet), style = AppType.BodyMuted)
+            } else {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    technician.serviceAreas.forEach { area ->
+                        Text(area, style = AppType.Body, color = AppColors.InkPrimary,
+                            modifier = Modifier.clip(AppShapes.Pill).background(AppColors.SurfaceSunken).padding(horizontal = 14.dp, vertical = 8.dp))
+                    }
                 }
             }
         }

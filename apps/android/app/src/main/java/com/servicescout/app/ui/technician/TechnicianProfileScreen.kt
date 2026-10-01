@@ -1,5 +1,12 @@
 package com.servicescout.app.ui.technician
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -54,6 +62,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import com.servicescout.app.R
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.model.TechnicianProfile
@@ -87,8 +98,29 @@ fun TechnicianProfileScreen(
     val toastState = rememberToastState()
     val savedText = stringResource(R.string.profile_saved)
     var confirmLogout by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val locationSavedText = stringResource(R.string.work_location_saved)
+    val locationFailedText = stringResource(R.string.work_location_failed)
+    val locationDeniedText = stringResource(R.string.work_location_denied)
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            viewModel.setLocating(true)
+            fetchCurrentLocation(
+                context,
+                onResult = { lat, lng -> viewModel.saveWorkLocation(lat, lng) },
+                onFailure = { viewModel.locationFailed() },
+            )
+        } else {
+            toastState.show(locationDeniedText)
+        }
+    }
 
     LaunchedEffect(state.saveSuccess) { if (state.saveSuccess) toastState.show(savedText, ToastTone.Primary) }
+    LaunchedEffect(state.locationSaved) {
+        val saved = state.locationSaved ?: return@LaunchedEffect
+        if (saved) toastState.show(locationSavedText, ToastTone.Primary) else toastState.show(locationFailedText)
+        viewModel.consumeLocationResult()
+    }
 
     TechnicianTabShell(TechnicianRoutes.PROFILE, onNavigate, toastState) {
         val profile = state.profile
@@ -106,7 +138,9 @@ fun TechnicianProfileScreen(
                 categories = state.allCategories,
                 saving = state.isSaving,
                 saveError = state.saveError,
+                locating = state.isLocating,
                 onSave = { bio, areas, price, ids -> viewModel.save(bio, areas, price, ids) },
+                onSetLocation = { locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
                 onLogout = { confirmLogout = true },
             )
         }
@@ -148,7 +182,9 @@ private fun ProfileForm(
     categories: List<ServiceCategory>,
     saving: Boolean,
     saveError: String?,
+    locating: Boolean,
     onSave: (String?, List<String>, Double?, List<String>) -> Unit,
+    onSetLocation: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val initialPrice = profile.basePrice.roundToLong().toString()
@@ -249,15 +285,26 @@ private fun ProfileForm(
                     )
                 }
                 Spacer(Modifier.height(16.dp))
-                // Work location can't be set from the app yet (no endpoint takes coordinates)
+                // Work location: saved on its own from the current GPS fix (separate from the Save button)
+                val hasLocation = profile.latitude != null && profile.longitude != null
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.LocationOn, null, tint = AppColors.InkSecondary, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
-                    val hasLocation = profile.latitude != null && profile.longitude != null
-                    Text(
-                        "${stringResource(R.string.work_location)} · ${stringResource(if (hasLocation) R.string.pinned else R.string.not_set)}",
-                        style = AppType.Body,
-                        color = AppColors.InkPrimary,
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${stringResource(R.string.work_location)} · ${stringResource(if (hasLocation) R.string.pinned else R.string.not_set)}",
+                            style = AppType.Body,
+                            color = AppColors.InkPrimary,
+                        )
+                        Text(stringResource(R.string.work_location_hint), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    PillButton(
+                        stringResource(if (hasLocation) R.string.update_location else R.string.use_my_location),
+                        onSetLocation,
+                        kind = ButtonKind.Text,
+                        size = ButtonSize.Small,
+                        loading = locating,
                     )
                 }
             }
@@ -306,6 +353,37 @@ private fun VerificationChip(status: String) {
 @Composable
 private fun TechnicianProfilePreview() {
     TechnicianShell(TechnicianRoutes.PROFILE, {}, isAvailable = true, isUpdating = false, onSetAvailable = {}) {
-        ProfileForm(PreviewData.techProfile, PreviewData.categories, saving = false, saveError = null, onSave = { _, _, _, _ -> }, onLogout = {})
+        ProfileForm(
+            PreviewData.techProfile, PreviewData.categories, saving = false, saveError = null, locating = false,
+            onSave = { _, _, _, _ -> }, onSetLocation = {}, onLogout = {},
+        )
     }
 }
+
+/**
+ * Asks for a fresh fix (up to 10 s), then falls back to the last known one. No fake fallback here:
+ * a wrong work location would match the technician with the wrong customers.
+ */
+@SuppressLint("MissingPermission") // only called after ACCESS_FINE_LOCATION is granted
+private fun fetchCurrentLocation(context: Context, onResult: (Double, Double) -> Unit, onFailure: () -> Unit) {
+    val client = LocationServices.getFusedLocationProviderClient(context)
+    val cancel = CancellationTokenSource()
+    val handler = Handler(Looper.getMainLooper())
+    val timeout = Runnable { cancel.cancel() }
+    handler.postDelayed(timeout, LOCATION_TIMEOUT_MS)
+
+    fun useLastKnown() {
+        client.lastLocation
+            .addOnSuccessListener { last -> if (last != null) onResult(last.latitude, last.longitude) else onFailure() }
+            .addOnFailureListener { onFailure() }
+    }
+
+    client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cancel.token)
+        .addOnCompleteListener { task ->
+            handler.removeCallbacks(timeout)
+            val fix = if (task.isSuccessful) task.result else null
+            if (fix != null) onResult(fix.latitude, fix.longitude) else useLastKnown()
+        }
+}
+
+private const val LOCATION_TIMEOUT_MS = 10_000L

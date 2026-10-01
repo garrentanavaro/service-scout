@@ -217,6 +217,7 @@
     <string name="line_completed">All done. Thanks for using ServiceScout.</string>
     <string name="line_booking_cancelled">This booking was cancelled.</string>
     <string name="line_booking_cancelled_open">You cancelled this booking. Your request is still open.</string>
+    <string name="line_booking_cancelled_admin">ServiceScout cancelled this booking. Your request is still open.</string>
     <string name="line_request_cancelled">You cancelled this request.</string>
     <string name="choose_a_technician">Choose a technician</string>
     <string name="choose_another_technician">Choose another technician</string>
@@ -403,4 +404,19 @@
     <string name="users">Users</string>
     <string name="admin">Admin</string>
     <string name="toast_saved">Saved</string>
+    <string name="toast_action_failed">Couldn’t save that. Check your connection and try again.</string>
+    <string name="toast_booking_cancelled">Booking cancelled.</string>
+    <string name="category_name_taken">A category with this name already exists.</string>
+    <!-- Technician: work location (T7, T1) -->
+    <string name="use_my_location">Use my location</string>
+    <string name="update_location">Update</string>
+    <string name="work_location_hint">Customers are matched by distance from this spot.</string>
+    <string name="work_location_saved">Work location saved.</string>
+    <string name="work_location_failed">Couldn’t get your location. Turn on location and try again.</string>
+    <string name="work_location_denied">Allow location access to set your work location.</string>
+    <string name="tech_no_location_title">Add your work location</string>
+    <string name="tech_no_location_body">Customers are matched by distance, so you won’t get requests until it’s set.</string>
+    <string name="set_location">Set location</string>
+    <string name="no_services_yet">No services picked yet.</string>
+    <string name="no_areas_yet">No service areas yet.</string>
 </resources>

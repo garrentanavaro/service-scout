@@ -38,9 +38,8 @@ data class AdminCategory(val category: ServiceCategory, val technicianCount: Int
 data class AdminPlatform(val customers: Int, val technicians: Int, val categories: Int)
 
 /**
- * Admin data source. The backend has no admin endpoints yet ("Needs backend"),
- * so the app binds [FakeAdminRepository]; swap the binding in di/AdminModule.kt once the API exists.
- * Suggested endpoints are listed in FIGMA_BRIEF.md §6.4.
+ * Admin data source. The app binds [ApiAdminRepository] (backend /admin endpoints) in di/AdminModule.kt;
+ * [FakeAdminRepository] keeps sample data for previews and offline demos.
  */
 interface AdminRepository {
     /** True while the data is sample data (shown as a note on the dashboard). */
@@ -54,7 +53,7 @@ interface AdminRepository {
     suspend fun platform(): AdminPlatform
 }
 
-/** In-memory sample data that matches the Figma demo content. Changes last until the app process ends. */
+/** In-memory sample data that matches the Figma demo content (previews, demos). Changes last until the app process ends. */
 @Singleton
 class FakeAdminRepository @Inject constructor() : AdminRepository {
     override val isSampleData = true

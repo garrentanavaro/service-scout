@@ -65,6 +65,7 @@ fun AdminCategoriesScreen(onBack: () -> Unit) {
     val toastState = rememberToastState()
     val savedText = stringResource(R.string.toast_saved)
     var draft by remember { mutableStateOf<CategoryDraft?>(null) }
+    var saveFailed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.load() }
 
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().canvasBackground()) {
@@ -87,19 +88,22 @@ fun AdminCategoriesScreen(onBack: () -> Unit) {
     }
 
     draft?.let { d ->
+        val nameTaken = state.categories.any { it.category.id != d.id && it.category.name.equals(d.name.trim(), ignoreCase = true) }
         ConfirmSheet(
             title = stringResource(if (d.id == null) R.string.add_category else R.string.edit_category),
             confirmText = stringResource(R.string.save),
-            confirmEnabled = d.name.isNotBlank() && (d.price.toDoubleOrNull() ?: 0.0) > 0,
+            confirmEnabled = d.name.isNotBlank() && !nameTaken && (d.price.toDoubleOrNull() ?: 0.0) > 0,
             loading = state.isActing,
             onConfirm = {
                 viewModel.saveCategory(d.id, d.name.trim(), d.description.trim().ifBlank { null }, d.price.toDouble()) { ok ->
+                    saveFailed = !ok
                     if (ok) { draft = null; toastState.show(savedText, ToastTone.Primary) }
                 }
             },
-            onDismiss = { draft = null },
+            onDismiss = { draft = null; saveFailed = false },
         ) {
-            InputField(d.name, { draft = d.copy(name = it) }, label = stringResource(R.string.field_name),
+            InputField(d.name, { draft = d.copy(name = it); saveFailed = false }, label = stringResource(R.string.field_name),
+                error = if (nameTaken) stringResource(R.string.category_name_taken) else null,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
             Spacer(Modifier.height(14.dp))
             InputField(d.description, { draft = d.copy(description = it) }, label = stringResource(R.string.field_description),
@@ -111,6 +115,10 @@ fun AdminCategoriesScreen(onBack: () -> Unit) {
                 label = stringResource(R.string.field_base_price),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
+            if (saveFailed) {
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.toast_action_failed), style = AppType.Label, color = AppColors.Ember[0])
+            }
         }
     }
 }
