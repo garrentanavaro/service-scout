@@ -2,6 +2,8 @@
 
 ServiceScout is a trusted appliance repair platform that connects homeowners with verified local technicians. Find, compare, and book reliable repair services with transparent pricing and ratings.
 
+📖 **New to the code?** Read the [Project Guide](docs/PROJECT_GUIDE.md). It covers the architecture, data model, booking flow, API endpoints, Android structure and known gaps.
+
 ---
 
 ## 📱 Tech Stack
@@ -34,7 +36,17 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 ### ✅ Phase 4: Technician & Admin Core
   - **Technician Inbox**: Interface for technicians to view incoming `PENDING_ACCEPTANCE` requests.
   - **Booking Negotiation**: Allow technicians to Accept, Decline, or Propose a new time (`RESCHEDULE_PROPOSED`).
-  - **Admin Dashboard**: System for administrators to verify technician identities and monitor platform activity.
+  - **Availability**: Technicians go Online/Offline from the center button in the bottom nav.
+  - **Admin Dashboard**: Screens for verifying technicians, monitoring bookings, and managing categories. *These run on in-app sample data (`FakeAdminRepository`) until the admin API exists.*
+
+### ✅ UI Redesign (Figma v1)
+The whole Android app now follows the ServiceScout design system (`DESIGN.md` in the project root, frames in `docs/design/frames`).
+- **Design system**: Color, type, shape, and spacing tokens in `ui/theme`, using Instrument Sans and Newsreader (licenses in `docs/licenses`). Light mode only.
+- **Shared components**: Spheres, floating cards, stacked cards, status chips, bottom sheets, toasts, and a bottom nav with a center action button (`ui/components`).
+- **Screens**: Auth (splash, onboarding, login, register), Customer (C1–C11), Technician (T1–T7), and Admin (AD1–AD8).
+- **Motion**: Screen transitions, count-up numbers, and pulsing loaders. Loaders and count-ups stop animating when the system's reduced-motion setting is on.
+- **Launcher icon**: Adaptive beaver-head mark. To regenerate it, run `docs/design/brand/launcher_mark.py`.
+
 ---
 
 ## 🛠️ Upcoming Phases
@@ -46,9 +58,22 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 - Secure payment gateway integration.
 - Post-service rating and review system.
 
+### ⏳ Backend gaps for the new UI
+- Admin API: technician verification, all bookings, and category management.
+- Approving technicians and setting their location from the app (today: directly in the database).
+- Editing a technician's work location.
+- ID document upload.
+- In-app chat. The Chat button currently shows "Soon".
+
 ---
 
 ## ⚙️ Running Locally
+
+### Database
+PostgreSQL runs in Docker:
+```bash
+docker compose up -d
+```
 
 ### Backend
 ```bash
@@ -56,6 +81,7 @@ cd services/api
 npm install
 # Set your DATABASE_URL in .env
 npx prisma migrate dev
+npm run prisma:seed   # test customer, technician and admin accounts (see prisma/seed.ts)
 npm run dev
 ```
 

@@ -1,0 +1,549 @@
+# ServiceScout Project Guide
+
+This guide explains how ServiceScout works, from the database up to the screens. Read it top to bottom once, then use it as a map when you change something. For setup commands, see the [README](../README.md).
+
+**Contents**
+1. [What the product does](#1-what-the-product-does)
+2. [Repository map](#2-repository-map)
+3. [How the pieces fit together](#3-how-the-pieces-fit-together)
+4. [Data model](#4-data-model)
+5. [The core flow: from broken appliance to finished job](#5-the-core-flow-from-broken-appliance-to-finished-job)
+6. [Statuses](#6-statuses)
+7. [Backend (services/api)](#7-backend-servicesapi)
+8. [Android app (apps/android)](#8-android-app-appsandroid)
+9. [Design system](#9-design-system)
+10. [Running and testing locally](#10-running-and-testing-locally)
+11. [Known gaps and gotchas](#11-known-gaps-and-gotchas)
+12. [Suggested reading order](#12-suggested-reading-order)
+
+---
+
+## 1. What the product does
+
+ServiceScout connects homeowners in Jakarta with verified appliance repair technicians (AC, washing machine, refrigerator, water heater). There are three roles:
+
+| Role | What they do in the app |
+|---|---|
+| **Customer** | Describes a problem, gets matched with up to 3 technicians, picks one and proposes a visit time, and follows the job until it is done. |
+| **Technician** | Goes online to receive requests, accepts, declines or proposes another time, then starts and completes the job. Sees earnings. |
+| **Admin** | Verifies new technicians, watches all bookings, and manages service categories. The admin screens currently run on sample data (see [§11](#11-known-gaps-and-gotchas)). |
+
+The booking is a negotiation, not an instant lock: the customer proposes a time, and the technician has to accept it (or counter with a new time) before the job is scheduled.
+
+---
+
+## 2. Repository map
+
+This is an npm workspaces monorepo (`package.json` at the root lists `apps/*`, `services/*` and `packages/*`).
+
+```
+service-scout/
+├── apps/android/              Native Android app (Kotlin + Jetpack Compose)
+│   └── app/src/main/
+│       ├── java/com/servicescout/app/   Source code (see §8)
+│       └── res/                          Strings, fonts, launcher icons, XML theme
+├── services/api/              Backend REST API (Node + Express + Prisma)
+│   ├── prisma/
+│   │   ├── schema.prisma      Database schema (source of truth for tables)
+│   │   ├── migrations/        SQL migrations, applied in order
+│   │   └── seed.ts            Test accounts, categories and sample data
+│   ├── src/                   API source code (see §7)
+│   ├── uploads/               Uploaded repair photos (served at /uploads, not tracked in git)
+│   └── test_*.js              Manual scripts used to reproduce bugs, not a test suite
+├── packages/shared/           Placeholder shared TS package (only exports APP_NAME)
+├── docs/
+│   ├── PROJECT_GUIDE.md       This file
+│   ├── design/frames/         PNG exports of every Figma screen (auth, customer, technician, admin)
+│   ├── design/brand/          Logo, launcher icon and its generator script
+│   └── licenses/              Font licenses (Instrument Sans, Newsreader)
+├── docker-compose.yml         PostgreSQL 16 container for local development
+├── .env.example               Template for services/api/.env
+└── fix_kt_files.js (+ setup_phase*.js, local only and gitignored)
+                               One-off scaffolding scripts from early phases. They generated
+                               the first version of the code and are not part of the build.
+```
+
+Two more design documents live one level up, in the project root folder (outside the git repo): `DESIGN.md` (the visual design system) and `FIGMA_BRIEF.md` (the screen-by-screen brief used to draw the Figma file).
+
+---
+
+## 3. How the pieces fit together
+
+```mermaid
+flowchart LR
+    subgraph Phone["Android app"]
+        UI["Compose screens"] --> VM["ViewModels"]
+        VM --> Repo["Repositories"]
+        Repo --> Retrofit["Retrofit + OkHttp<br/>(AuthInterceptor adds the JWT)"]
+        Repo --> DS[("DataStore<br/>token, onboarding flag")]
+    end
+
+    Retrofit -- "HTTP JSON<br/>10.0.2.2:4000" --> API
+
+    subgraph Server["services/api"]
+        API["Express routes"] --> MW["auth + role middleware<br/>Zod validation"]
+        MW --> Ctrl["Controllers"]
+        Ctrl --> Svc["Services<br/>(business rules)"]
+        Svc --> Prisma["Prisma Client"]
+        Ctrl --> Files[("uploads/ folder")]
+    end
+
+    Prisma --> DB[("PostgreSQL 16<br/>Docker: servicescout-db")]
+```
+
+- The phone never talks to the database. Everything goes through the API.
+- `10.0.2.2` is how the Android emulator reaches `localhost` on your computer. A physical phone needs your computer's LAN IP instead (see [§11](#11-known-gaps-and-gotchas)).
+- The API is stateless. The only session state is the JWT stored on the phone.
+
+---
+
+## 4. Data model
+
+The schema lives in `services/api/prisma/schema.prisma`.
+
+```mermaid
+erDiagram
+    User ||--o| Technician : "has profile (if role = TECHNICIAN)"
+    User ||--o{ RepairRequest : "creates (customer)"
+    User ||--o{ Booking : "books (customer)"
+    Technician ||--o{ TechnicianService : offers
+    ServiceCategory ||--o{ TechnicianService : "offered by"
+    ServiceCategory ||--o{ RepairRequest : "category of"
+    RepairRequest ||--o{ Booking : "has attempts"
+    Technician ||--o{ Booking : "assigned to"
+    Booking ||--o| Review : "reviewed in"
+    Booking ||--o{ Message : "chat"
+
+    User {
+        uuid id
+        string email "unique"
+        string phone "unique"
+        string passwordHash
+        string name
+        Role role "CUSTOMER | TECHNICIAN | ADMIN"
+    }
+    Technician {
+        uuid id
+        uuid userId
+        string bio
+        VerificationStatus verificationStatus "PENDING | APPROVED | REJECTED"
+        string[] serviceAreas
+        float basePrice
+        float rating
+        int totalReviews
+        bool isAvailable "online / offline"
+        float latitude
+        float longitude
+    }
+    ServiceCategory {
+        uuid id
+        string name "unique"
+        float basePrice
+    }
+    TechnicianService {
+        uuid technicianId
+        uuid categoryId
+        float customPrice "optional"
+    }
+    RepairRequest {
+        uuid id
+        uuid customerId
+        uuid categoryId
+        string description
+        string photoUrl
+        float latitude
+        float longitude
+        RequestStatus status
+    }
+    Booking {
+        uuid id
+        uuid repairRequestId
+        uuid customerId
+        uuid technicianId
+        datetime scheduledAt
+        datetime proposedAt "technician's counter-offer"
+        string proposedBy
+        Role cancelledBy "CUSTOMER | TECHNICIAN, set when cancelled"
+        BookingStatus status
+        float totalPrice
+        PaymentStatus paymentStatus
+    }
+```
+
+Things worth knowing:
+
+- **A repair request can have several bookings.** Each booking is one attempt with one technician. If a technician declines or the customer cancels, the request reopens and the customer can book someone else, which creates a new booking. The app always looks at the **latest** booking (the API returns them newest first).
+- **`User` and `Technician` are separate tables.** Login data lives on `User`; work data (price, location, verification) lives on `Technician`. Registering as a technician creates both rows; the `Technician` row starts `PENDING` and offline, with no location.
+- **Reviews can be read but not written yet** (`GET /technicians/:id/reviews`). **`Message` and `paymentStatus` have no API.** Ratings and review counts on `Technician` are seeded numbers, not computed from reviews.
+- **All times are stored in UTC.** The app converts local time to UTC before sending (`Formatters.toIsoUtc`) and back when showing. 10:00 WIB is stored as 03:00 UTC.
+
+---
+
+## 5. The core flow: from broken appliance to finished job
+
+```mermaid
+sequenceDiagram
+    actor C as Customer
+    participant App as Android app
+    participant API as API
+    actor T as Technician
+
+    C->>App: Describe problem (+ photo, location, category)
+    App->>API: POST /upload (photo, optional)
+    App->>API: POST /repair-requests
+    Note over API: Request = PENDING
+    App->>API: GET /repair-requests/:id/matches
+    API-->>App: Up to 3 technicians (rating, distance, price)
+    C->>App: Pick technician, choose date and time
+    App->>API: POST /bookings
+    Note over API: Booking = PENDING_ACCEPTANCE<br/>Request = MATCHED
+
+    T->>App: Opens app (online)
+    App->>API: GET /technician/bookings
+    alt Accept
+        App->>API: PATCH /bookings/:id/accept
+        Note over API: Booking = SCHEDULED
+    else Propose a new time
+        App->>API: PATCH /bookings/:id/propose-time
+        Note over API: Booking = RESCHEDULE_PROPOSED
+        C->>App: Accept or keep my time
+        App->>API: PATCH /bookings/:id/accept-proposal (→ SCHEDULED)<br/>or /reject-proposal (→ PENDING_ACCEPTANCE)
+    else Decline
+        App->>API: PATCH /bookings/:id/decline
+        Note over API: Booking = CANCELLED (cancelledBy TECHNICIAN)<br/>Request back to PENDING<br/>(customer can pick someone else)
+    end
+
+    T->>App: Arrives, taps Start job
+    App->>API: PATCH /bookings/:id/start
+    Note over API: Booking = IN_PROGRESS
+    T->>App: Taps Mark complete
+    App->>API: PATCH /bookings/:id/complete
+    Note over API: Booking = COMPLETED<br/>(counts toward earnings)
+```
+
+### How matching works
+
+`RepairRequestService.getMatches` (`services/api/src/services/repairRequest.service.ts`):
+
+1. Find technicians who offer the request's category.
+2. Keep only those who are `APPROVED`, `isAvailable` (online) and have a saved location, and drop anyone who already declined this request.
+3. Compute the distance from the request's location with the Haversine formula (`src/utils/haversine.ts`).
+4. Use the technician's `customPrice` for that category if set, otherwise their `basePrice`.
+5. Sort by **rating (highest first), then distance (closest first)**, and return the **top 3**.
+
+There is no maximum distance: a technician 40 km away can still appear if they are rated higher.
+
+### How the price is computed
+
+`BookingService.create` uses the same service price the customer saw in the matches: the technician's `customPrice` for that category if set, otherwise their `basePrice`. Then `totalPrice = servicePrice × 1.05`; the 5% is the platform fee (`SERVICE_FEE_RATE`). The booking is rejected if the technician isn't `APPROVED` or doesn't offer that category. The app shows the same split in its price breakdown (`PriceSplit` in `ui/customer/CustomerUi.kt`).
+
+---
+
+## 6. Statuses
+
+### Booking status (backend enum `BookingStatus`)
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING_ACCEPTANCE: customer books
+    PENDING_ACCEPTANCE --> SCHEDULED: technician accepts
+    PENDING_ACCEPTANCE --> RESCHEDULE_PROPOSED: technician proposes a time
+    RESCHEDULE_PROPOSED --> SCHEDULED: customer accepts proposal
+    RESCHEDULE_PROPOSED --> PENDING_ACCEPTANCE: customer keeps original time
+    PENDING_ACCEPTANCE --> CANCELLED: technician declines\nor customer cancels
+    RESCHEDULE_PROPOSED --> CANCELLED: customer cancels
+    SCHEDULED --> IN_PROGRESS: technician starts
+    IN_PROGRESS --> COMPLETED: technician completes
+    COMPLETED --> [*]
+    CANCELLED --> [*]
+```
+
+Every transition is checked in `booking.service.ts`. For example, `accept` throws `BAD_REQUEST` unless the booking is `PENDING_ACCEPTANCE`, and every technician action checks that the booking belongs to that technician. A cancelled booking records who cancelled it in `cancelledBy`, and both kinds of cancel reopen the request.
+
+### Repair request status (backend enum `RequestStatus`)
+
+| Status | When |
+|---|---|
+| `PENDING` | Just created, or reopened after a technician declined or the customer cancelled the booking. Bookable and cancellable. |
+| `MATCHED` | A booking was created for it. Stays `MATCHED` through scheduling, the job and completion. |
+| `CANCELLED` | The customer cancelled it while it was `PENDING`. |
+| `ACCEPTED` | Defined in the enum but never used by the API. |
+
+### What the user actually sees (`DisplayStatus`)
+
+Users never see raw enums. `ui/components/Status.kt` combines the request status and its latest booking into one label:
+
+| Shown as | Derived from |
+|---|---|
+| Choose a technician | Request has no booking yet |
+| Awaiting confirmation | Latest booking `PENDING_ACCEPTANCE` |
+| New time proposed | Latest booking `RESCHEDULE_PROPOSED` |
+| Scheduled | Latest booking `SCHEDULED` |
+| In progress | Latest booking `IN_PROGRESS` |
+| Completed | Latest booking `COMPLETED` |
+| Declined by technician | Latest booking `CANCELLED` with `cancelledBy = TECHNICIAN` |
+| Booking cancelled | Latest booking `CANCELLED` with `cancelledBy = CUSTOMER` |
+| Request cancelled | Request `CANCELLED` |
+
+There is no `DECLINED` value in the database; `cancelledBy` tells the two kinds of cancel apart. Bookings cancelled before that column existed have it empty, and fall back to the old rule: request back to `PENDING` = declined, request still `MATCHED` = cancelled by the customer.
+
+While a request is open again (`PENDING`), C9 shows **Find another technician** and **Cancel request**, and the request stays in the Active tab of My requests.
+
+---
+
+## 7. Backend (services/api)
+
+### Request lifecycle
+
+A request passes through these layers, each in its own folder under `src/`:
+
+```
+routes/        URL → middleware chain → controller
+middleware/    authMiddleware (reads the JWT), roleMiddleware (checks role), errorHandler
+validators/    Zod schemas for request bodies (bad input → 400 VALIDATION_ERROR)
+controllers/   Read req, call a service, send JSON
+services/      Business rules and Prisma queries
+utils/         jwt, password hashing (bcrypt), haversine
+```
+
+- **Auth:** `POST /auth/login` returns a JWT (valid 7 days) signed with `JWT_SECRET`. Send it as `Authorization: Bearer <token>`. `authMiddleware` loads the user and puts it on `req.user`.
+- **Errors:** Services throw plain objects like `{ code: 'NOT_FOUND', message }`. `errorHandler` turns them into HTTP status codes with the body `{ "error": { "code", "message" } }`.
+
+| Code | HTTP |
+|---|---|
+| `VALIDATION_ERROR` (Zod) | 400 |
+| `BAD_REQUEST` | 400 |
+| `INVALID_CREDENTIALS`, `UNAUTHORIZED` | 401 |
+| `FORBIDDEN` | 403 |
+| `NOT_FOUND` | 404 |
+| `EMAIL_TAKEN`, `PHONE_TAKEN` | 409 |
+| anything else | 500 |
+
+### Endpoints
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| GET | `/health` | anyone | API and DB status |
+| POST | `/auth/register` | anyone | Create a CUSTOMER or TECHNICIAN account (technicians also get a `PENDING` profile) |
+| POST | `/auth/login` | anyone | Email or phone + password → token |
+| GET | `/auth/me` | logged in | Current user (the app uses this to pick the home screen) |
+| GET | `/categories` | anyone | Service categories with base prices |
+| POST | `/upload` | logged in | Upload one photo (field `photo`, JPG/PNG, max 5 MB) → `{ url }` |
+| POST | `/repair-requests` | customer | Create a request |
+| GET | `/repair-requests` | customer | Own requests, each with its bookings (newest first) |
+| GET | `/repair-requests/:id` | owner | One request with bookings |
+| PATCH | `/repair-requests/:id/cancel` | customer | Cancel a `PENDING` request |
+| GET | `/repair-requests/:id/matches` | customer | Top 3 matched technicians |
+| POST | `/bookings` | customer | Book a technician (`scheduledAt` must be in the future) |
+| GET | `/bookings` | customer | Own bookings |
+| GET | `/bookings/:id` | logged in | One booking |
+| PATCH | `/bookings/:id/cancel` | customer | Cancel while `PENDING_ACCEPTANCE` or `RESCHEDULE_PROPOSED` (reopens the request) |
+| PATCH | `/bookings/:id/accept-proposal` | customer | Take the technician's proposed time |
+| PATCH | `/bookings/:id/reject-proposal` | customer | Keep the original time |
+| PATCH | `/bookings/:id/accept` | technician | Accept |
+| PATCH | `/bookings/:id/decline` | technician | Decline (reopens the request) |
+| PATCH | `/bookings/:id/propose-time` | technician | Propose `proposedAt` |
+| PATCH | `/bookings/:id/start` | technician | Start a `SCHEDULED` job |
+| PATCH | `/bookings/:id/complete` | technician | Complete an `IN_PROGRESS` job |
+| GET | `/technicians/:id` | logged in | Public profile of an approved technician (name only, no email or phone) |
+| GET | `/technicians/:id/reviews` | logged in | Reviews, newest first (`?page=1&limit=10`) |
+| GET | `/technician/profile` | technician | Own profile with services |
+| PATCH | `/technician/profile` | technician | Update bio, service areas, base price, categories |
+| PATCH | `/technician/availability` | technician | Go online/offline |
+| GET | `/technician/bookings` | technician | All own bookings |
+| GET | `/technician/bookings/:id` | technician | One own booking |
+| GET | `/technician/earnings` | technician | Totals for all time and this month, plus the list of completed jobs |
+
+Mind the two prefixes: `/technicians/...` (plural) is the public, customer-facing profile; `/technician/...` (singular) is the logged-in technician's own dashboard.
+
+### Environment variables (`services/api/.env`)
+
+| Variable | Example | Notes |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/servicescout` | Matches `docker-compose.yml` |
+| `JWT_SECRET` | any long random string | Falls back to `fallback-secret` if missing. Always set it. |
+| `PORT` | `4000` | The app expects 4000 |
+
+---
+
+## 8. Android app (apps/android)
+
+### Stack
+
+Kotlin, Jetpack Compose (Material 3), Hilt for dependency injection, Retrofit + kotlinx.serialization for the API, DataStore for the token, Coil for images, Play Services Location for GPS. `minSdk 24`, `targetSdk 34`. Because of `minSdk 24`, the code uses `java.text`/`Calendar` instead of `java.time`.
+
+### Architecture
+
+The app follows MVVM with one-way data flow:
+
+```
+Screen (Composable)  ── user events ──▶  ViewModel  ──▶  Repository  ──▶  Retrofit API
+        ▲                                   │
+        └──────── StateFlow<UiState> ───────┘
+```
+
+- **Screens** only draw state and forward events. They get their ViewModel with `hiltViewModel()`.
+- **ViewModels** hold a `MutableStateFlow` of a state data class (`isLoading`, data, `error`), call repositories inside `viewModelScope.launch`, and catch errors into the state.
+- **Repositories** are thin wrappers over the Retrofit interfaces (`data/repository`). `AuthRepository` also saves and clears the token.
+- **`AuthInterceptor`** reads the token from DataStore and adds the `Authorization` header to every request.
+
+### Package map (`java/com/servicescout/app/`)
+
+| Package | Contents |
+|---|---|
+| `MainActivity.kt`, `ServiceScoutApp.kt` | Entry point (edge-to-edge, status bar scrim) and the Hilt application class |
+| `data/model/Models.kt` | All API data classes (`RepairRequest`, `Booking`, `TechnicianMatch`, `TechnicianBooking`, `EarningsSummary`…) |
+| `data/remote/` | Retrofit interfaces (`AuthApi`, `CustomerApi.kt` holds the rest) and `AuthInterceptor` |
+| `data/repository/` | `AuthRepository`, `CustomerRepository`, `TechnicianRepository`, `AdminRepository` (interface + `FakeAdminRepository`) |
+| `di/` | `NetworkModule` (Retrofit, OkHttp, DataStore, base URL) and `AdminModule` (binds the fake admin repository) |
+| `ui/theme/` | Design tokens: `Color.kt` (`AppColors`), `Type.kt` (`AppType`), `Shape.kt` (`AppShapes`, `AppSpacing`, shadows), `Theme.kt` |
+| `ui/components/` | Reusable UI: buttons, inputs, chips, spheres, cards, bottom nav, sheets, empty/error/loading states, `Status.kt` |
+| `ui/util/` | `Formatters` (Rupiah, dates, UTC conversion), `Geo` (client-side distance), `Motion` (durations, easing, reduced motion) |
+| `ui/navigation/` | `NavGraph.kt` (all routes) and `Transitions.kt` (screen animations) |
+| `ui/auth/` | Splash, onboarding, login, register + `AuthViewModel` |
+| `ui/customer/` | Customer screens, `CustomerShell` (tabs + "+" button), view models |
+| `ui/technician/` | Technician screens, `TechnicianShell` (tabs + Online/Offline button), view models |
+| `ui/admin/` | Admin screens, `AdminShell` (tabs + "Review next" button), `AdminViewModel` |
+
+### App start and navigation
+
+```mermaid
+flowchart TD
+    S["splash"] -->|onboarding not done yet| O["onboarding"]
+    S -->|no token| L["login"]
+    O --> L
+    L <--> R["register"]
+    S -->|token valid → GET /auth/me| Role{role}
+    L --> Role
+    R --> Role
+    Role -->|CUSTOMER| CH["customer_home"]
+    Role -->|TECHNICIAN| TH["tech_home"]
+    Role -->|ADMIN| AH["admin_home"]
+```
+
+The splash screen waits at least 1.2 s. Onboarding shows once per install (a flag in DataStore). After that, if a token is saved, the app calls `/auth/me` and opens the home for that role. If the call fails (expired token, server down), the token is cleared and the user goes to login.
+
+Each role has a **shell**: a bottom nav with four tabs and a center button. Switching tabs replaces the screen (fade); opening a detail screen slides in from the right; creation flows slide up like a sheet.
+
+| Role | Tabs | Center button |
+|---|---|---|
+| Customer | Home · Requests · Notifications · Profile | **+** opens a new repair request |
+| Technician | Home · Jobs · Earnings · Profile | **Online/Offline** toggle (asks before going offline) |
+| Admin | Dashboard · Technicians · Bookings · More | **Review next** opens the next pending technician (badge = count) |
+
+### Screen index
+
+Screen IDs match the Figma frames in `docs/design/frames`.
+
+| ID | Screen | File (`ui/...`) | Route |
+|---|---|---|---|
+| A1–A4 | Splash, onboarding, login, register | `auth/*Screen.kt` | `splash`, `onboarding`, `login`, `register` |
+| C1 | Customer home | `customer/CustomerHomeScreen.kt` | `customer_home` |
+| C2 | New repair request | `customer/RepairRequestScreen.kt` | `repair_request_new`, `repair_request/{categoryJson}` |
+| C3–C4 | Finding technicians / matches | `customer/MatchingScreen.kt` | `matching/{requestId}` |
+| C5–C6 | Technician detail + booking sheet | `customer/TechnicianDetailScreen.kt` | `technician_detail/{requestId}/{matchJson}` |
+| C7 | Request sent | `customer/BookingConfirmationScreen.kt` | `booking_confirmation` |
+| C8 | My requests | `customer/BookingHistoryScreen.kt` | `booking_history` |
+| C9 | Request detail | `customer/RepairRequestDetailScreen.kt` | `repair_request_detail/{requestId}` |
+| C10–C11 | Notifications, profile | `customer/CustomerAccountScreens.kt` | `customer_notifications`, `customer_profile` |
+| T1 | Technician home | `technician/TechnicianHomeScreen.kt` | `tech_home` |
+| T2 | Request detail | `technician/RequestDetailScreen.kt` | `tech_request_detail/{id}` |
+| T3 | All new requests | `technician/RequestListScreen.kt` | `tech_request_list` |
+| T4 | Jobs | `technician/ActiveJobsScreen.kt` | `tech_jobs` |
+| T5 | Job detail | `technician/JobDetailScreen.kt` | `tech_job_detail/{id}` |
+| T6 | Earnings | `technician/EarningsScreen.kt` | `tech_earnings` |
+| T7 | Profile | `technician/TechnicianProfileScreen.kt` | `tech_profile` |
+| AD1 | Admin dashboard | `admin/AdminHomeScreen.kt` | `admin_home` |
+| AD2 | Technicians | `admin/AdminTechniciansScreen.kt` | `admin_technicians` |
+| AD3 | Technician review | `admin/AdminTechnicianReviewScreen.kt` | `admin_technician/{id}` |
+| AD4 | Bookings | `admin/AdminBookingsScreen.kt` | `admin_bookings` |
+| AD5 | Booking detail | `admin/AdminBookingDetailScreen.kt` | `admin_booking/{id}` |
+| AD6 | Categories | `admin/AdminCategoriesScreen.kt` | `admin_categories` |
+| AD7 | Users | not built (shows "Soon") | — |
+| AD8 | More | `admin/AdminMoreScreen.kt` | `admin_more` |
+
+`booking/{requestId}/{matchJson}` (`BookingScreen.kt`) is the older full-screen booking form, kept as a fallback route. The current flow books from the sheet on C5.
+
+### Conventions
+
+- **All user-facing text lives in `res/values/strings.xml`.** No hardcoded strings in Kotlin. The UI language is English.
+- **Colors, type and spacing come from `AppColors`, `AppType`, `AppShapes` and `AppSpacing`.** Don't write `Color(0xFF…)` in screens.
+- **Times:** pickers produce local time; convert with `Formatters.toIsoUtc` before sending. Parse API times with `Formatters.parseIso`.
+- **Navigation arguments** that are objects (a category, a match) are passed as URL-encoded JSON strings, e.g. `technician_detail/{requestId}/{matchJson}`.
+- **Every list screen** has loading (skeleton), empty and error states from `ui/components/States.kt`.
+- Most screens have `@Preview`s using `PreviewData`, so you can check layouts in Android Studio without running the backend.
+
+---
+
+## 9. Design system
+
+The visual rules come from `DESIGN.md` (in the project root folder) and the Figma file. In code:
+
+- **Fonts:** Instrument Sans (UI text) and Newsreader SemiBold (serif headlines and names), bundled in `res/font`.
+- **Color:** A warm off-white canvas, deep teal primary (`#0E5E63`), and four "material" families used for spheres and accents: Ice (blue), Mint (green), Heat (amber) and Ember (red). Light mode only; dynamic color is off.
+- **Signature elements:** glossy *spheres* for categories, avatars and stats; *floating cards* with soft shadows; *stacked cards* for lists; a *hero ring* that shows booking progress in 5 steps.
+- **Motion** (`ui/util/Motion.kt`, `ui/navigation/Transitions.kt`): details slide in at 350 ms, sheets slide up at 400 ms, tabs fade at 150 ms. Loaders and count-up numbers stop animating when the system's reduced-motion setting is on.
+- **Launcher icon:** a simplified beaver head drawn by `docs/design/brand/launcher_mark.py`. Edit the script and re-run it to change the icon in every density.
+
+---
+
+## 10. Running and testing locally
+
+The short version (full commands in the [README](../README.md)):
+
+1. Start Docker Desktop, then `docker compose up -d` in the repo root to run PostgreSQL.
+2. In `services/api`: copy `.env.example` to `.env`, `npm install`, `npx prisma migrate dev`, `npm run prisma:seed`, `npm run dev`. Check `http://localhost:4000/health`.
+3. Open `apps/android` in Android Studio and run on an **emulator**.
+
+**Test accounts:** `npm run prisma:seed` creates one customer, one approved technician (located in central Jakarta, offering all four categories) and one admin. The emails and the shared password are in `services/api/prisma/seed.ts`.
+
+**Tips**
+
+- To test the whole loop, log in as the customer and book the seed technician, then log out and log in as the technician to accept it.
+- The seed technician must be **online** to appear in matches. If matches are empty, log in as the technician and tap the center button.
+- `prisma studio` (`npx prisma studio` in `services/api`) gives you a browser view of the database. Use it to approve a newly registered technician and give them a location, since there is no admin API yet.
+- Apply new migrations with `npx prisma migrate deploy`. It only runs pending migrations and never resets the database (`migrate dev` may offer a reset if it detects drift).
+- Never delete the Docker volume `servicescout_pgdata` unless you want to lose all local data.
+
+---
+
+## 11. Known gaps and gotchas
+
+These are verified against the current code. Most are backend work that the new UI is waiting on.
+
+**Missing backend features**
+
+- **No admin API.** The admin screens use `FakeAdminRepository` (in-memory sample data, reset on app restart). When the API exists, write a real `AdminRepository` implementation and change the binding in `di/AdminModule.kt`. No screen code needs to change.
+- **New technicians can't be approved or located from the app.** Registering creates a `PENDING`, offline profile with no location, and matching needs `APPROVED`, online and a location. Until the admin API and location editing exist, set these in the database (e.g. `npx prisma studio`).
+- **Admins can only be created by the seed.** The register validator allows `CUSTOMER` and `TECHNICIAN` only.
+- **No writing reviews, no chat, no payments**, although the tables exist. The Chat button and Help/Users rows show "Soon".
+- **No editing of work location or ID document upload** for technicians.
+
+**Logic quirks**
+
+- **Completing a job doesn't update the request** (it stays `MATCHED`), and `RequestStatus.ACCEPTED` is never set.
+- **Earnings "this month"** uses the completed booking's `updatedAt`, so it is the month the job was completed, not the month it was scheduled.
+- **Start/complete have no time checks.** A technician can start a job days early.
+- **Only technicians who declined are skipped in matching.** After a customer cancel, that technician can still be suggested again, on purpose: the customer may just want another time.
+
+**Setup gotchas**
+
+- **Base URL is hardcoded** to `http://10.0.2.2:4000/` in `di/NetworkModule.kt`, which only works on the emulator. For a physical phone on the same Wi-Fi, change it to your computer's LAN IP. Plain HTTP is already allowed (`usesCleartextTraffic="true"` in the manifest), which is fine for development but must change before release.
+- **`JWT_SECRET` falls back to `fallback-secret`** if `.env` is missing it. Fine locally, never in production.
+- **Unused dependency:** `socket.io-client` is in `app/build.gradle.kts` for future chat but nothing uses it yet.
+
+---
+
+## 12. Suggested reading order
+
+If you are new to the code, read these files in this order. Each one builds on the previous.
+
+1. `services/api/prisma/schema.prisma`: what data exists.
+2. `services/api/src/index.ts`, then `src/routes/booking.routes.ts`: how URLs map to code.
+3. `services/api/src/services/booking.service.ts`: every booking rule in one place.
+4. `services/api/src/services/repairRequest.service.ts`: matching.
+5. `apps/android/.../data/model/Models.kt` and `data/remote/CustomerApi.kt`: the same data from the app's side.
+6. `apps/android/.../ui/navigation/NavGraph.kt`: every screen and how they connect.
+7. `apps/android/.../ui/components/Status.kt`: how raw statuses become what users see.
+8. One full feature end to end, e.g. `ui/customer/RepairRequestScreen.kt` → `RepairRequestViewModel.kt` → `CustomerRepository.kt` → `POST /repair-requests`.
+9. `apps/android/.../ui/theme/` and `ui/components/`: the building blocks every screen uses.
