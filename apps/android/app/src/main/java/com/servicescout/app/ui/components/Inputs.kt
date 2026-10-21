@@ -173,6 +173,8 @@ fun FilterPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     count: Int? = null,
+    /** Hairline border when unselected, for pills that sit on a white sheet instead of the canvas. */
+    outlined: Boolean = false,
 ) {
     val bg by animateColorAsState(if (selected) AppColors.HeroInk else AppColors.Surface, label = "chipBg")
     val fg = if (selected) AppColors.OnHeroInk else AppColors.InkPrimary
@@ -180,6 +182,7 @@ fun FilterPill(
         modifier
             .clip(AppShapes.Pill)
             .background(bg)
+            .then(if (outlined && !selected) Modifier.border(1.dp, AppColors.SurfaceTrack, AppShapes.Pill) else Modifier)
             .clickable(role = Role.Checkbox, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

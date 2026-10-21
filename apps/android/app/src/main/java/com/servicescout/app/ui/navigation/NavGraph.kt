@@ -134,7 +134,12 @@ fun ServiceScoutNavGraph() {
                 onNavigateTab = navigateCustomerTab,
                 onNewRequest = openNewRequest,
                 onLogout = { logoutToLogin(authViewModel) },
+                onEditProfile = { navController.navigate(CustomerRoutes.EDIT_PROFILE) },
             )
+        }
+
+        composable(CustomerRoutes.EDIT_PROFILE) {
+            EditProfileScreen(onBack = { navController.popBackStack() })
         }
 
         composable("repair_request/{categoryJson}", arguments = listOf(navArgument("categoryJson") { type = NavType.StringType })) { backStackEntry ->

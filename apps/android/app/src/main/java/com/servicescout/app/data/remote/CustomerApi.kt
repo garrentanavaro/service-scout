@@ -40,7 +40,7 @@ interface BookingApi {
     suspend fun getBooking(@Path("id") id: String): Booking
 
     @PATCH("bookings/{id}/cancel")
-    suspend fun cancelBooking(@Path("id") id: String): Booking
+    suspend fun cancelBooking(@Path("id") id: String, @Body body: CancelBookingRequest): Booking
 
     @PATCH("bookings/{id}/accept-proposal")
     suspend fun acceptProposal(@Path("id") id: String): Booking

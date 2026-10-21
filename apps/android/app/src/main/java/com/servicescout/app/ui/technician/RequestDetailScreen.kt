@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.data.model.MAX_TIME_PROPOSALS
 import com.servicescout.app.data.model.TechnicianBooking
 import com.servicescout.app.ui.components.AvatarSphere
 import com.servicescout.app.ui.components.BottomActionPanel
@@ -45,6 +47,8 @@ import com.servicescout.app.ui.components.CategoryIcon
 import com.servicescout.app.ui.components.CenteredState
 import com.servicescout.app.ui.components.ErrorState
 import com.servicescout.app.ui.components.FloatingCard
+import com.servicescout.app.ui.components.InfoCard
+import com.servicescout.app.ui.components.InfoTone
 import com.servicescout.app.ui.components.LoadingPattern
 import com.servicescout.app.ui.components.PillButton
 import com.servicescout.app.ui.components.PreviewData
@@ -93,10 +97,20 @@ fun RequestDetailScreen(
                 state.actionError?.let {
                     Text(it, style = AppType.Label, color = AppColors.Ember[0], textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
+                if (!booking.canProposeTime) {
+                    InfoCard(
+                        InfoTone.Butter,
+                        Icons.Outlined.Info,
+                        stringResource(R.string.proposals_used_up_title),
+                        // Opaque base: the tinted card sits over scrolling content
+                        Modifier.clip(AppShapes.Inner).background(AppColors.Surface),
+                        body = stringResource(R.string.proposals_used_up, MAX_TIME_PROPOSALS, firstName(booking.customer.name)),
+                    )
+                }
                 PillButton(stringResource(R.string.action_accept), { prompts.accept(booking) }, Modifier.fillMaxWidth(), loading = state.isActing)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PillButton(stringResource(R.string.propose_time), { prompts.propose(context, booking) }, Modifier.weight(1f),
-                        kind = ButtonKind.Secondary, enabled = !state.isActing)
+                        kind = ButtonKind.Secondary, enabled = !state.isActing && booking.canProposeTime)
                     PillButton(stringResource(R.string.action_decline), { prompts.decline(booking) }, Modifier.weight(1f),
                         kind = ButtonKind.DangerText, enabled = !state.isActing)
                 }
@@ -188,7 +202,8 @@ private fun RequestDetailContent(booking: TechnicianBooking, distanceKm: Double?
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             PriceBreakdown(priceFromTotal(booking.totalPrice))
         }
-        Spacer(Modifier.height(200.dp))
+        // Room to scroll the price card above the action panel (taller when the no-proposals note shows)
+        Spacer(Modifier.height(if (booking.canProposeTime) 200.dp else 290.dp))
     }
 }
 

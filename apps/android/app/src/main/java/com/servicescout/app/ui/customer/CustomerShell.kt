@@ -25,6 +25,7 @@ object CustomerRoutes {
     const val REQUESTS = "booking_history"
     const val NOTIFICATIONS = "customer_notifications"
     const val PROFILE = "customer_profile"
+    const val EDIT_PROFILE = "customer_edit_profile"
 }
 
 val customerTabs = listOf(

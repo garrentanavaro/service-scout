@@ -194,7 +194,7 @@
     <string name="cancel_booking">Cancel booking</string>
     <string name="cancel_request">Cancel request</string>
     <string name="cancel_booking_confirm_title">Cancel this booking?</string>
-    <string name="cancel_booking_confirm_body">%1$s won’t come at this time. You can book someone else afterwards.</string>
+    <string name="cancel_booking_confirm_body">%1$s hasn’t confirmed yet, so there’s no fee. Your request stays open and you can pick another technician.</string>
     <string name="cancel_request_confirm_title">Cancel this request?</string>
     <string name="cancel_request_confirm_body">It will move to your past requests.</string>
     <string name="keep_it">Keep it</string>
@@ -433,4 +433,62 @@
         <item quantity="one">%1$d out of 5 stars</item>
         <item quantity="other">%1$d out of 5 stars</item>
     </plurals>
+
+    <!-- Booking negotiation limit and cancel reasons (C9, T2) -->
+    <string name="keep_my_booking">Keep my booking</string>
+    <string name="cancel_reason_label">Why are you cancelling? (optional)</string>
+    <string name="cancel_reason_found_other">Found another technician</string>
+    <string name="cancel_reason_changed_mind">Changed my mind</string>
+    <string name="cancel_reason_time">Time doesn’t work</string>
+    <string name="cancel_reason_other">Other</string>
+    <string name="proposal_round">Proposal %1$d/%2$d</string>
+    <string name="proposal_last">Last proposal. If you keep your time, %1$s can only accept or decline.</string>
+    <string name="line_no_proposals_left">No proposals left. %1$s can accept or decline.</string>
+    <string name="sub_proposals_used">%1$s used all %2$d time proposals</string>
+    <string name="suggest_round">This is proposal %1$d of %2$d.</string>
+    <string name="proposals_used_up_title">No time proposals left</string>
+    <string name="proposals_used_up">You’ve used all %1$d. Accept %2$s’s time or decline.</string>
+
+    <!-- Match filters (C4) -->
+    <string name="matches_empty_body_category">Everyone who fixes %1$s near you is offline or fully booked. Your request is saved, so nothing is lost.</string>
+    <string name="filter_and_sort">Filter &amp; sort</string>
+    <string name="filters">Filters</string>
+    <string name="sort_by">Sort by</string>
+    <string name="sort_recommended">Recommended</string>
+    <string name="sort_closest">Closest</string>
+    <string name="sort_lowest_price">Lowest price</string>
+    <string name="sort_top_rated">Top rated</string>
+    <string name="filter_distance">Distance</string>
+    <string name="filter_price">Price</string>
+    <string name="filter_rating">Rating</string>
+    <string name="filter_any">Any</string>
+    <string name="distance_up_to">Up to %1$d km</string>
+    <string name="price_under_150">Under Rp150k</string>
+    <string name="price_150_250">Rp150k–250k</string>
+    <string name="rating_and_up">%1$s ★ &amp; up</string>
+    <string name="reset_filters">Reset filters</string>
+    <string name="summary_recommended">Best-rated first</string>
+    <string name="summary_closest">Closest first</string>
+    <string name="summary_lowest_price">Lowest price first</string>
+    <string name="summary_top_rated">Top rated first</string>
+    <string name="summary_within_km">within %1$d km</string>
+    <string name="chip_within_km">≤ %1$d km</string>
+    <string name="chip_rating">%1$s ★+</string>
+    <string name="filtered_empty_title">No technicians match these filters</string>
+    <string name="filtered_empty_body">Try a wider distance, price or rating.</string>
+    <!-- Plain strings, not plurals: the UI is English-only, but plural rules follow the device language (0 counts as "one" in French) -->
+    <string name="show_technicians_one">Show 1 technician</string>
+    <string name="show_technicians_many">Show %1$d technicians</string>
+    <string name="technicians_match_one">1 technician matches</string>
+    <string name="technicians_match_many">%1$d technicians match</string>
+
+    <!-- Edit profile (C11) -->
+    <string name="edit_profile">Edit profile</string>
+    <string name="field_full_name">Full name</string>
+    <string name="email_locked">Email can’t be changed here</string>
+    <string name="change_password">Change password</string>
+    <string name="save_changes">Save changes</string>
+    <string name="field_current_password">Current password</string>
+    <string name="field_new_password">New password</string>
+    <string name="password_changed">Password changed</string>
 </resources>

@@ -55,6 +55,9 @@ data class BookingRequest(
     val scheduledAt: String
 )
 
+/** Same cap as the API: a technician can suggest a new time this many times per booking. */
+const val MAX_TIME_PROPOSALS = 3
+
 @Serializable
 data class ProposeTimeRequest(
     val proposedAt: String
@@ -104,6 +107,9 @@ data class UpdateProfileRequest(
     val latitude: Double? = null,
     val longitude: Double? = null
 )
+
+@Serializable
+data class CancelBookingRequest(val reason: String? = null)
 
 @Serializable
 data class UpdateAvailabilityRequest(val isAvailable: Boolean)
@@ -166,7 +172,9 @@ data class Booking(
     val scheduledAt: String,
     val proposedAt: String? = null,
     val proposedBy: String? = null,
+    val proposalCount: Int = 0, // times the technician has suggested a new time (max MAX_TIME_PROPOSALS)
     val cancelledBy: String? = null, // "CUSTOMER", "TECHNICIAN" or "ADMIN"; null on bookings cancelled before this field existed
+    val cancelReason: String? = null,
     val status: String,
     val totalPrice: Double,
     val paymentStatus: String,
@@ -203,6 +211,7 @@ data class TechnicianBooking(
     val scheduledAt: String,
     val proposedAt: String? = null,
     val proposedBy: String? = null,
+    val proposalCount: Int = 0,
     val status: String,
     val totalPrice: Double,
     val paymentStatus: String,

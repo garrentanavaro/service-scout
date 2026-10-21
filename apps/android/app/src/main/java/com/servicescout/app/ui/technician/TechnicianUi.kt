@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.servicescout.app.R
+import com.servicescout.app.data.model.MAX_TIME_PROPOSALS
 import com.servicescout.app.data.model.TechnicianBooking
 import com.servicescout.app.data.model.TechnicianProfile
 import com.servicescout.app.ui.components.AvatarSphere
@@ -42,6 +43,9 @@ import java.util.Calendar
 /** Distance from the technician's work location to the request, when both are known. */
 fun TechnicianBooking.distanceFrom(profile: TechnicianProfile?): Double? =
     distanceKmOrNull(profile?.latitude, profile?.longitude, repairRequest.latitude, repairRequest.longitude)
+
+/** False once the technician has used all their time proposals; they can only accept or decline. */
+val TechnicianBooking.canProposeTime: Boolean get() = proposalCount < MAX_TIME_PROPOSALS
 
 private fun TechnicianBooking.whenLine(km: Double?): String =
     listOfNotNull(Formatters.dateTime(scheduledAt), km?.let { Formatters.distance(it) }).joinToString(" · ")
@@ -83,7 +87,7 @@ fun IncomingRequestCard(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         // Secondary here: the Online FAB is the screen's Primary action
         PillButton(stringResource(R.string.action_accept), onAccept, kind = ButtonKind.Secondary, size = ButtonSize.Small, enabled = enabled)
-        PillButton(stringResource(R.string.propose_time), onPropose, kind = ButtonKind.Text, size = ButtonSize.Small, enabled = enabled)
+        PillButton(stringResource(R.string.propose_time), onPropose, kind = ButtonKind.Text, size = ButtonSize.Small, enabled = enabled && booking.canProposeTime)
         Spacer(Modifier.weight(1f))
         PillButton(stringResource(R.string.action_decline), onDecline, kind = ButtonKind.DangerText, size = ButtonSize.Small, enabled = enabled)
     }
@@ -106,6 +110,7 @@ class RequestPrompts {
 
     /** Native date → time pickers (today allowed, must be in the future), then the "Suggest …?" sheet. */
     fun propose(context: Context, booking: TechnicianBooking) {
+        if (!booking.canProposeTime) return
         val start = Calendar.getInstance().apply {
             Formatters.parseIso(booking.scheduledAt)?.let { time = it }
         }
@@ -148,7 +153,8 @@ fun RequestPromptSheets(
         )
         is RequestPrompt.Propose -> ConfirmSheet(
             title = stringResource(R.string.suggest_title, Formatters.dateTime(p.at.time)),
-            body = stringResource(R.string.suggest_body, firstName(p.booking.customer.name), Formatters.dateTime(p.booking.scheduledAt)),
+            body = stringResource(R.string.suggest_body, firstName(p.booking.customer.name), Formatters.dateTime(p.booking.scheduledAt)) +
+                " " + stringResource(R.string.suggest_round, p.booking.proposalCount + 1, MAX_TIME_PROPOSALS),
             confirmText = stringResource(R.string.send_suggestion),
             dismissText = stringResource(R.string.pick_another_time),
             // The API rejects times in the past

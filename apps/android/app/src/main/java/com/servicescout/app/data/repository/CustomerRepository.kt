@@ -42,7 +42,8 @@ class CustomerRepository @Inject constructor(
 
     suspend fun getBooking(id: String): Booking = bookingApi.getBooking(id)
 
-    suspend fun cancelBooking(bookingId: String): Booking = bookingApi.cancelBooking(bookingId)
+    suspend fun cancelBooking(bookingId: String, reason: String? = null): Booking =
+        bookingApi.cancelBooking(bookingId, CancelBookingRequest(reason))
 
     suspend fun acceptProposal(bookingId: String): Booking = bookingApi.acceptProposal(bookingId)
 

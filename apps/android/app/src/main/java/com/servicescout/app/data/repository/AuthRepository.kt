@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.servicescout.app.data.remote.AuthApi
 import com.servicescout.app.data.remote.AuthResponse
+import com.servicescout.app.data.remote.ChangePasswordRequest
+import com.servicescout.app.data.remote.UpdateMeRequest
 import com.servicescout.app.data.remote.LoginRequest
 import com.servicescout.app.data.remote.MeResponse
 import com.servicescout.app.data.remote.RegisterRequest
@@ -52,6 +54,14 @@ class AuthRepository @Inject constructor(
 
     suspend fun getMe(): MeResponse {
         return api.getMe()
+    }
+
+    suspend fun updateMe(name: String, phone: String): MeResponse = api.updateMe(UpdateMeRequest(name, phone))
+
+    /** Throws HttpException when the current password is wrong (400). */
+    suspend fun changePassword(current: String, new: String) {
+        val response = api.changePassword(ChangePasswordRequest(current, new))
+        if (!response.isSuccessful) throw retrofit2.HttpException(response)
     }
 
     suspend fun logout() {

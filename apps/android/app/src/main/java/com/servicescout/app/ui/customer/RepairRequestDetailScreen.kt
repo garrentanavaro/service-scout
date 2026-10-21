@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.data.model.MAX_TIME_PROPOSALS
 import com.servicescout.app.data.model.RepairRequest
 import com.servicescout.app.ui.components.AvatarSphere
 import com.servicescout.app.ui.components.ButtonKind
@@ -52,6 +55,7 @@ import com.servicescout.app.ui.components.CenteredState
 import com.servicescout.app.ui.components.ConfirmSheet
 import com.servicescout.app.ui.components.DisplayStatus
 import com.servicescout.app.ui.components.ErrorState
+import com.servicescout.app.ui.components.FilterPill
 import com.servicescout.app.ui.components.FloatingCard
 import com.servicescout.app.ui.components.HeroRing
 import com.servicescout.app.ui.components.InfoCard
@@ -136,13 +140,9 @@ fun RepairRequestDetailScreen(
     val booking = request?.latestBooking
     when (confirm) {
         PendingConfirm.CancelBooking -> if (request != null && booking != null) {
-            ConfirmSheet(
-                title = stringResource(R.string.cancel_booking_confirm_title),
-                body = stringResource(R.string.cancel_booking_confirm_body, firstName(request.technicianName)),
-                confirmText = stringResource(R.string.cancel_booking),
-                confirmKind = ButtonKind.Secondary,
-                dismissText = stringResource(R.string.keep_it),
-                onConfirm = { viewModel.cancelBooking(booking.id, request.id); confirm = null },
+            CancelBookingSheet(
+                technicianFirstName = firstName(request.technicianName),
+                onCancel = { reason -> viewModel.cancelBooking(booking.id, request.id, reason); confirm = null },
                 onDismiss = { confirm = null },
             )
         }
@@ -176,6 +176,41 @@ fun RepairRequestDetailScreen(
             },
             onDismiss = { reviewing = false },
         )
+    }
+}
+
+/** C9 Cancel booking: optional reason chips. Keeping the booking is the Primary action. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CancelBookingSheet(
+    technicianFirstName: String,
+    onCancel: (reason: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val reasons = listOf(
+        stringResource(R.string.cancel_reason_found_other),
+        stringResource(R.string.cancel_reason_changed_mind),
+        stringResource(R.string.cancel_reason_time),
+        stringResource(R.string.cancel_reason_other),
+    )
+    var reason by remember { mutableStateOf<String?>(null) }
+    ConfirmSheet(
+        title = stringResource(R.string.cancel_booking_confirm_title),
+        body = stringResource(R.string.cancel_booking_confirm_body, technicianFirstName),
+        confirmText = stringResource(R.string.keep_my_booking),
+        onConfirm = onDismiss,
+        onDismiss = onDismiss,
+        dismissText = stringResource(R.string.cancel_booking),
+        dismissKind = ButtonKind.DangerText,
+        onSecondary = { onCancel(reason) },
+    ) {
+        Text(stringResource(R.string.cancel_reason_label), style = AppType.Label, color = AppColors.InkSecondary)
+        Spacer(Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            reasons.forEach { r ->
+                FilterPill(r, selected = reason == r, onClick = { reason = if (reason == r) null else r }, outlined = true)
+            }
+        }
     }
 }
 
@@ -246,6 +281,7 @@ private fun BookingDetailContent(
                 technicianFirstName = first,
                 proposedAt = booking.proposedAt,
                 originalAt = booking.scheduledAt,
+                proposalCount = booking.proposalCount,
                 onAccept = { onAccept(booking.id) },
                 onKeep = { onKeep(booking.id) },
             )
@@ -272,7 +308,9 @@ private fun BookingDetailContent(
                         Text(Formatters.time(booking.scheduledAt), style = AppType.ScoreXL, color = AppColors.HeroInk)
                         Text(Formatters.date(booking.scheduledAt), style = AppType.Title, color = AppColors.InkPrimary)
                         val line = when (status) {
-                            DisplayStatus.AwaitingConfirmation -> stringResource(R.string.line_awaiting, first)
+                            DisplayStatus.AwaitingConfirmation ->
+                                if (booking.proposalCount >= MAX_TIME_PROPOSALS) stringResource(R.string.line_no_proposals_left, first)
+                                else stringResource(R.string.line_awaiting, first)
                             DisplayStatus.NewTimeProposed -> stringResource(R.string.line_original_time)
                             DisplayStatus.Scheduled -> stringResource(R.string.line_scheduled, first)
                             DisplayStatus.InProgress -> stringResource(R.string.line_in_progress, first)
@@ -363,9 +401,12 @@ private fun ProposalHero(
     technicianFirstName: String,
     proposedAt: String,
     originalAt: String,
+    proposalCount: Int,
     onAccept: () -> Unit,
     onKeep: () -> Unit,
 ) {
+    // Older bookings (before the counter existed) report 0; the open proposal is at least the first one
+    val round = proposalCount.coerceIn(1, MAX_TIME_PROPOSALS)
     Column(
         Modifier
             .fillMaxWidth()
@@ -383,9 +424,25 @@ private fun ProposalHero(
             Text(Formatters.time(proposedAt), style = AppType.ScoreXL, color = AppColors.HeroInk)
             Spacer(Modifier.width(12.dp))
             Text(Formatters.date(proposedAt), style = AppType.Title, color = AppColors.InkPrimary, modifier = Modifier.padding(bottom = 6.dp))
+            Spacer(Modifier.weight(1f))
+            Text(
+                stringResource(R.string.proposal_round, round, MAX_TIME_PROPOSALS),
+                style = AppType.Micro.copy(fontSize = 12.sp),
+                color = AppColors.InkSecondary,
+                modifier = Modifier
+                    .padding(bottom = 8.dp)
+                    .clip(AppShapes.Pill)
+                    .background(AppColors.Surface.copy(alpha = 0.65f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
         }
         Spacer(Modifier.height(6.dp))
-        Text(stringResource(R.string.original_time, Formatters.dateTime(originalAt)), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
+        Text(
+            if (round >= MAX_TIME_PROPOSALS) stringResource(R.string.proposal_last, technicianFirstName)
+            else stringResource(R.string.original_time, Formatters.dateTime(originalAt)),
+            style = AppType.Micro.copy(fontSize = 12.sp),
+            color = AppColors.InkSecondary,
+        )
         Spacer(Modifier.height(16.dp))
         PillButton(stringResource(R.string.proposal_accept), onAccept, Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))
@@ -452,7 +509,9 @@ private fun TimelineCard(request: RepairRequest, status: DisplayStatus, first: S
             stateOf(2),
             stringResource(R.string.step_sent),
             subtitle = when (status) {
-                DisplayStatus.AwaitingConfirmation -> stringResource(R.string.sub_waiting_for, first)
+                DisplayStatus.AwaitingConfirmation ->
+                    if ((booking?.proposalCount ?: 0) >= MAX_TIME_PROPOSALS) stringResource(R.string.sub_proposals_used, first, MAX_TIME_PROPOSALS)
+                    else stringResource(R.string.sub_waiting_for, first)
                 DisplayStatus.NewTimeProposed -> stringResource(R.string.sub_suggested, first)
                 else -> null
             },

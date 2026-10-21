@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -81,6 +82,7 @@ fun CustomerProfileScreen(
     onNavigateTab: (String) -> Unit,
     onNewRequest: () -> Unit,
     onLogout: () -> Unit,
+    onEditProfile: () -> Unit = {},
 ) {
     val authViewModel: AuthViewModel = hiltViewModel()
     var user by remember { mutableStateOf<UserDto?>(null) }
@@ -91,6 +93,7 @@ fun CustomerProfileScreen(
     CustomerShell(CustomerRoutes.PROFILE, onNavigateTab, onNewRequest) {
         ProfileContent(
             user = user,
+            onEditProfile = onEditProfile,
             onMyRequests = { onNavigateTab(CustomerRoutes.REQUESTS) },
             onLogout = { confirmLogout = true },
         )
@@ -107,9 +110,9 @@ fun CustomerProfileScreen(
     }
 }
 
-/** C11 Profile: account card, My requests, Help (soon), Log out. */
+/** C11 Profile: account card, Edit profile, My requests, Help (soon), Log out. */
 @Composable
-private fun ProfileContent(user: UserDto?, onMyRequests: () -> Unit, onLogout: () -> Unit) {
+private fun ProfileContent(user: UserDto?, onEditProfile: () -> Unit, onMyRequests: () -> Unit, onLogout: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = AppSpacing.ScreenMargin),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -130,6 +133,8 @@ private fun ProfileContent(user: UserDto?, onMyRequests: () -> Unit, onLogout: (
         }
         Spacer(Modifier.height(AppSpacing.CardGap))
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+            MenuRow(Icons.Outlined.Edit, stringResource(R.string.edit_profile), trailing = "›", onClick = onEditProfile)
+            HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.AutoMirrored.Outlined.ListAlt, stringResource(R.string.home_my_requests), trailing = "›", onClick = onMyRequests)
             HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.help), trailing = stringResource(R.string.soon))
@@ -179,7 +184,7 @@ private fun MenuRow(
 @Composable
 private fun ProfilePreview() {
     CustomerShell(CustomerRoutes.PROFILE, {}, {}) {
-        ProfileContent(UserDto("u1", "rina.wijaya@gmail.com", "Rina Wijaya", "CUSTOMER"), {}, {})
+        ProfileContent(UserDto("u1", "rina.wijaya@gmail.com", "Rina Wijaya", "CUSTOMER"), {}, {}, {})
     }
 }
 

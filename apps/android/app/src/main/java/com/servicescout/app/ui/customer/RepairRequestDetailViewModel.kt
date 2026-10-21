@@ -47,10 +47,10 @@ class RepairRequestDetailViewModel @Inject constructor(
         }
     }
 
-    fun cancelBooking(bookingId: String, requestId: String) {
+    fun cancelBooking(bookingId: String, requestId: String, reason: String?) {
         viewModelScope.launch {
             try {
-                repository.cancelBooking(bookingId)
+                repository.cancelBooking(bookingId, reason)
                 load(requestId)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(error = e.message)
