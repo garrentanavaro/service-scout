@@ -20,6 +20,24 @@ export class AuthController {
     }
   }
 
+  static async updateMe(req: Request, res: Response, next: NextFunction) {
+    try {
+      const user = await AuthService.updateMe(req.user.id, req.body);
+      res.status(200).json({ user });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async changePassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      await AuthService.changePassword(req.user.id, req.body.currentPassword, req.body.newPassword);
+      res.status(204).send();
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async getMe(req: Request, res: Response, next: NextFunction) {
     try {
       res.status(200).json({ user: req.user });

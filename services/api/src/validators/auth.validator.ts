@@ -11,6 +11,20 @@ export const registerSchema = z.object({
   })
 });
 
+export const updateMeSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(2).optional(),
+    phone: z.string().trim().min(8).optional(),
+  })
+});
+
+export const changePasswordSchema = z.object({
+  body: z.object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(6),
+  })
+});
+
 export const loginSchema = z.object({
   body: z.object({
     emailOrPhone: z.string().min(1),

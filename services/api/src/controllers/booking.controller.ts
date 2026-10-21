@@ -33,7 +33,7 @@ export class BookingController {
 
   static async cancel(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await BookingService.cancel(req.user.id, req.params.id);
+      const result = await BookingService.cancel(req.user.id, req.params.id, req.body?.reason);
       res.json(result);
     } catch (error) { next(error); }
   }

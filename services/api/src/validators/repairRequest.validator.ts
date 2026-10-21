@@ -27,6 +27,12 @@ export const reviewSchema = z.object({
   })
 });
 
+export const cancelBookingSchema = z.object({
+  body: z.object({
+    reason: z.string().trim().max(200).nullable().optional(),
+  }).optional()
+});
+
 export const proposeTimeSchema = z.object({
   body: z.object({
     proposedAt: z.string().datetime().refine(val => new Date(val) > new Date(), {

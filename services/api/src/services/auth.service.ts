@@ -34,6 +34,28 @@ export class AuthService {
     };
   }
 
+  // Customers and technicians edit their name and phone. Email is the login id, so it can't be changed here.
+  static async updateMe(userId: string, data: { name?: string; phone?: string }) {
+    const phone = data.phone?.trim();
+    if (phone) {
+      const taken = await prisma.user.findFirst({ where: { phone, NOT: { id: userId } } });
+      if (taken) throw { code: 'PHONE_TAKEN', message: 'Phone already taken' };
+    }
+    return prisma.user.update({
+      where: { id: userId },
+      data: { name: data.name?.trim() || undefined, phone: phone || undefined },
+      select: { id: true, email: true, phone: true, name: true, role: true },
+    });
+  }
+
+  static async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw { code: 'NOT_FOUND', message: 'User not found' };
+    const isMatch = await comparePassword(currentPassword, user.passwordHash);
+    if (!isMatch) throw { code: 'BAD_REQUEST', message: 'Current password is incorrect' };
+    await prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(newPassword) } });
+  }
+
   static async login(data: any) {
     const { emailOrPhone, password } = data;
 

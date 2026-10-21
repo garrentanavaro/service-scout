@@ -2,6 +2,8 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 const SERVICE_FEE_RATE = 0.05; // 5%
+// A technician can suggest a new time at most this many times per booking, so the back-and-forth ends
+export const MAX_TIME_PROPOSALS = 3;
 
 export const bookingInclude = {
   technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } },
@@ -74,7 +76,7 @@ export class BookingService {
     });
   }
 
-  static async cancel(customerId: string, bookingId: string) {
+  static async cancel(customerId: string, bookingId: string, reason?: string | null) {
     const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
     if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };
     if (booking.customerId !== customerId) throw { code: 'FORBIDDEN', message: 'Not your booking' };
@@ -86,7 +88,7 @@ export class BookingService {
     const [updated] = await prisma.$transaction([
       prisma.booking.update({
         where: { id: bookingId },
-        data: { status: 'CANCELLED', cancelledBy: 'CUSTOMER' },
+        data: { status: 'CANCELLED', cancelledBy: 'CUSTOMER', cancelReason: reason?.trim() || null },
         include: bookingInclude
       }),
       prisma.repairRequest.update({
@@ -145,13 +147,17 @@ export class BookingService {
     if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };
     if (booking.technicianId !== tech.id) throw { code: 'FORBIDDEN', message: 'Not your booking' };
     if (booking.status !== 'PENDING_ACCEPTANCE') throw { code: 'BAD_REQUEST', message: 'Booking is not awaiting acceptance' };
+    if (booking.proposalCount >= MAX_TIME_PROPOSALS) {
+      throw { code: 'BAD_REQUEST', message: `You've used all ${MAX_TIME_PROPOSALS} time proposals. Accept the customer's time or decline.` };
+    }
 
     return prisma.booking.update({
       where: { id: bookingId },
       data: {
         status: 'RESCHEDULE_PROPOSED',
         proposedAt: new Date(proposedAt),
-        proposedBy: userId
+        proposedBy: userId,
+        proposalCount: { increment: 1 }
       },
       include: bookingInclude
     });
