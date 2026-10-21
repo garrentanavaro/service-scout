@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { BookingController } from '../controllers/booking.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
-import { createBookingSchema, proposeTimeSchema } from '../validators/repairRequest.validator';
+import { createBookingSchema, proposeTimeSchema, reviewSchema } from '../validators/repairRequest.validator';
 
 const router = Router();
 const validate = (schema: any) => (req: any, res: any, next: any) => {
@@ -16,6 +16,7 @@ router.get('/', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.
 router.patch('/:id/cancel', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.cancel);
 router.patch('/:id/accept-proposal', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.acceptProposal);
 router.patch('/:id/reject-proposal', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.rejectProposal);
+router.post('/:id/review', authMiddleware, roleMiddleware(['CUSTOMER']), validate(reviewSchema), BookingController.createReview);
 
 // Technician actions
 router.patch('/:id/accept', authMiddleware, roleMiddleware(['TECHNICIAN']), BookingController.accept);

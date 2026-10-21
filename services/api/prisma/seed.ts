@@ -158,6 +158,17 @@ async function main() {
     }
   }
 
+  // Keep the technician's rating in sync with the reviews that actually exist
+  const stats = await prisma.review.aggregate({
+    where: { technicianId: techProfile.id },
+    _avg: { rating: true },
+    _count: { _all: true },
+  });
+  await prisma.technician.update({
+    where: { id: techProfile.id },
+    data: { rating: stats._avg.rating ?? 0, totalReviews: stats._count._all },
+  });
+
   console.log('Seed completed.');
   console.log('Users:', await prisma.user.count());
   console.log('Categories:', await prisma.serviceCategory.count());

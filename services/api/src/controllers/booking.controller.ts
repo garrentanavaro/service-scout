@@ -24,6 +24,13 @@ export class BookingController {
     } catch (error) { next(error); }
   }
 
+  static async createReview(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.createReview(req.user.id, req.params.id, req.body);
+      res.status(201).json(result);
+    } catch (error) { next(error); }
+  }
+
   static async cancel(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await BookingService.cancel(req.user.id, req.params.id);

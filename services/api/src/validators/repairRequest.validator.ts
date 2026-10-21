@@ -20,6 +20,13 @@ export const createBookingSchema = z.object({
   })
 });
 
+export const reviewSchema = z.object({
+  body: z.object({
+    rating: z.number().int().min(1).max(5),
+    comment: z.string().trim().max(500).nullable().optional(),
+  })
+});
+
 export const proposeTimeSchema = z.object({
   body: z.object({
     proposedAt: z.string().datetime().refine(val => new Date(val) > new Date(), {

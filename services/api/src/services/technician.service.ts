@@ -112,7 +112,8 @@ export class TechnicianService {
       orderBy: { scheduledAt: 'desc' },
       include: {
         customer: { select: { id: true, name: true, email: true, phone: true } },
-        repairRequest: { include: { category: true } }
+        repairRequest: { include: { category: true } },
+        review: true
       }
     });
   }
@@ -124,7 +125,8 @@ export class TechnicianService {
       where: { id: bookingId },
       include: {
         customer: { select: { id: true, name: true, email: true, phone: true } },
-        repairRequest: { include: { category: true } }
+        repairRequest: { include: { category: true } },
+        review: true
       }
     });
 
@@ -141,7 +143,8 @@ export class TechnicianService {
       where: { technicianId: tech.id, status: 'COMPLETED' },
       include: {
         customer: { select: { name: true } },
-        repairRequest: { include: { category: true } }
+        repairRequest: { include: { category: true } },
+        review: { select: { rating: true } }
       },
       orderBy: { updatedAt: 'desc' }
     });
@@ -159,7 +162,8 @@ export class TechnicianService {
       completedAt: b.updatedAt.toISOString(),
       totalPrice: b.totalPrice,
       customerName: b.customer.name,
-      categoryName: b.repairRequest.category.name
+      categoryName: b.repairRequest.category.name,
+      rating: b.review?.rating ?? null
     }));
 
     return {

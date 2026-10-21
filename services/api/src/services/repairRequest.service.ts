@@ -25,7 +25,7 @@ export class RepairRequestService {
       include: { 
         category: true,
         bookings: {
-          include: { technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } } },
+          include: { technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } }, review: true },
           orderBy: { createdAt: 'desc' }
         }
       },
@@ -39,7 +39,7 @@ export class RepairRequestService {
         category: true,
         customer: { select: { id: true, name: true, email: true } },
         bookings: {
-          include: { technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } } },
+          include: { technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } }, review: true },
           orderBy: { createdAt: 'desc' }
         },
       },

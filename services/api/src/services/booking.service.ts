@@ -7,6 +7,7 @@ export const bookingInclude = {
   technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } },
   customer: { select: { id: true, name: true, email: true, phone: true } },
   repairRequest: { include: { category: true } },
+  review: true,
 };
 
 export class BookingService {
@@ -189,6 +190,37 @@ export class BookingService {
   }
 
   // CUSTOMER ACTIONS
+  static async createReview(customerId: string, bookingId: string, data: { rating: number; comment?: string | null }) {
+    const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { review: true } });
+    if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };
+    if (booking.customerId !== customerId) throw { code: 'FORBIDDEN', message: 'Not your booking' };
+    if (booking.status !== 'COMPLETED') throw { code: 'BAD_REQUEST', message: 'Only completed jobs can be reviewed' };
+    if (booking.review) throw { code: 'CONFLICT', message: 'You already reviewed this job' };
+
+    return prisma.$transaction(async (tx) => {
+      const review = await tx.review.create({
+        data: {
+          bookingId,
+          customerId,
+          technicianId: booking.technicianId,
+          rating: data.rating,
+          comment: data.comment?.trim() || null,
+        },
+      });
+      // The technician's rating and review count always come from their actual reviews
+      const stats = await tx.review.aggregate({
+        where: { technicianId: booking.technicianId },
+        _avg: { rating: true },
+        _count: { _all: true },
+      });
+      await tx.technician.update({
+        where: { id: booking.technicianId },
+        data: { rating: stats._avg.rating ?? 0, totalReviews: stats._count._all },
+      });
+      return review;
+    });
+  }
+
   static async acceptProposal(customerId: string, bookingId: string) {
     const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
     if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };
