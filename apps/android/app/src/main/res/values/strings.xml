@@ -419,4 +419,18 @@
     <string name="set_location">Set location</string>
     <string name="no_services_yet">No services picked yet.</string>
     <string name="no_areas_yet">No service areas yet.</string>
+    <!-- Reviews (C9, C5, T6) -->
+    <string name="rate_technician">Rate %1$s</string>
+    <string name="review_title">How did %1$s do?</string>
+    <string name="review_body">Your rating helps other customers choose.</string>
+    <string name="review_comment_label">Comment (optional)</string>
+    <string name="review_comment_placeholder">What went well, or what could be better?</string>
+    <string name="submit_review">Submit review</string>
+    <string name="review_thanks">Thanks for your review!</string>
+    <string name="review_failed">Couldn’t send your review. Check your connection and try again.</string>
+    <string name="your_review">Your review</string>
+    <plurals name="cd_rating_stars">
+        <item quantity="one">%1$d out of 5 stars</item>
+        <item quantity="other">%1$d out of 5 stars</item>
+    </plurals>
 </resources>

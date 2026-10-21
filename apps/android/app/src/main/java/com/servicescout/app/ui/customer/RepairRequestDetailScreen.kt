@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EventBusy
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,16 +56,22 @@ import com.servicescout.app.ui.components.FloatingCard
 import com.servicescout.app.ui.components.HeroRing
 import com.servicescout.app.ui.components.InfoCard
 import com.servicescout.app.ui.components.InfoTone
+import com.servicescout.app.ui.components.InputField
 import com.servicescout.app.ui.components.LoadingPattern
 import com.servicescout.app.ui.components.PillButton
 import com.servicescout.app.ui.components.PreviewData
 import com.servicescout.app.ui.components.PrimaryCta
+import com.servicescout.app.ui.components.RatingStars
+import com.servicescout.app.ui.components.StarPicker
 import com.servicescout.app.ui.components.StatusChip
 import com.servicescout.app.ui.components.TimelineState
 import com.servicescout.app.ui.components.TimelineStep
+import com.servicescout.app.ui.components.ToastHost
+import com.servicescout.app.ui.components.ToastTone
 import com.servicescout.app.ui.components.TopBar
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.components.isOpen
+import com.servicescout.app.ui.components.rememberToastState
 import com.servicescout.app.ui.components.requestStatusOf
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
@@ -82,6 +91,9 @@ fun RepairRequestDetailScreen(
     val viewModel: RepairRequestDetailViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     var confirm by remember { mutableStateOf<PendingConfirm?>(null) }
+    var reviewing by remember { mutableStateOf(false) }
+    val toastState = rememberToastState()
+    val thanksText = stringResource(R.string.review_thanks)
 
     LaunchedEffect(requestId) { viewModel.load(requestId) }
 
@@ -110,8 +122,15 @@ fun RepairRequestDetailScreen(
                     onClick = { onFindTechnician(request.id) },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
+            } else if (status == DisplayStatus.Completed && request.latestBooking?.review == null) {
+                PrimaryCta(
+                    stringResource(R.string.rate_technician, firstName(request.technicianName)),
+                    onClick = { reviewing = true },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
         }
+        ToastHost(toastState, Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp))
     }
 
     val booking = request?.latestBooking
@@ -140,7 +159,65 @@ fun RepairRequestDetailScreen(
         }
         null -> Unit
     }
+
+    if (reviewing && request != null && booking != null) {
+        ReviewSheet(
+            technicianFirstName = firstName(request.technicianName),
+            submitting = state.isSubmittingReview,
+            onSubmit = { rating, comment, onFailed ->
+                viewModel.submitReview(booking.id, request.id, rating, comment) { ok ->
+                    if (ok) {
+                        reviewing = false
+                        toastState.show(thanksText, ToastTone.Primary)
+                    } else {
+                        onFailed()
+                    }
+                }
+            },
+            onDismiss = { reviewing = false },
+        )
+    }
 }
+
+/** Review a finished job: 1–5 stars (required) and an optional comment. */
+@Composable
+private fun ReviewSheet(
+    technicianFirstName: String,
+    submitting: Boolean,
+    onSubmit: (rating: Int, comment: String, onFailed: () -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var rating by remember { mutableIntStateOf(0) }
+    var comment by remember { mutableStateOf("") }
+    var failed by remember { mutableStateOf(false) }
+    ConfirmSheet(
+        title = stringResource(R.string.review_title, technicianFirstName),
+        body = stringResource(R.string.review_body),
+        confirmText = stringResource(R.string.submit_review),
+        confirmEnabled = rating > 0,
+        loading = submitting,
+        onConfirm = { failed = false; onSubmit(rating, comment) { failed = true } },
+        onDismiss = onDismiss,
+    ) {
+        StarPicker(rating, { rating = it }, Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(14.dp))
+        InputField(
+            comment,
+            { comment = it.take(REVIEW_MAX_CHARS) },
+            label = stringResource(R.string.review_comment_label),
+            placeholder = stringResource(R.string.review_comment_placeholder),
+            singleLine = false,
+            minLines = 3,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+        if (failed) {
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.review_failed), style = AppType.Label, color = AppColors.Ember[0])
+        }
+    }
+}
+
+private const val REVIEW_MAX_CHARS = 500
 
 /** C9 Booking detail. One layout; chip, ring, cards and actions change with the combined status. */
 @Composable
@@ -253,6 +330,16 @@ private fun BookingDetailContent(
                         booking?.technician?.user?.phone?.let { Text(it, style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary) }
                     }
                     PillButton(stringResource(R.string.chat), {}, kind = ButtonKind.Secondary, size = ButtonSize.Small, enabled = false)
+                }
+            }
+        }
+
+        booking?.review?.let { review ->
+            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.your_review), horizontalAlignment = Alignment.Start) {
+                RatingStars(review.rating, size = 22.dp)
+                if (!review.comment.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("“${review.comment}”", style = AppType.Body, color = AppColors.InkPrimary)
                 }
             }
         }

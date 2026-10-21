@@ -144,6 +144,18 @@ data class ReviewsResponse(
     val totalPages: Int
 )
 
+/** The customer's review of a finished job (one per booking). */
+@Serializable
+data class BookingReview(
+    val id: String,
+    val rating: Int,
+    val comment: String? = null,
+    val createdAt: String
+)
+
+@Serializable
+data class ReviewRequest(val rating: Int, val comment: String? = null)
+
 // Customer-facing Booking (from /bookings)
 @Serializable
 data class Booking(
@@ -162,7 +174,8 @@ data class Booking(
     val updatedAt: String,
     val technician: BookingTechnician? = null,
     val customer: TechnicianUser? = null,
-    val repairRequest: BookingRepairRequest? = null
+    val repairRequest: BookingRepairRequest? = null,
+    val review: BookingReview? = null
 )
 
 @Serializable
@@ -196,7 +209,8 @@ data class TechnicianBooking(
     val createdAt: String,
     val updatedAt: String,
     val customer: TechnicianUser,
-    val repairRequest: BookingRepairRequest
+    val repairRequest: BookingRepairRequest,
+    val review: BookingReview? = null
 )
 
 // Earnings
@@ -214,7 +228,8 @@ data class EarningEntry(
     val completedAt: String,
     val totalPrice: Double,
     val customerName: String,
-    val categoryName: String
+    val categoryName: String,
+    val rating: Int? = null // the customer's review, if they left one
 )
 
 @Serializable

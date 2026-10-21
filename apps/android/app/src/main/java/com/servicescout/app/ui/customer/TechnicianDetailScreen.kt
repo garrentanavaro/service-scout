@@ -53,6 +53,7 @@ import com.servicescout.app.ui.components.InfoTone
 import com.servicescout.app.ui.components.NeutralSphere
 import com.servicescout.app.ui.components.PreviewData
 import com.servicescout.app.ui.components.PrimaryCta
+import com.servicescout.app.ui.components.RatingStars
 import com.servicescout.app.ui.components.Skeleton
 import com.servicescout.app.ui.components.SkeletonKind
 import com.servicescout.app.ui.components.Sphere
@@ -160,7 +161,7 @@ private fun TechnicianProfileContent(
                     else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         reviews.forEach { review ->
                             Column {
-                                Text("★".repeat(review.rating.coerceIn(0, 5)), style = AppType.Label, color = AppColors.Accent)
+                                RatingStars(review.rating, size = 14.dp)
                                 Text(review.customer?.name.orEmpty(), style = AppType.Micro, color = AppColors.InkSecondary)
                                 if (!review.comment.isNullOrBlank()) Text(review.comment, style = AppType.Body, color = AppColors.InkPrimary)
                             }

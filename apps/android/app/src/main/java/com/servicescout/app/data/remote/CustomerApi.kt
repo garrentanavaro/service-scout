@@ -30,6 +30,9 @@ interface BookingApi {
     @POST("bookings")
     suspend fun createBooking(@Body body: BookingRequest): Booking
 
+    @POST("bookings/{id}/review")
+    suspend fun createReview(@Path("id") id: String, @Body body: ReviewRequest): BookingReview
+
     @GET("bookings")
     suspend fun getMyBookings(): List<Booking>
 

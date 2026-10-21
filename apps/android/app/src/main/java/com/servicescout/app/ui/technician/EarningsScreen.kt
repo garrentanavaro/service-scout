@@ -37,6 +37,7 @@ import com.servicescout.app.ui.components.FloatingCard
 import com.servicescout.app.ui.components.ListRow
 import com.servicescout.app.ui.components.LoadingPattern
 import com.servicescout.app.ui.components.PreviewData
+import com.servicescout.app.ui.components.RatingStars
 import com.servicescout.app.ui.components.Sphere
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
@@ -120,6 +121,7 @@ private fun EarningsContent(summary: EarningsSummary) {
                     ListRow(
                         title = entry.customerName,
                         subtitle = "${entry.categoryName} · ${Formatters.date(entry.completedAt)}",
+                        meta = entry.rating?.let { stars -> { RatingStars(stars, size = 14.dp) } },
                         trailing = {
                             Text(
                                 "+" + Formatters.rupiah(entry.totalPrice),

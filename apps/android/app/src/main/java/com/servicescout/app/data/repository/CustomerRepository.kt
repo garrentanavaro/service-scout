@@ -3,6 +3,8 @@ package com.servicescout.app.data.repository
 import android.content.Context
 import android.net.Uri
 import com.servicescout.app.data.model.*
+import com.servicescout.app.data.model.BookingReview
+import com.servicescout.app.data.model.ReviewRequest
 import com.servicescout.app.data.remote.*
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -45,6 +47,9 @@ class CustomerRepository @Inject constructor(
     suspend fun acceptProposal(bookingId: String): Booking = bookingApi.acceptProposal(bookingId)
 
     suspend fun rejectProposal(bookingId: String): Booking = bookingApi.rejectProposal(bookingId)
+
+    suspend fun createReview(bookingId: String, rating: Int, comment: String?): BookingReview =
+        bookingApi.createReview(bookingId, ReviewRequest(rating, comment))
 
     suspend fun getTechnician(id: String): TechnicianDetail = technicianApi.getTechnician(id)
 

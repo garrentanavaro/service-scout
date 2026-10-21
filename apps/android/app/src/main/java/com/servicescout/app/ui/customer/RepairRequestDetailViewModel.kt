@@ -13,7 +13,8 @@ import javax.inject.Inject
 data class RepairRequestDetailState(
     val request: RepairRequest? = null,
     val isLoading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val isSubmittingReview: Boolean = false
 )
 
 @HiltViewModel
@@ -65,6 +66,22 @@ class RepairRequestDetailViewModel @Inject constructor(
             } catch (e: Exception) {
                 _state.value = _state.value.copy(error = e.message)
             }
+        }
+    }
+
+    /** Posts a review for a completed booking, then refreshes the request in place (no loading flash). */
+    fun submitReview(bookingId: String, requestId: String, rating: Int, comment: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isSubmittingReview = true)
+            val ok = try {
+                repository.createReview(bookingId, rating, comment.trim().ifBlank { null })
+                true
+            } catch (e: Exception) {
+                false
+            }
+            val refreshed = try { repository.getRepairRequest(requestId) } catch (e: Exception) { null }
+            _state.value = _state.value.copy(request = refreshed ?: _state.value.request, isSubmittingReview = false)
+            onDone(ok)
         }
     }
 
