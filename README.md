@@ -40,6 +40,12 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
   - **Admin Dashboard**: Verify technicians, monitor and cancel bookings, and manage categories, backed by the `/admin` API.
   - **Work location**: Technicians set their location from the phone's GPS, which matching uses for distance.
 
+### ✅ Booking polish (Figma v2, part 1)
+- **Time proposal limit**: A technician can suggest a new time at most 3 times per booking. The customer sees "Proposal n/3", and after the last one the technician can only accept or decline.
+- **Cancel with a reason**: Customers can say why they cancel a booking (optional).
+- **Filter & sort matches**: Sort by recommended, closest, lowest price or top rated, and filter by distance, price and rating.
+- **Edit profile**: Customers change their name, phone and password.
+
 ### ✅ UI Redesign (Figma v1)
 The whole Android app now follows the ServiceScout design system (`DESIGN.md` in the project root, frames in `docs/design/frames`).
 - **Design system**: Color, type, shape, and spacing tokens in `ui/theme`, using Instrument Sans and Newsreader (licenses in `docs/licenses`). Light mode only.

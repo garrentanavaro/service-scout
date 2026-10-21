@@ -163,7 +163,9 @@ erDiagram
         datetime scheduledAt
         datetime proposedAt "technician's counter-offer"
         string proposedBy
+        int proposalCount "times the technician proposed (max 3)"
         Role cancelledBy "CUSTOMER | TECHNICIAN | ADMIN, set when cancelled"
+        string cancelReason "optional, from the customer"
         BookingStatus status
         float totalPrice
         PaymentStatus paymentStatus
@@ -203,7 +205,7 @@ sequenceDiagram
     alt Accept
         App->>API: PATCH /bookings/:id/accept
         Note over API: Booking = SCHEDULED
-    else Propose a new time
+    else Propose a new time (at most 3 times per booking)
         App->>API: PATCH /bookings/:id/propose-time
         Note over API: Booking = RESCHEDULE_PROPOSED
         C->>App: Accept or keep my time
@@ -263,7 +265,9 @@ stateDiagram-v2
     CANCELLED --> [*]
 ```
 
-Every transition is checked in `booking.service.ts`. For example, `accept` throws `BAD_REQUEST` unless the booking is `PENDING_ACCEPTANCE`, and every technician action checks that the booking belongs to that technician. A cancelled booking records who cancelled it in `cancelledBy` (`CUSTOMER`, `TECHNICIAN` or `ADMIN`), and every cancel reopens the request.
+Every transition is checked in `booking.service.ts`. For example, `accept` throws `BAD_REQUEST` unless the booking is `PENDING_ACCEPTANCE`, and every technician action checks that the booking belongs to that technician. A cancelled booking records who cancelled it in `cancelledBy` (`CUSTOMER`, `TECHNICIAN` or `ADMIN`), and every cancel reopens the request. A customer can add an optional `cancelReason` (C9 offers "Found another technician", "Changed my mind", "Time doesn’t work" and "Other").
+
+**Time proposal limit.** A technician can propose a new time at most `MAX_TIME_PROPOSALS` (3) times per booking, so the back-and-forth ends. `proposalCount` goes up on every proposal, whether the customer accepts it or keeps their time. The 4th proposal is rejected with `BAD_REQUEST`. After that the technician can only accept or decline. The app shows "Proposal n/3" on the customer's proposal card and disables Propose time on T1/T2 once the limit is reached. The same constant lives in the app (`data/model/Models.kt`).
 
 ### Repair request status (backend enum `RequestStatus`)
 
@@ -331,7 +335,9 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/health` | anyone | API and DB status |
 | POST | `/auth/register` | anyone | Create a CUSTOMER or TECHNICIAN account (technicians also get a `PENDING` profile) |
 | POST | `/auth/login` | anyone | Email or phone + password → token |
-| GET | `/auth/me` | logged in | Current user (the app uses this to pick the home screen) |
+| GET | `/auth/me` | logged in | Current user, including phone (the app uses this to pick the home screen) |
+| PATCH | `/auth/me` | logged in | Update `name` (min 2) and `phone` (min 8, unique → 409). Email can't be changed |
+| PATCH | `/auth/password` | logged in | `currentPassword` + `newPassword` (min 6). Wrong current password → 400 |
 | GET | `/categories` | anyone | Service categories with base prices |
 | POST | `/upload` | logged in | Upload one photo (field `photo`, JPG/PNG, max 5 MB) → `{ url }` |
 | POST | `/repair-requests` | customer | Create a request |
@@ -342,13 +348,13 @@ utils/         jwt, password hashing (bcrypt), haversine
 | POST | `/bookings` | customer | Book a technician (`scheduledAt` must be in the future) |
 | GET | `/bookings` | customer | Own bookings |
 | GET | `/bookings/:id` | logged in | One booking |
-| PATCH | `/bookings/:id/cancel` | customer | Cancel while `PENDING_ACCEPTANCE` or `RESCHEDULE_PROPOSED` (reopens the request) |
+| PATCH | `/bookings/:id/cancel` | customer | Cancel while `PENDING_ACCEPTANCE` or `RESCHEDULE_PROPOSED`, with an optional `reason` (max 200). Reopens the request |
 | PATCH | `/bookings/:id/accept-proposal` | customer | Take the technician's proposed time |
 | PATCH | `/bookings/:id/reject-proposal` | customer | Keep the original time |
 | POST | `/bookings/:id/review` | customer | Review a `COMPLETED` booking once: `rating` 1–5, optional `comment` (max 500). Updates the technician's rating |
 | PATCH | `/bookings/:id/accept` | technician | Accept |
 | PATCH | `/bookings/:id/decline` | technician | Decline (reopens the request) |
-| PATCH | `/bookings/:id/propose-time` | technician | Propose `proposedAt` |
+| PATCH | `/bookings/:id/propose-time` | technician | Propose `proposedAt`. At most 3 times per booking |
 | PATCH | `/bookings/:id/start` | technician | Start a `SCHEDULED` job |
 | PATCH | `/bookings/:id/complete` | technician | Complete an `IN_PROGRESS` job |
 | GET | `/technicians/:id` | logged in | Public profile of an approved technician (name only, no email or phone) |
@@ -454,12 +460,13 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | A1–A4 | Splash, onboarding, login, register | `auth/*Screen.kt` | `splash`, `onboarding`, `login`, `register` |
 | C1 | Customer home | `customer/CustomerHomeScreen.kt` | `customer_home` |
 | C2 | New repair request | `customer/RepairRequestScreen.kt` | `repair_request_new`, `repair_request/{categoryJson}` |
-| C3–C4 | Finding technicians / matches | `customer/MatchingScreen.kt` | `matching/{requestId}` |
+| C3–C4 | Finding technicians / matches, with Filter & sort (on the phone, `MatchFilters.kt`) | `customer/MatchingScreen.kt` | `matching/{requestId}` |
 | C5–C6 | Technician detail + booking sheet | `customer/TechnicianDetailScreen.kt` | `technician_detail/{requestId}/{matchJson}` |
 | C7 | Request sent | `customer/BookingConfirmationScreen.kt` | `booking_confirmation` |
 | C8 | My requests | `customer/BookingHistoryScreen.kt` | `booking_history` |
 | C9 | Request detail | `customer/RepairRequestDetailScreen.kt` | `repair_request_detail/{requestId}` |
 | C10–C11 | Notifications, profile | `customer/CustomerAccountScreens.kt` | `customer_notifications`, `customer_profile` |
+| C11 | Edit profile (name, phone, change password) | `customer/EditProfileScreen.kt` | `customer_edit_profile` |
 | T1 | Technician home | `technician/TechnicianHomeScreen.kt` | `tech_home` |
 | T2 | Request detail | `technician/RequestDetailScreen.kt` | `tech_request_detail/{id}` |
 | T3 | All new requests | `technician/RequestListScreen.kt` | `tech_request_list` |
