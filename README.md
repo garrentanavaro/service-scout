@@ -55,9 +55,12 @@ The whole Android app now follows the ServiceScout design system (`DESIGN.md` in
 ### ⏳ Phase 5: Push Notifications
 - Integration with Firebase Cloud Messaging (FCM) to alert customers and technicians of booking status changes in real-time.
 
-### ⏳ Phase 6: Payments & Reviews
+### ✅ Reviews (Phase 6, part 1)
+- Customers rate a completed job (1–5 stars, optional comment) from the booking detail screen.
+- A technician's rating and review count are recalculated from real reviews; technicians see each job's rating under Earnings.
+
+### ⏳ Phase 6: Payments
 - Secure payment gateway integration.
-- Post-service rating and review system.
 
 ### ⏳ Backend gaps for the new UI
 - Admin list of users (AD7).

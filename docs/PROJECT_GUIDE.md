@@ -174,7 +174,7 @@ Things worth knowing:
 
 - **A repair request can have several bookings.** Each booking is one attempt with one technician. If a technician declines or the customer cancels, the request reopens and the customer can book someone else, which creates a new booking. The app always looks at the **latest** booking (the API returns them newest first).
 - **`User` and `Technician` are separate tables.** Login data lives on `User`; work data (price, location, verification) lives on `Technician`. Registering as a technician creates both rows; the `Technician` row starts `PENDING` and offline, with no location.
-- **Reviews can be read but not written yet** (`GET /technicians/:id/reviews`). **`Message` and `paymentStatus` have no API.** Ratings and review counts on `Technician` are seeded numbers, not computed from reviews.
+- **Reviews:** the customer can review a completed booking once (`Review.bookingId` is unique). Every new review recalculates the technician's `rating` (average) and `totalReviews` (count) from the `Review` table, so those two columns are a cache of the reviews, never typed in by hand. **`Message` and `paymentStatus` have no API.**
 - **All times are stored in UTC.** The app converts local time to UTC before sending (`Formatters.toIsoUtc`) and back when showing. 10:00 WIB is stored as 03:00 UTC.
 
 ---
@@ -219,6 +219,10 @@ sequenceDiagram
     T->>App: Taps Mark complete
     App->>API: PATCH /bookings/:id/complete
     Note over API: Booking = COMPLETED<br/>(counts toward earnings)
+
+    C->>App: Rates the job (1–5 stars, optional comment)
+    App->>API: POST /bookings/:id/review
+    Note over API: Review saved<br/>Technician rating = average of their reviews
 ```
 
 ### How matching works
@@ -341,6 +345,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/cancel` | customer | Cancel while `PENDING_ACCEPTANCE` or `RESCHEDULE_PROPOSED` (reopens the request) |
 | PATCH | `/bookings/:id/accept-proposal` | customer | Take the technician's proposed time |
 | PATCH | `/bookings/:id/reject-proposal` | customer | Keep the original time |
+| POST | `/bookings/:id/review` | customer | Review a `COMPLETED` booking once: `rating` 1–5, optional `comment` (max 500). Updates the technician's rating |
 | PATCH | `/bookings/:id/accept` | technician | Accept |
 | PATCH | `/bookings/:id/decline` | technician | Decline (reopens the request) |
 | PATCH | `/bookings/:id/propose-time` | technician | Propose `proposedAt` |
@@ -353,7 +358,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/technician/availability` | technician | Go online/offline |
 | GET | `/technician/bookings` | technician | All own bookings |
 | GET | `/technician/bookings/:id` | technician | One own booking |
-| GET | `/technician/earnings` | technician | Totals for all time and this month, plus the list of completed jobs |
+| GET | `/technician/earnings` | technician | Totals for all time and this month, plus the list of completed jobs (with the customer's rating, if any) |
 | GET | `/admin/technicians` | admin | All technicians with services, prices, location flag and jobs done |
 | PATCH | `/admin/technicians/:id/verification` | admin | Set `PENDING`, `APPROVED` or `REJECTED` (anything but approved also forces offline) |
 | GET | `/admin/bookings` | admin | All bookings, newest scheduled first |
@@ -525,7 +530,7 @@ These are verified against the current code. Most are backend work that the new 
 **Missing backend features**
 
 - **Admins can only be created by the seed.** The register validator allows `CUSTOMER` and `TECHNICIAN` only.
-- **No writing reviews, no chat, no payments**, although the tables exist. The Chat button and Help/Users rows show "Soon".
+- **No chat and no payments**, although the tables exist. The Chat button and Help/Users rows show "Soon".
 - **No ID document upload** for technicians, and no list of users for admins (AD7 shows "Soon").
 - **Work location comes from the phone's GPS only.** There's no map picker, so a technician sets it while at their base.
 
