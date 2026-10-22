@@ -107,10 +107,13 @@ fun PaymentSheet(
     failed: Boolean,
     onContinue: () -> Unit,
     onDismiss: () -> Unit,
+    /** T9 reuses the sheet to pay for a boost. */
+    title: String = stringResource(R.string.pay_title),
+    body: String = stringResource(R.string.pay_body),
 ) {
     ConfirmSheet(
-        title = stringResource(R.string.pay_title),
-        body = stringResource(R.string.pay_body),
+        title = title,
+        body = body,
         confirmText = stringResource(R.string.pay_continue, Formatters.rupiah(amount)),
         onConfirm = onContinue,
         onDismiss = onDismiss,

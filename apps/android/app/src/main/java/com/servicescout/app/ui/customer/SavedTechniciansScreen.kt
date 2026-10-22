@@ -41,6 +41,7 @@ import com.servicescout.app.ui.components.CenteredState
 import com.servicescout.app.ui.components.CircleIconButton
 import com.servicescout.app.ui.components.EmptyState
 import com.servicescout.app.ui.components.ErrorState
+import com.servicescout.app.ui.components.CertifiedPill
 import com.servicescout.app.ui.components.FavoriteHeart
 import com.servicescout.app.ui.components.FloatingCard
 import com.servicescout.app.ui.components.MetaChip
@@ -170,6 +171,10 @@ private fun SavedTechnicianCard(tech: SavedTechnician, onOpen: () -> Unit, onBoo
             AvatarSphere(tech.name, size = 48.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
+                if (tech.isCertified) {
+                    CertifiedPill()
+                    Spacer(Modifier.height(4.dp))
+                }
                 Text(tech.name, style = AppType.RowTitle, color = AppColors.InkPrimary)
                 Text(savedSubtitle(tech), style = AppType.BodyMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

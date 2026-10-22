@@ -4,6 +4,8 @@ import com.servicescout.app.data.model.Booking
 import com.servicescout.app.data.model.BookingRepairRequest
 import com.servicescout.app.data.model.BookingTechnician
 import com.servicescout.app.data.model.ServiceCategory
+import com.servicescout.app.data.model.TechnicianDocument
+import com.servicescout.app.data.remote.PricingSettings
 import com.servicescout.app.data.model.TechnicianUser
 import com.servicescout.app.data.remote.AdminUser
 import com.servicescout.app.data.remote.AdminUserBooking
@@ -34,6 +36,10 @@ data class AdminTechnician(
     val rating: Double,
     val totalReviews: Int,
     val jobsDone: Int,
+    val isCertified: Boolean = false,
+    /** End of a running boost; null when not promoted. */
+    val promotedUntil: String? = null,
+    val documents: List<TechnicianDocument> = emptyList(),
 )
 
 data class AdminCategory(val category: ServiceCategory, val technicianCount: Int)
@@ -59,6 +65,10 @@ interface AdminRepository {
     /** [minutes] null with [indefinite] = true suspends until an admin lifts it. */
     suspend fun suspendUser(id: String, reason: String?, minutes: Int?, indefinite: Boolean): AdminUserDetail
     suspend fun liftSuspension(id: String): AdminUserDetail
+    /** [status] ACCEPTED or REUPLOAD (with a [note] for the technician). */
+    suspend fun reviewDocument(documentId: String, status: String, note: String?): TechnicianDocument
+    suspend fun pricing(): PricingSettings
+    suspend fun savePricing(settings: PricingSettings): PricingSettings
 }
 
 /** In-memory sample data that matches the Figma demo content (previews, demos). Changes last until the app process ends. */
@@ -94,7 +104,12 @@ class FakeAdminRepository @Inject constructor() : AdminRepository {
 
     private val technicianList = mutableListOf(
         AdminTechnician("t-fajar", "Fajar Nugroho", "fajar.nugroho@gmail.com", "+62 812-1111-2222", "AC and fridge technician, 5 years in East Jakarta.",
-            listOf(ac to 150000.0, fridge to 130000.0), listOf("Jakarta Timur", "Bekasi"), 150000.0, "PENDING", iso(-2 * day), false, false, 0.0, 0, 0),
+            listOf(ac to 150000.0, fridge to 130000.0), listOf("Jakarta Timur", "Bekasi"), 150000.0, "PENDING", iso(-2 * day), false, false, 0.0, 0, 0,
+            documents = listOf(
+                TechnicianDocument("d-fajar-id", "ID_CARD", "", "PENDING", createdAt = iso(-2 * day)),
+                TechnicianDocument("d-fajar-cert", "CERTIFICATE", "", "PENDING", createdAt = iso(-2 * day)),
+                TechnicianDocument("d-fajar-selfie", "SELFIE", "", "PENDING", createdAt = iso(-2 * day)),
+            )),
         AdminTechnician("t-lina", "Lina Marlina", "lina.marlina@gmail.com", "+62 813-2222-3333", null,
             listOf(washer to 110000.0), listOf("Depok"), 110000.0, "PENDING", iso(-1 * day), true, false, 0.0, 0, 0),
         AdminTechnician("t-rudi", "Rudi Hartono", "rudi.hartono@gmail.com", "+62 814-3333-4444", "Water heater installs and repairs.",
@@ -103,7 +118,7 @@ class FakeAdminRepository @Inject constructor() : AdminRepository {
             listOf(ac to 140000.0), listOf("Bekasi"), 140000.0, "PENDING", iso(-3 * day), true, false, 0.0, 0, 0),
         AdminTechnician("t-budi", "Budi Santoso", "budi.santoso@gmail.com", "+62 812-3456-7890", "Experienced appliance repair technician with 8 years in Jakarta",
             listOf(ac to 150000.0, fridge to 130000.0, washer to 120000.0, heater to 100000.0), listOf("Jakarta Selatan", "Jakarta Pusat"), 150000.0,
-            "APPROVED", iso(-200 * day), true, true, 4.8, 25, 54),
+            "APPROVED", iso(-200 * day), true, true, 4.8, 25, 54, isCertified = true, promotedUntil = iso(5 * day)),
         AdminTechnician("t-andi", "Andi Pratama", "andi.pratama@gmail.com", "+62 816-5555-6666", "AC and refrigerator specialist",
             listOf(ac to 140000.0, fridge to 130000.0), listOf("Jakarta Selatan"), 140000.0, "APPROVED", iso(-120 * day), true, true, 4.6, 18, 31),
         AdminTechnician("t-joko", "Joko Susilo", "joko.susilo@gmail.com", "+62 817-6666-7777", null,
@@ -234,6 +249,22 @@ class FakeAdminRepository @Inject constructor() : AdminRepository {
         userChanges[id] = u.copy(isSuspended = false, suspendedAt = null, suspendedUntil = null, suspendedIndefinitely = false, suspensionReason = null)
         return user(id)
     }
+
+    override suspend fun reviewDocument(documentId: String, status: String, note: String?): TechnicianDocument {
+        val index = technicianList.indexOfFirst { t -> t.documents.any { it.id == documentId } }
+        require(index >= 0) { "Document not found" }
+        val tech = technicianList[index]
+        val doc = tech.documents.first { it.id == documentId }.copy(status = status, note = note?.takeIf { status == "REUPLOAD" }, reviewedAt = iso(0))
+        technicianList[index] = tech.copy(
+            documents = tech.documents.map { if (it.id == documentId) doc else it },
+            isCertified = if (doc.type == "CERTIFICATE") status == "ACCEPTED" else tech.isCertified,
+        )
+        return doc
+    }
+
+    private var pricingSettings = PricingSettings()
+    override suspend fun pricing(): PricingSettings = pricingSettings
+    override suspend fun savePricing(settings: PricingSettings): PricingSettings = settings.also { pricingSettings = it }
 
     override suspend fun platform(): AdminPlatform =
         AdminPlatform(customers = 48, technicians = technicianList.count { it.verificationStatus == "APPROVED" }, categories = categoryList.size)

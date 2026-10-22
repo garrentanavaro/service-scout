@@ -48,6 +48,25 @@ data class TechnicianMatch(
     val serviceCategories: List<String>,
     /** Saved with the heart. Saved technicians come back first in matching. */
     val isFavorite: Boolean = false,
+    /** Has an accepted certificate (AD3). */
+    val isCertified: Boolean = false,
+    /** Has a paid boost running (T9). Only breaks ties after rating in matching. */
+    val isPromoted: Boolean = false,
+    /** How [basePrice] was built from the category's standard price; null outside matching. */
+    val pricing: TechnicianPricing? = null,
+)
+
+/** One pricing rule that applies to a technician: CERTIFIED, TOP_RATED or NEW, in percent (15 = +15%). */
+@Serializable
+data class PriceAdjustment(val key: String, val percent: Double)
+
+/** Standard price + adjustments (capped) = the technician's price, rounded to Rp 1.000. */
+@Serializable
+data class TechnicianPricing(
+    val standardPrice: Double,
+    val adjustments: List<PriceAdjustment> = emptyList(),
+    val totalPercent: Double = 0.0,
+    val finalPrice: Double,
 )
 
 @Serializable
@@ -97,6 +116,7 @@ data class SavedTechnician(
     /** Finished jobs this technician did for the signed-in customer. */
     val completedWithYou: Int = 0,
     val savedAt: String,
+    val isCertified: Boolean = false,
 )
 
 /** Reply to saving / removing a saved technician. */
@@ -118,14 +138,71 @@ data class TechnicianProfile(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val user: TechnicianUser,
-    val services: List<TechnicianServiceItem>? = null
+    val services: List<TechnicianServiceItem>? = null,
+    val isCertified: Boolean = false,
+    val isPromoted: Boolean = false,
+    val promotedUntil: String? = null,
+    val documents: List<TechnicianDocument> = emptyList(),
+    /** Left out by PATCH /technician/profile; only GET returns it. */
+    val pricing: ProfilePricing? = null,
 )
+
+/** T7 "Your prices": the rules that apply to this technician and what each service comes out to. */
+@Serializable
+data class ProfilePricing(
+    val adjustments: List<PriceAdjustment> = emptyList(),
+    val totalPercent: Double = 0.0,
+    val prices: List<ServicePrice> = emptyList(),
+)
+
+@Serializable
+data class ServicePrice(val categoryId: String, val categoryName: String, val standardPrice: Double, val price: Double)
+
+/** T8 / AD3: type ID_CARD | CERTIFICATE | SELFIE, status PENDING | ACCEPTED | REUPLOAD ([note] says why). */
+@Serializable
+data class TechnicianDocument(
+    val id: String,
+    val type: String,
+    val url: String,
+    val status: String,
+    val note: String? = null,
+    val createdAt: String,
+    val reviewedAt: String? = null,
+)
+
+@Serializable
+data class DocumentUploadRequest(val url: String)
+
+/** T9: the boost plans, the boost running now, a payment page still open, and whether this technician may buy. */
+@Serializable
+data class PromotionOverview(
+    val plans: List<PromotionPlan> = emptyList(),
+    val active: ActivePromotion? = null,
+    val pending: PendingPromotion? = null,
+    val canBuy: Boolean = false,
+    val sandbox: Boolean = true,
+)
+
+@Serializable
+data class PromotionPlan(val plan: String, val days: Int, val price: Double)
+
+@Serializable
+data class ActivePromotion(val id: String, val plan: String, val startsAt: String? = null, val endsAt: String? = null, val method: String? = null)
+
+@Serializable
+data class PendingPromotion(val id: String, val plan: String, val price: Double, val redirectUrl: String? = null)
+
+@Serializable
+data class PromotionRequest(val plan: String)
+
+/** POST /technician/promotions: the Midtrans page to open. */
+@Serializable
+data class PromotionSession(val promotionId: String, val orderId: String, val redirectUrl: String? = null, val sandbox: Boolean = true)
 
 @Serializable
 data class UpdateProfileRequest(
     val bio: String? = null,
     val serviceAreas: List<String>? = null,
-    val basePrice: Double? = null,
     val categoryIds: List<String>? = null,
     // Work location; null fields aren't sent, so a normal profile save leaves it unchanged
     val latitude: Double? = null,

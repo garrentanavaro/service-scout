@@ -109,6 +109,21 @@ interface TechnicianDashboardApi {
     @GET("technician/earnings")
     suspend fun getEarnings(): EarningsSummary
 
+    @GET("technician/documents")
+    suspend fun getDocuments(): List<TechnicianDocument>
+
+    @PUT("technician/documents/{type}")
+    suspend fun uploadDocument(@Path("type") type: String, @Body body: DocumentUploadRequest): TechnicianDocument
+
+    @GET("technician/promotions")
+    suspend fun getPromotions(): PromotionOverview
+
+    @POST("technician/promotions")
+    suspend fun startPromotion(@Body body: PromotionRequest): PromotionSession
+
+    @POST("technician/promotions/{id}/refresh")
+    suspend fun refreshPromotion(@Path("id") id: String): PromotionOverview
+
     @PATCH("bookings/{id}/accept")
     suspend fun acceptBooking(@Path("id") id: String): TechnicianBooking
 

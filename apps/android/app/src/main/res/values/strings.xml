@@ -328,7 +328,7 @@
     <string name="pending_review">Pending review</string>
     <string name="rejected">Rejected</string>
     <string name="field_bio">Bio</string>
-    <string name="field_base_price">Base price (Rp)</string>
+    <string name="field_base_price">Standard price (Rp)</string>
     <string name="service_areas">Service areas</string>
     <string name="add">Add</string>
     <string name="add_area_placeholder">e.g. Jakarta Selatan</string>
@@ -714,4 +714,106 @@
     <string name="chat_empty_body">Messages stay with this booking. Share gate codes, parking tips or questions.</string>
     <string name="chat_closed">This job is over, so the chat is read-only.</string>
     <string name="chat_send_failed">Couldn’t send. Tap send to try again.</string>
+
+    <!-- Phase 6: badges and rule-based prices (C4, C5) -->
+    <string name="badge_certified">Certified</string>
+    <string name="badge_promoted">Promoted</string>
+    <string name="price_how_title">How this price is set</string>
+    <string name="price_standard">Standard %1$s price</string>
+    <string name="price_standard_plain">Standard price</string>
+    <string name="price_technician">Technician’s price</string>
+    <string name="adj_CERTIFIED">Certified</string>
+    <string name="adj_TOP_RATED">Top rated</string>
+    <string name="adj_NEW">New technician</string>
+    <string name="adj_capped">Adjustments are capped at %1$s</string>
+    <string name="price_rounded">Rounded to the nearest Rp 1.000</string>
+
+    <!-- T7 Profile: prices and growth -->
+    <string name="your_prices_title">Your prices</string>
+    <string name="your_prices_body">Prices start from each service’s standard price, set by ServiceScout. A certificate or a top rating raises them by themselves.</string>
+    <string name="your_prices_none">Standard prices for now. Upload a certificate to earn more.</string>
+    <string name="grow_title">Grow your business</string>
+    <string name="grow_documents">Verification documents</string>
+    <string name="grow_documents_start">Upload your ID, certificate and selfie</string>
+    <string name="grow_documents_count">%1$d of 3 accepted</string>
+    <string name="grow_documents_fix">%1$d need a new photo</string>
+    <string name="grow_documents_review">In review</string>
+    <string name="grow_boost">Boost your profile</string>
+    <string name="grow_boost_idle">Stand out in matching</string>
+    <string name="grow_boost_active">Promoted until %1$s</string>
+
+    <!-- T8 Verification documents -->
+    <string name="documents_title">Verification documents</string>
+    <string name="documents_intro">An admin checks each photo. An accepted certificate gives you the Certified badge and a higher price on every service.</string>
+    <string name="doc_ID_CARD">ID card (KTP)</string>
+    <string name="doc_ID_CARD_hint">A clear photo of the front</string>
+    <string name="doc_CERTIFICATE">Skill certificate</string>
+    <string name="doc_CERTIFICATE_hint">Optional · unlocks the Certified badge</string>
+    <string name="doc_SELFIE">Selfie with your ID</string>
+    <string name="doc_SELFIE_hint">Hold your ID next to your face</string>
+    <string name="doc_status_missing">Not uploaded</string>
+    <string name="doc_status_PENDING">In review</string>
+    <string name="doc_status_ACCEPTED">Accepted</string>
+    <string name="doc_status_REUPLOAD">Upload again</string>
+    <string name="doc_upload">Upload</string>
+    <string name="doc_replace">Replace</string>
+    <string name="doc_uploaded_toast">Uploaded. An admin will check it soon.</string>
+    <string name="doc_upload_failed">Couldn’t upload. Try again.</string>
+    <string name="doc_admin_note">Admin: %1$s</string>
+
+    <!-- T9 Boost -->
+    <string name="boost_title">Boost your profile</string>
+    <string name="boost_hero_title">Get noticed first</string>
+    <string name="boost_hero_body">Promoted technicians get a badge and come first when ratings are tied. Better-rated technicians still come first, so it stays fair.</string>
+    <string name="boost_plan_WEEK">1 week</string>
+    <string name="boost_plan_MONTH">1 month</string>
+    <string name="boost_plan_days">%1$d days of Promoted</string>
+    <string name="boost_best_value">Best value</string>
+    <string name="boost_buy">Boost for %1$s</string>
+    <string name="boost_extend">Add more days for %1$s</string>
+    <string name="boost_active_title">Your profile is promoted</string>
+    <string name="boost_active_body">Until %1$s. Buying again adds the days after this boost ends.</string>
+    <string name="boost_need_verified">Boosts are for verified technicians. You can buy one once an admin approves your profile.</string>
+    <string name="boost_sheet_title">Pay for promotion</string>
+    <string name="boost_sheet_body">You pay on Midtrans’s secure page. The boost starts as soon as Midtrans confirms.</string>
+    <string name="boost_paid_toast">Boost active until %1$s</string>
+
+    <!-- AD3 Documents -->
+    <string name="documents_card_title">Documents</string>
+    <string name="no_documents_yet">No documents uploaded yet</string>
+    <string name="doc_uploaded_on">Uploaded %1$s</string>
+    <string name="doc_accept">Accept</string>
+    <string name="doc_ask_reupload">Ask to re-upload</string>
+    <string name="doc_reupload_title">What needs to change?</string>
+    <string name="doc_reupload_body">%1$s sees this note next to the document.</string>
+    <string name="doc_note_label">Note</string>
+    <string name="doc_reupload_placeholder">e.g. The photo is blurry, please retake it in daylight</string>
+    <string name="doc_send_note">Send note</string>
+    <string name="doc_no_image">No image</string>
+    <string name="toast_doc_accepted">Document accepted.</string>
+    <string name="toast_doc_reupload">Asked for a new upload.</string>
+    <string name="promoted_until">Promoted until %1$s</string>
+
+    <!-- AD9 Pricing rules -->
+    <string name="pricing_rules">Pricing rules</string>
+    <string name="pricing_rules_intro">A technician’s price is the category’s standard price plus the adjustments below, rounded to Rp 1.000.</string>
+    <string name="pricing_standard_prices">Standard prices</string>
+    <string name="pricing_standard_body">Set per service in Categories</string>
+    <string name="pricing_adjustments">Adjustments</string>
+    <string name="rule_certified">Certified technician</string>
+    <string name="rule_certified_desc">Has an accepted certificate</string>
+    <string name="rule_top_rated">Top rated</string>
+    <string name="rule_top_rated_desc">%1$s★ or higher with at least %2$d reviews</string>
+    <string name="rule_new">New technician</string>
+    <string name="rule_new_desc">Fewer than %1$d finished jobs</string>
+    <string name="rule_cap">Maximum total</string>
+    <string name="rule_cap_desc">Adjustments together never add more than this</string>
+    <string name="pricing_example">Example: a certified technician on %1$s %2$s charges %3$s.</string>
+    <string name="field_percent">Adjustment (%)</string>
+    <string name="field_percent_hint">Use a minus sign to lower the price, e.g. -10</string>
+    <string name="field_min_rating">Minimum rating</string>
+    <string name="field_min_reviews">Minimum reviews</string>
+    <string name="field_max_jobs">Counts as new below this many jobs</string>
+    <string name="field_max_total">Maximum total (%)</string>
+    <string name="pricing_saved">Pricing rules saved.</string>
 </resources>

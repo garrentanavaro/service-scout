@@ -67,6 +67,11 @@ class AdminViewModel @Inject constructor(
         repository.cancelBooking(bookingId)
     }
 
+    /** AD3: accept a document, or ask for a new upload with a [note] for the technician. */
+    fun reviewDocument(documentId: String, status: String, note: String?, onDone: (Boolean) -> Unit = {}) = act(onDone) {
+        repository.reviewDocument(documentId, status, note)
+    }
+
     fun saveCategory(id: String?, name: String, description: String?, basePrice: Double, onDone: (Boolean) -> Unit = {}) = act(onDone) {
         repository.saveCategory(id, name, description, basePrice)
     }

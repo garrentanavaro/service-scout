@@ -155,7 +155,7 @@ fun ServiceScoutNavGraph() {
                     val match = TechnicianMatch(
                         id = saved.id, userId = saved.userId, name = saved.name, bio = saved.bio,
                         rating = saved.rating, totalReviews = saved.totalReviews, basePrice = saved.basePrice,
-                        distanceKm = -1.0, serviceCategories = saved.serviceCategories, isFavorite = true,
+                        distanceKm = -1.0, serviceCategories = saved.serviceCategories, isFavorite = true, isCertified = saved.isCertified,
                     )
                     val matchJson = java.net.URLEncoder.encode(json.encodeToString(TechnicianMatch.serializer(), match), "UTF-8")
                     navController.navigate("technician_detail/${CustomerRoutes.NO_REQUEST}/$matchJson")
@@ -307,7 +307,17 @@ fun ServiceScoutNavGraph() {
             TechnicianProfileScreen(
                 onNavigate = navigateTechnicianTab,
                 onLogout = { logoutToLogin(authViewModel) },
+                onOpenDocuments = { navController.navigate("tech_documents") },
+                onOpenBoost = { navController.navigate("tech_boost") },
             )
+        }
+
+        composable("tech_documents") {
+            VerificationDocumentsScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable("tech_boost") {
+            BoostScreen(onBack = { navController.popBackStack() })
         }
 
         composable("tech_request_list") {
@@ -391,8 +401,13 @@ fun ServiceScoutNavGraph() {
                 onReviewNext = openTechnicianReview,
                 onOpenCategories = { navController.navigate(AdminRoutes.CATEGORIES) },
                 onOpenUsers = { navController.navigate(AdminRoutes.USERS) },
+                onOpenPricing = { navController.navigate(AdminRoutes.PRICING) },
                 onLogout = { logoutToLogin(authViewModel) },
             )
+        }
+
+        composable(AdminRoutes.PRICING) {
+            AdminPricingScreen(onBack = { navController.popBackStack() }, onOpenCategories = { navController.navigate(AdminRoutes.CATEGORIES) })
         }
 
         composable(AdminRoutes.USERS) {

@@ -38,4 +38,13 @@ class TechnicianRepository @Inject constructor(
         api.addExtraCharge(id, ExtraChargeRequest(item, amount, required, note))
 
     suspend fun closeCheckVisit(id: String): TechnicianBooking = api.closeCheckVisit(id)
+
+    suspend fun getDocuments(): List<TechnicianDocument> = api.getDocuments()
+    /** Uploads the photo, then files it as [type] (ID_CARD, CERTIFICATE, SELFIE); it goes back to review. */
+    suspend fun uploadDocument(context: Context, type: String, uri: Uri): TechnicianDocument =
+        api.uploadDocument(type, DocumentUploadRequest(uploadApi.uploadImage(context, uri)))
+
+    suspend fun getPromotions(): PromotionOverview = api.getPromotions()
+    suspend fun startPromotion(plan: String): PromotionSession = api.startPromotion(PromotionRequest(plan))
+    suspend fun refreshPromotion(id: String): PromotionOverview = api.refreshPromotion(id)
 }

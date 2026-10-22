@@ -2,6 +2,7 @@ package com.servicescout.app.data.remote
 
 import com.servicescout.app.data.model.Booking
 import com.servicescout.app.data.model.ServiceCategory
+import com.servicescout.app.data.model.TechnicianDocument
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -31,7 +32,26 @@ data class AdminTechnicianDto(
     val joinedAt: String,
     val jobsDone: Int,
     val services: List<AdminServiceDto> = emptyList(),
+    val isCertified: Boolean = false,
+    val promotedUntil: String? = null,
+    val documents: List<TechnicianDocument> = emptyList(),
 )
+
+/** AD9: percentages in whole points (15 = +15%). The standard prices themselves live on the categories. */
+@Serializable
+data class PricingSettings(
+    val certifiedPct: Double = 15.0,
+    val topRatedPct: Double = 10.0,
+    val topRatedMinRating: Double = 4.8,
+    val topRatedMinReviews: Int = 20,
+    val newTechPct: Double = -10.0,
+    val newTechMaxJobs: Int = 5,
+    val maxTotalPct: Double = 25.0,
+)
+
+/** [note] is required with REUPLOAD: it tells the technician what to fix. */
+@Serializable
+data class DocumentReviewRequest(val status: String, val note: String? = null)
 
 @Serializable
 data class AdminCategoryDto(
@@ -159,4 +179,13 @@ interface AdminApi {
 
     @GET("admin/platform")
     suspend fun getPlatform(): AdminPlatformDto
+
+    @PATCH("admin/documents/{id}")
+    suspend fun reviewDocument(@Path("id") id: String, @Body body: DocumentReviewRequest): TechnicianDocument
+
+    @GET("admin/pricing")
+    suspend fun getPricing(): PricingSettings
+
+    @PATCH("admin/pricing")
+    suspend fun updatePricing(@Body body: PricingSettings): PricingSettings
 }

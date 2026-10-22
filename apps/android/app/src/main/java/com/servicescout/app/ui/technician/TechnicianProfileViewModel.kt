@@ -47,7 +47,24 @@ class TechnicianProfileViewModel @Inject constructor(
         }
     }
 
-    fun save(bio: String?, serviceAreas: List<String>, basePrice: Double?, categoryIds: List<String>) {
+    /** Re-reads the profile without a loading state (back from T8 / T9, where documents or the boost changed). */
+    fun refresh() {
+        if (_state.value.profile == null) return
+        viewModelScope.launch {
+            try {
+                _state.value = _state.value.copy(profile = repository.getProfile())
+            } catch (_: Exception) {
+                // Keep what is on screen
+            }
+        }
+    }
+
+    /** PATCH answers without prices and documents, so read the full profile back (prices follow the services). */
+    private suspend fun withDetails(updated: TechnicianProfile): TechnicianProfile =
+        try { repository.getProfile() } catch (_: Exception) { updated.copy(pricing = _state.value.profile?.pricing, documents = _state.value.profile?.documents.orEmpty()) }
+
+    // Prices are no longer typed in: they come from the standard prices and the pricing rules
+    fun save(bio: String?, serviceAreas: List<String>, categoryIds: List<String>) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isSaving = true, saveError = null, saveSuccess = false)
             try {
@@ -55,11 +72,10 @@ class TechnicianProfileViewModel @Inject constructor(
                     UpdateProfileRequest(
                         bio = bio?.ifBlank { null },
                         serviceAreas = serviceAreas,
-                        basePrice = basePrice,
                         categoryIds = categoryIds
                     )
                 )
-                _state.value = _state.value.copy(profile = updated, isSaving = false, saveSuccess = true)
+                _state.value = _state.value.copy(profile = withDetails(updated), isSaving = false, saveSuccess = true)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(isSaving = false, saveError = e.message ?: "Save failed")
             }
@@ -77,7 +93,7 @@ class TechnicianProfileViewModel @Inject constructor(
             _state.value = _state.value.copy(isLocating = true, locationSaved = null)
             try {
                 val updated = repository.updateProfile(UpdateProfileRequest(latitude = latitude, longitude = longitude))
-                _state.value = _state.value.copy(profile = updated, isLocating = false, locationSaved = true)
+                _state.value = _state.value.copy(profile = withDetails(updated), isLocating = false, locationSaved = true)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(isLocating = false, locationSaved = false)
             }

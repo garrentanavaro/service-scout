@@ -56,7 +56,7 @@ import com.servicescout.app.ui.components.MetaType
 import com.servicescout.app.ui.components.PillButton
 import com.servicescout.app.ui.components.PreviewData
 import com.servicescout.app.ui.components.ProcessingScreen
-import com.servicescout.app.ui.components.SavedPill
+import com.servicescout.app.ui.components.TechnicianBadges
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
@@ -251,8 +251,8 @@ private fun HeroMatchCard(tech: TechnicianMatch, onClick: () -> Unit, onToggleFa
             HeroRing((tech.rating / 5.0).toFloat(), Formatters.rating(tech.rating), diameter = 84.dp)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                if (tech.isFavorite) {
-                    SavedPill()
+                if (tech.isFavorite || tech.isCertified || tech.isPromoted) {
+                    TechnicianBadges(tech.isFavorite, tech.isCertified, tech.isPromoted)
                     Spacer(Modifier.height(4.dp))
                 }
                 Text(tech.name, style = AppType.RowTitle, color = AppColors.InkPrimary)
@@ -273,6 +273,10 @@ private fun MatchCard(tech: TechnicianMatch, onClick: () -> Unit, onToggleFavori
             AvatarSphere(tech.name, size = 48.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
+                if (tech.isCertified || tech.isPromoted) {
+                    TechnicianBadges(saved = false, tech.isCertified, tech.isPromoted)
+                    Spacer(Modifier.height(4.dp))
+                }
                 Text(tech.name, style = AppType.RowTitle, color = AppColors.InkPrimary)
                 Text(tech.subtitle(), style = AppType.BodyMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

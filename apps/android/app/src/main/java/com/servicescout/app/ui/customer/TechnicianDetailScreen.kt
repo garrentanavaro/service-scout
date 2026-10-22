@@ -3,6 +3,7 @@ package com.servicescout.app.ui.customer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,6 +62,9 @@ import com.servicescout.app.ui.components.ToastHost
 import com.servicescout.app.ui.components.ToastState
 import com.servicescout.app.ui.components.rememberToastState
 import com.servicescout.app.ui.components.Sphere
+import com.servicescout.app.ui.components.CertifiedPill
+import com.servicescout.app.ui.components.PriceBuildUp
+import com.servicescout.app.ui.components.PromotedPill
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
@@ -244,6 +248,13 @@ private fun ProfileHeader(match: TechnicianMatch, saved: Boolean, onBack: () -> 
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.verified_technician), style = AppType.Label, color = AppColors.Primary)
             }
+            if (match.isCertified || match.isPromoted) {
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (match.isCertified) CertifiedPill()
+                    if (match.isPromoted) PromotedPill()
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 NeutralSphere(Formatters.rating(match.rating), label = stringResource(R.string.stat_rating), size = 64.dp)
@@ -274,6 +285,25 @@ private fun PricingCard(match: TechnicianMatch, categoryName: String?) {
             )
             Spacer(Modifier.width(16.dp))
             PriceBreakdown(priceFromService(match.basePrice), Modifier.weight(1f))
+        }
+        // Standard price + this technician's adjustments (only known when opened from a repair request)
+        val pricing = match.pricing
+        if (pricing != null && pricing.adjustments.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = AppColors.Hairline)
+            Spacer(Modifier.height(14.dp))
+            Text(stringResource(R.string.price_how_title), style = AppType.Label, color = AppColors.InkSecondary)
+            Spacer(Modifier.height(10.dp))
+            PriceBuildUp(
+                standardLabel = categoryName?.let { stringResource(R.string.price_standard, it) } ?: stringResource(R.string.price_standard_plain),
+                standardPrice = pricing.standardPrice,
+                adjustments = pricing.adjustments,
+                totalPercent = pricing.totalPercent,
+                finalPrice = pricing.finalPrice,
+                finalLabel = stringResource(R.string.price_technician),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.price_rounded), style = AppType.Micro, color = AppColors.InkTertiary)
         }
         val others = match.serviceCategories.filterNot { it.equals(categoryName, ignoreCase = true) }
         if (others.isNotEmpty()) {

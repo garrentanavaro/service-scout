@@ -2,7 +2,10 @@ package com.servicescout.app.data.repository
 
 import com.servicescout.app.data.model.Booking
 import com.servicescout.app.data.model.ServiceCategory
+import com.servicescout.app.data.model.TechnicianDocument
 import com.servicescout.app.data.remote.AdminApi
+import com.servicescout.app.data.remote.DocumentReviewRequest
+import com.servicescout.app.data.remote.PricingSettings
 import com.servicescout.app.data.remote.AdminCategoryDto
 import com.servicescout.app.data.remote.AdminTechnicianDto
 import com.servicescout.app.data.remote.AdminUser
@@ -45,6 +48,13 @@ class ApiAdminRepository @Inject constructor(
 
     override suspend fun liftSuspension(id: String): AdminUserDetail = api.liftSuspension(id)
 
+    override suspend fun reviewDocument(documentId: String, status: String, note: String?): TechnicianDocument =
+        api.reviewDocument(documentId, DocumentReviewRequest(status, note))
+
+    override suspend fun pricing(): PricingSettings = api.getPricing()
+
+    override suspend fun savePricing(settings: PricingSettings): PricingSettings = api.updatePricing(settings)
+
     override suspend fun platform(): AdminPlatform =
         api.getPlatform().let { AdminPlatform(it.customers, it.technicians, it.categories) }
 }
@@ -65,6 +75,9 @@ private fun AdminTechnicianDto.toModel() = AdminTechnician(
     rating = rating,
     totalReviews = totalReviews,
     jobsDone = jobsDone,
+    isCertified = isCertified,
+    promotedUntil = promotedUntil,
+    documents = documents,
 )
 
 private fun AdminCategoryDto.toModel() =

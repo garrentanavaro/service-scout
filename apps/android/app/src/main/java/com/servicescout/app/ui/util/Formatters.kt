@@ -7,6 +7,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /**
@@ -27,6 +28,16 @@ object Formatters {
         amount >= 1_000_000 -> trimDecimal(amount / 1_000_000) + "M"
         amount >= 1_000 -> trimDecimal(amount / 1_000) + "k"
         else -> amount.roundToLong().toString()
+    }
+
+    /** "+15%", "−10%", "0%" for pricing rules (whole numbers drop the decimals). */
+    fun percent(value: Double): String {
+        val number = if (value % 1.0 == 0.0) abs(value).roundToLong().toString() else String.format(Locale.US, "%.1f", abs(value))
+        return when {
+            value > 0 -> "+$number%"
+            value < 0 -> "−$number%"
+            else -> "0%"
+        }
     }
 
     /** "Rp150k" for meta chips. */

@@ -63,6 +63,7 @@ object AdminRoutes {
     const val BOOKINGS = "admin_bookings"
     const val BOOKING = "admin_booking" // + "/{id}"
     const val CATEGORIES = "admin_categories"
+    const val PRICING = "admin_pricing"
     const val USERS = "admin_users"
     const val USER = "admin_user" // + "/{id}"
     const val MORE = "admin_more"

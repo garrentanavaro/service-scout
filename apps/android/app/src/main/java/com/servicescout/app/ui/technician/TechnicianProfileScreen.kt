@@ -60,7 +60,17 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
 import com.servicescout.app.data.model.ServiceCategory
+import com.servicescout.app.data.model.ProfilePricing
 import com.servicescout.app.data.model.TechnicianProfile
+import com.servicescout.app.ui.components.ListRow
+import com.servicescout.app.ui.components.PromotedPill
+import com.servicescout.app.ui.components.adjustmentLabel
+import com.servicescout.app.ui.util.Formatters
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.servicescout.app.ui.components.AvatarSphere
 import com.servicescout.app.ui.components.ButtonKind
 import com.servicescout.app.ui.components.ButtonSize
@@ -87,6 +97,8 @@ import kotlin.math.roundToLong
 fun TechnicianProfileScreen(
     onNavigate: (String) -> Unit,
     onLogout: () -> Unit,
+    onOpenDocuments: () -> Unit = {},
+    onOpenBoost: () -> Unit = {},
 ) {
     val viewModel: TechnicianProfileViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
@@ -110,6 +122,11 @@ fun TechnicianProfileScreen(
         }
     }
 
+    // Documents and the boost change on T8 / T9; pick that up when coming back
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
     LaunchedEffect(state.saveSuccess) { if (state.saveSuccess) toastState.show(savedText, ToastTone.Primary) }
     LaunchedEffect(state.locationSaved) {
         val saved = state.locationSaved ?: return@LaunchedEffect
@@ -134,9 +151,11 @@ fun TechnicianProfileScreen(
                 saving = state.isSaving,
                 saveError = state.saveError,
                 locating = state.isLocating,
-                onSave = { bio, areas, price, ids -> viewModel.save(bio, areas, price, ids) },
+                onSave = { bio, areas, ids -> viewModel.save(bio, areas, ids) },
                 onSetLocation = { locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
                 onLogout = { confirmLogout = true },
+                onOpenDocuments = onOpenDocuments,
+                onOpenBoost = onOpenBoost,
                 appearanceRow = { AppearanceRow() },
             )
         }
@@ -170,7 +189,10 @@ private fun ProfileTopBar(saveEnabled: Boolean, saving: Boolean, onSave: () -> U
     }
 }
 
-/** T7 Profile: account (verification, log out), bio / price / areas / work location, services offered. Save stays disabled until something changes. */
+/**
+ * T7 Profile: account (verification, log out), Grow your business (T8 documents, T9 boost), bio / areas / work location,
+ * services offered and the prices they come out to. Save stays disabled until something changes.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileForm(
@@ -179,16 +201,16 @@ private fun ProfileForm(
     saving: Boolean,
     saveError: String?,
     locating: Boolean,
-    onSave: (String?, List<String>, Double?, List<String>) -> Unit,
+    onSave: (String?, List<String>, List<String>) -> Unit,
     onSetLocation: () -> Unit,
     onLogout: () -> Unit,
+    onOpenDocuments: () -> Unit = {},
+    onOpenBoost: () -> Unit = {},
     /** Slot so previews can leave out the Hilt-backed row. */
     appearanceRow: @Composable () -> Unit = {},
 ) {
-    val initialPrice = profile.basePrice.roundToLong().toString()
     val initialCategories = profile.services.orEmpty().map { it.categoryId }.toSet()
     var bio by remember(profile.id) { mutableStateOf(profile.bio.orEmpty()) }
-    var price by remember(profile.id) { mutableStateOf(initialPrice) }
     val areas = remember(profile.id) { mutableStateListOf<String>().apply { addAll(profile.serviceAreas) } }
     val selected = remember(profile.id) { mutableStateListOf<String>().apply { addAll(initialCategories) } }
     var addingArea by remember { mutableStateOf(false) }
@@ -196,7 +218,6 @@ private fun ProfileForm(
 
     // Re-baseline after a successful save returns the updated profile
     val dirty = bio != profile.bio.orEmpty() ||
-        price != initialPrice ||
         areas.toList() != profile.serviceAreas ||
         selected.toSet() != initialCategories
 
@@ -211,7 +232,7 @@ private fun ProfileForm(
         ProfileTopBar(
             saveEnabled = dirty && !saving,
             saving = saving,
-            onSave = { onSave(bio, areas.toList(), price.toDoubleOrNull() ?: 0.0, selected.toList()) },
+            onSave = { onSave(bio, areas.toList(), selected.toList()) },
         )
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin),
@@ -230,19 +251,13 @@ private fun ProfileForm(
                     PillButton(stringResource(R.string.log_out), onLogout, kind = ButtonKind.DangerText, size = ButtonSize.Small)
                 }
             }
+            GrowCard(profile, onOpenDocuments, onOpenBoost)
             // The row brings its own 14dp vertical padding; the card adds the rest so it lines up at 20dp
             FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, contentPadding = AppSpacing.CardPadding - AppSpacing.RowVertical) {
                 Box(Modifier.padding(horizontal = AppSpacing.RowVertical)) { appearanceRow() }
             }
             FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 InputField(bio, { bio = it }, label = stringResource(R.string.field_bio), singleLine = false, minLines = 3)
-                Spacer(Modifier.height(16.dp))
-                InputField(
-                    price,
-                    { input -> price = input.filter { it.isDigit() }.take(9) },
-                    label = stringResource(R.string.field_base_price),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.service_areas), style = AppType.Label, color = AppColors.InkSecondary)
                 Spacer(Modifier.height(8.dp))
@@ -321,10 +336,89 @@ private fun ProfileForm(
                     }
                 }
             }
+            profile.pricing?.let { YourPricesCard(it) }
             if (saveError != null) {
                 Text(saveError, style = AppType.Label, color = AppColors.Ember[0], textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(AppSpacing.NavListEnd))
+        }
+    }
+}
+
+/** Entry points to T8 (documents) and T9 (boost), each with its current state. */
+@Composable
+private fun GrowCard(profile: TechnicianProfile, onOpenDocuments: () -> Unit, onOpenBoost: () -> Unit) {
+    val docs = profile.documents
+    val toFix = docs.count { it.status == "REUPLOAD" }
+    val accepted = docs.count { it.status == "ACCEPTED" }
+    val documentsStatus = when {
+        docs.isEmpty() -> stringResource(R.string.grow_documents_start)
+        toFix > 0 -> stringResource(R.string.grow_documents_fix, toFix)
+        docs.any { it.status == "PENDING" } -> stringResource(R.string.grow_documents_review)
+        else -> stringResource(R.string.grow_documents_count, accepted)
+    }
+    val boostStatus = profile.promotedUntil?.let { stringResource(R.string.grow_boost_active, Formatters.fullDate(it)) }
+        ?: stringResource(R.string.grow_boost_idle)
+    FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.grow_title), horizontalAlignment = Alignment.Start) {
+        ListRow(
+            stringResource(R.string.grow_documents),
+            subtitle = documentsStatus,
+            leading = { GrowIcon(Icons.Outlined.Badge, if (toFix > 0) AppColors.Ember[0] else AppColors.Primary) },
+            trailing = { Text("›", style = AppType.Title, color = AppColors.InkTertiary) },
+            onClick = onOpenDocuments,
+            showDivider = true,
+        )
+        ListRow(
+            stringResource(R.string.grow_boost),
+            subtitle = boostStatus,
+            leading = { GrowIcon(Icons.Rounded.Bolt, AppColors.AccentInk) },
+            trailing = {
+                if (profile.isPromoted) PromotedPill() else Text("›", style = AppType.Title, color = AppColors.InkTertiary)
+            },
+            onClick = onOpenBoost,
+        )
+    }
+}
+
+@Composable
+private fun GrowIcon(icon: ImageVector, tint: Color) {
+    Box(Modifier.size(40.dp).clip(AppShapes.Pill).background(AppColors.SurfaceSunken), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Read-only: the rules that apply (Certified, Top rated, New) and each service's standard → own price. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun YourPricesCard(pricing: ProfilePricing) {
+    FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.your_prices_title), horizontalAlignment = Alignment.Start) {
+        Text(stringResource(R.string.your_prices_body), style = AppType.BodyMuted)
+        Spacer(Modifier.height(12.dp))
+        if (pricing.adjustments.isEmpty()) {
+            Text(stringResource(R.string.your_prices_none), style = AppType.Label, color = AppColors.InkSecondary)
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                pricing.adjustments.forEach { adj ->
+                    Text(
+                        "${adjustmentLabel(adj.key)} ${Formatters.percent(adj.percent)}",
+                        style = AppType.Label,
+                        color = AppColors.InkPrimary,
+                        modifier = Modifier.clip(AppShapes.Pill).background(AppColors.SurfaceSunken).padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+        pricing.prices.forEachIndexed { index, p ->
+            if (index == 0) Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(p.categoryName, style = AppType.Body, color = AppColors.InkPrimary, modifier = Modifier.weight(1f))
+                if (p.price != p.standardPrice) {
+                    Text(Formatters.rupiah(p.standardPrice), style = AppType.Micro.copy(textDecoration = TextDecoration.LineThrough), color = AppColors.InkTertiary)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(Formatters.rupiah(p.price), style = AppType.RowTitle, color = AppColors.InkPrimary)
+            }
+            if (index < pricing.prices.lastIndex) HorizontalDivider(color = AppColors.Hairline)
         }
     }
 }
@@ -357,7 +451,7 @@ private fun TechnicianProfilePreview() {
     TechnicianShell(TechnicianRoutes.PROFILE, {}, isAvailable = true, isUpdating = false, onSetAvailable = {}) {
         ProfileForm(
             PreviewData.techProfile, PreviewData.categories, saving = false, saveError = null, locating = false,
-            onSave = { _, _, _, _ -> }, onSetLocation = {}, onLogout = {},
+            onSave = { _, _, _ -> }, onSetLocation = {}, onLogout = {},
         )
     }
 }

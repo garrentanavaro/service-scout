@@ -38,6 +38,16 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
 import com.servicescout.app.data.repository.AdminTechnician
 import com.servicescout.app.data.repository.FakeAdminRepository
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.servicescout.app.ui.components.CertifiedPill
+import com.servicescout.app.ui.components.InputField
+import com.servicescout.app.ui.components.ListRow
+import com.servicescout.app.ui.components.PromotedPill
+import com.servicescout.app.ui.technician.DOCUMENT_TYPES
+import com.servicescout.app.ui.technician.DocumentStatusChip
+import com.servicescout.app.ui.technician.DocumentThumbnail
+import com.servicescout.app.ui.technician.documentName
 import com.servicescout.app.ui.components.AvatarSphere
 import com.servicescout.app.ui.components.BottomActionPanel
 import com.servicescout.app.ui.components.ButtonKind
@@ -73,6 +83,11 @@ fun AdminTechnicianReviewScreen(
     val viewModel: AdminViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     var confirmReject by remember { mutableStateOf(false) }
+    var previewId by remember { mutableStateOf<String?>(null) }
+    var askingReupload by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("") }
+    val acceptedText = stringResource(R.string.toast_doc_accepted)
+    val reuploadText = stringResource(R.string.toast_doc_reupload)
     val technician = state.technician(technicianId)
     val toastState = rememberToastState()
     val failedText = stringResource(R.string.toast_action_failed)
@@ -90,7 +105,7 @@ fun AdminTechnicianReviewScreen(
             when {
                 technician == null && state.isLoading -> LoadingPattern(Modifier.padding(top = 8.dp))
                 technician == null -> CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
-                else -> ReviewContent(technician, Modifier.weight(1f))
+                else -> ReviewContent(technician, Modifier.weight(1f), onOpenDocument = { previewId = it })
             }
         }
         if (technician != null) {
@@ -120,6 +135,63 @@ fun AdminTechnicianReviewScreen(
         ToastHost(toastState, Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp))
     }
 
+    val document = technician?.documents?.firstOrNull { it.id == previewId }
+    if (document != null && !askingReupload) {
+        // Document preview: the photo, then accept or ask for a new one
+        ConfirmSheet(
+            title = documentName(document.type),
+            confirmText = stringResource(R.string.doc_accept),
+            confirmEnabled = document.status != "ACCEPTED",
+            loading = state.isActing,
+            onConfirm = {
+                viewModel.reviewDocument(document.id, "ACCEPTED", null) { ok ->
+                    if (ok) { previewId = null; toastState.show(acceptedText, ToastTone.Primary) } else toastState.show(failedText)
+                }
+            },
+            onDismiss = { previewId = null },
+            dismissText = stringResource(R.string.doc_ask_reupload),
+            dismissKind = ButtonKind.DangerText,
+            onSecondary = { note = document.note.orEmpty(); askingReupload = true },
+        ) {
+            DocumentThumbnail(document.type, document.url, size = 0, modifier = Modifier.fillMaxWidth().height(220.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DocumentStatusChip(document.status)
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.doc_uploaded_on, Formatters.fullDate(document.createdAt)), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
+            }
+            if (document.status == "REUPLOAD" && !document.note.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(document.note, style = AppType.BodyMuted)
+            }
+        }
+    }
+    if (document != null && askingReupload && technician != null) {
+        ConfirmSheet(
+            title = stringResource(R.string.doc_reupload_title),
+            body = stringResource(R.string.doc_reupload_body, firstName(technician.name)),
+            confirmText = stringResource(R.string.doc_send_note),
+            confirmEnabled = note.isNotBlank(),
+            loading = state.isActing,
+            onConfirm = {
+                viewModel.reviewDocument(document.id, "REUPLOAD", note.trim()) { ok ->
+                    if (ok) { askingReupload = false; previewId = null; toastState.show(reuploadText) } else toastState.show(failedText)
+                }
+            },
+            onDismiss = { askingReupload = false },
+        ) {
+            InputField(
+                note,
+                { note = it.take(200) },
+                label = stringResource(R.string.doc_note_label),
+                placeholder = stringResource(R.string.doc_reupload_placeholder),
+                singleLine = false,
+                minLines = 3,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+        }
+    }
+
     if (confirmReject && technician != null) {
         ConfirmSheet(
             title = stringResource(R.string.reject_confirm_title, firstName(technician.name)),
@@ -136,9 +208,9 @@ fun AdminTechnicianReviewScreen(
     }
 }
 
-/** AD3 Technician review: identity + status, location warning, services & areas, details, performance (approved). */
+/** AD3 Technician review: identity + status, location warning, documents, services & areas, details, performance (approved). */
 @Composable
-private fun ReviewContent(technician: AdminTechnician, modifier: Modifier = Modifier) {
+private fun ReviewContent(technician: AdminTechnician, modifier: Modifier = Modifier, onOpenDocument: (String) -> Unit = {}) {
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap),
@@ -158,6 +230,16 @@ private fun ReviewContent(technician: AdminTechnician, modifier: Modifier = Modi
                     color = AppColors.InkSecondary,
                 )
             }
+            if (technician.isCertified || technician.promotedUntil != null) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (technician.isCertified) CertifiedPill()
+                    if (technician.promotedUntil != null) {
+                        PromotedPill()
+                        Text(stringResource(R.string.promoted_until, Formatters.fullDate(technician.promotedUntil)), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
+                    }
+                }
+            }
         }
         if (!technician.hasWorkLocation) {
             InfoCard(
@@ -166,6 +248,23 @@ private fun ReviewContent(technician: AdminTechnician, modifier: Modifier = Modi
                 stringResource(R.string.no_location_title),
                 body = stringResource(R.string.no_location_body, firstName(technician.name)),
             )
+        }
+        FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.documents_card_title), horizontalAlignment = Alignment.Start) {
+            if (technician.documents.isEmpty()) {
+                Text(stringResource(R.string.no_documents_yet), style = AppType.BodyMuted)
+            }
+            // Every type gets a row so a missing one stands out; only uploaded ones open the preview
+            if (technician.documents.isNotEmpty()) DOCUMENT_TYPES.forEachIndexed { index, type ->
+                val doc = technician.documents.firstOrNull { it.type == type }
+                ListRow(
+                    documentName(type),
+                    subtitle = doc?.let { stringResource(R.string.doc_uploaded_on, Formatters.fullDate(it.createdAt)) } ?: stringResource(R.string.doc_status_missing),
+                    leading = { DocumentThumbnail(type, doc?.url, size = 48) },
+                    trailing = { if (doc != null) DocumentStatusChip(doc.status) },
+                    onClick = doc?.let { { onOpenDocument(it.id) } },
+                    showDivider = index < DOCUMENT_TYPES.lastIndex,
+                )
+            }
         }
         FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.services), horizontalAlignment = Alignment.Start) {
             if (technician.services.isEmpty()) {
@@ -203,12 +302,7 @@ private fun ReviewContent(technician: AdminTechnician, modifier: Modifier = Modi
             HorizontalDivider(color = AppColors.Hairline)
             DetailRow(stringResource(R.string.field_phone), technician.phone)
             HorizontalDivider(color = AppColors.Hairline)
-            DetailRow(stringResource(R.string.field_base_price), Formatters.rupiah(technician.basePrice))
-            HorizontalDivider(color = AppColors.Hairline)
             DetailRow(stringResource(R.string.availability), stringResource(if (technician.isAvailable) R.string.fab_online else R.string.fab_offline))
-            HorizontalDivider(color = AppColors.Hairline)
-            // No ID upload exists in the backend yet
-            DetailRow(stringResource(R.string.id_document), stringResource(R.string.not_available_yet), muted = true)
             if (!technician.bio.isNullOrBlank()) {
                 HorizontalDivider(color = AppColors.Hairline)
                 Spacer(Modifier.height(10.dp))
