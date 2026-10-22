@@ -46,6 +46,10 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 - **Filter & sort matches**: Sort by recommended, closest, lowest price or top rated, and filter by distance, price and rating.
 - **Edit profile**: Customers change their name, phone and password.
 
+### ✅ Admin users & suspension (Figma v2, part 2)
+- **Users (AD7)**: Admins browse and search customers and technicians, and open a detail with stats and recent bookings.
+- **Timed suspension**: Suspend an account for 1 minute up to 30 days, a custom time, or indefinitely. It lifts itself when the time is up, or an admin lifts it early. Suspended users can't log in, and a suspended technician goes offline.
+
 ### ✅ UI Redesign (Figma v1)
 The whole Android app now follows the ServiceScout design system (`DESIGN.md` in the project root, frames in `docs/design/frames`).
 - **Design system**: Color, type, shape, and spacing tokens in `ui/theme`, using Instrument Sans and Newsreader (licenses in `docs/licenses`). Light mode only.
@@ -69,7 +73,6 @@ The whole Android app now follows the ServiceScout design system (`DESIGN.md` in
 - Secure payment gateway integration.
 
 ### ⏳ Backend gaps for the new UI
-- Admin list of users (AD7).
 - ID document upload.
 - In-app chat. The Chat button currently shows "Soon".
 

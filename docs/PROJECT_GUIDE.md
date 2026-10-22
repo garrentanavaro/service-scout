@@ -121,6 +121,9 @@ erDiagram
         string passwordHash
         string name
         Role role "CUSTOMER | TECHNICIAN | ADMIN"
+        datetime suspendedUntil "end of a timed suspension"
+        bool suspendedIndefinitely
+        string suspensionReason
     }
     Technician {
         uuid id
@@ -300,6 +303,8 @@ While a request is open again (`PENDING`), C9 shows **Find another technician** 
 
 ---
 
+**Suspended accounts.** An admin can suspend a customer or technician for a set time (1 minute up to 5 years) or indefinitely. While suspended, `POST /auth/login` and every authenticated request answer `403 ACCOUNT_SUSPENDED`, so an open session is cut off right away. A timed suspension ends by itself once `suspendedUntil` passes, so no scheduled job is needed (`src/utils/suspension.ts`). The login screen shows the end date in the phone's time zone.
+
 ## 7. Backend (services/api)
 
 ### Request lifecycle
@@ -324,6 +329,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | `BAD_REQUEST` | 400 |
 | `INVALID_CREDENTIALS`, `UNAUTHORIZED` | 401 |
 | `FORBIDDEN` | 403 |
+| `ACCOUNT_SUSPENDED` (also sends `suspendedUntil` and `indefinite`) | 403 |
 | `NOT_FOUND` | 404 |
 | `EMAIL_TAKEN`, `PHONE_TAKEN`, `CONFLICT` | 409 |
 | anything else | 500 |
@@ -373,6 +379,10 @@ utils/         jwt, password hashing (bcrypt), haversine
 | POST | `/admin/categories` | admin | Create a category (names are unique, case-insensitive → 409) |
 | PATCH | `/admin/categories/:id` | admin | Edit name, description, base price |
 | GET | `/admin/platform` | admin | Counts of customers, approved technicians and categories |
+| GET | `/admin/users` | admin | All customers and technicians, with suspension state, booking/job count and (technicians) verification, rating and area |
+| GET | `/admin/users/:id` | admin | One user plus stats (customers: total spent, reviews written) and the latest 3 bookings |
+| PATCH | `/admin/users/:id/suspend` | admin | `durationMinutes` (1 minute to 5 years) or `indefinite: true`, optional `reason`. A suspended technician goes offline. Admins can't be suspended |
+| PATCH | `/admin/users/:id/lift-suspension` | admin | End a suspension early |
 
 Mind the two prefixes: `/technicians/...` (plural) is the public, customer-facing profile; `/technician/...` (singular) is the logged-in technician's own dashboard.
 
@@ -480,7 +490,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | AD4 | Bookings | `admin/AdminBookingsScreen.kt` | `admin_bookings` |
 | AD5 | Booking detail | `admin/AdminBookingDetailScreen.kt` | `admin_booking/{id}` |
 | AD6 | Categories | `admin/AdminCategoriesScreen.kt` | `admin_categories` |
-| AD7 | Users | not built (shows "Soon") | — |
+| AD7 | Users, user detail, suspend sheet | `admin/AdminUsersScreen.kt` | `admin_users`, `admin_user/{id}` |
 | AD8 | More | `admin/AdminMoreScreen.kt` | `admin_more` |
 
 `booking/{requestId}/{matchJson}` (`BookingScreen.kt`) is the older full-screen booking form, kept as a fallback route. The current flow books from the sheet on C5.
@@ -537,8 +547,9 @@ These are verified against the current code. Most are backend work that the new 
 **Missing backend features**
 
 - **Admins can only be created by the seed.** The register validator allows `CUSTOMER` and `TECHNICIAN` only.
-- **No chat and no payments**, although the tables exist. The Chat button and Help/Users rows show "Soon".
-- **No ID document upload** for technicians, and no list of users for admins (AD7 shows "Soon").
+- **No chat and no payments**, although the tables exist. The Chat button and the Help row show "Soon".
+- **No ID document upload** for technicians.
+- **No password reset email.** The admin user detail has no "Send password reset email" action yet (Figma AD7).
 - **Work location comes from the phone's GPS only.** There's no map picker, so a technician sets it while at their base.
 
 **Logic quirks**
