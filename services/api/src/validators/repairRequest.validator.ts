@@ -33,6 +33,29 @@ export const cancelBookingSchema = z.object({
   }).optional()
 });
 
+const latitude = z.number().min(-90).max(90);
+const longitude = z.number().min(-180).max(180);
+
+export const locationSchema = z.object({
+  body: z.object({ latitude, longitude })
+});
+
+// "On the way" can carry the first location fix
+export const onTheWaySchema = z.object({
+  body: z.object({ latitude: latitude.nullable().optional(), longitude: longitude.nullable().optional() }).optional()
+});
+
+export const completeSchema = z.object({
+  body: z.object({
+    work: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+    photos: z.array(z.object({
+      url: z.string().min(1),
+      label: z.enum(['BEFORE', 'AFTER']).nullable().optional(),
+    })).max(6).optional(),
+  }).optional()
+});
+
 export const proposeTimeSchema = z.object({
   body: z.object({
     proposedAt: z.string().datetime().refine(val => new Date(val) > new Date(), {

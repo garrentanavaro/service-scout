@@ -30,6 +30,7 @@ enum BookingStatus {
   PENDING_ACCEPTANCE
   SCHEDULED
   RESCHEDULE_PROPOSED
+  ON_THE_WAY  // technician is driving to the customer
   IN_PROGRESS
   COMPLETED
   CANCELLED
@@ -138,6 +139,11 @@ model Booking {
   status          BookingStatus @default(PENDING_ACCEPTANCE)
   totalPrice      Float
   paymentStatus   PaymentStatus @default(PENDING)
+  techLatitude    Float?        // live location while ON_THE_WAY
+  techLongitude   Float?
+  techLocationAt  DateTime?
+  completionWork  String[]      @default([]) // what the technician did (finish-job report)
+  completionNote  String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -146,6 +152,33 @@ model Booking {
   technician      Technician    @relation("TechnicianBookings", fields: [technicianId], references: [id])
   messages        Message[]
   review          Review?
+  events          BookingEvent[]
+  photos          JobPhoto[]
+}
+
+// One row per status change (BOOKED, ACCEPTED, ON_THE_WAY, STARTED, COMPLETED, ...)
+model BookingEvent {
+  id        String   @id @default(uuid())
+  bookingId String
+  type      String
+  actorRole Role?
+  createdAt DateTime @default(now())
+
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId])
+}
+
+model JobPhoto {
+  id        String   @id @default(uuid())
+  bookingId String
+  url       String
+  label     String?  // BEFORE or AFTER
+  createdAt DateTime @default(now())
+
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId])
 }
 
 model Message {

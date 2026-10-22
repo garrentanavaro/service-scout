@@ -10,7 +10,15 @@ export const bookingInclude = {
   customer: { select: { id: true, name: true, email: true, phone: true } },
   repairRequest: { include: { category: true } },
   review: true,
+  events: { orderBy: { createdAt: 'asc' as const } },
+  photos: { orderBy: { createdAt: 'asc' as const } },
 };
+
+/** Nested write that records a status change in the booking's history. */
+const logEvent = (type: string, actorRole: 'CUSTOMER' | 'TECHNICIAN' | 'ADMIN') => ({ create: { type, actorRole } });
+
+// The technician's live location is only shared while they are on the way
+const clearLocation = { techLatitude: null, techLongitude: null, techLocationAt: null };
 
 export class BookingService {
   static async create(customerId: string, data: any) {
@@ -46,6 +54,7 @@ export class BookingService {
             status: 'PENDING_ACCEPTANCE',
             totalPrice,
             paymentStatus: 'PENDING',
+            events: logEvent('BOOKED', 'CUSTOMER'),
           },
           include: bookingInclude
         }),
@@ -88,7 +97,7 @@ export class BookingService {
     const [updated] = await prisma.$transaction([
       prisma.booking.update({
         where: { id: bookingId },
-        data: { status: 'CANCELLED', cancelledBy: 'CUSTOMER', cancelReason: reason?.trim() || null },
+        data: { status: 'CANCELLED', cancelledBy: 'CUSTOMER', cancelReason: reason?.trim() || null, events: logEvent('CANCELLED', 'CUSTOMER') },
         include: bookingInclude
       }),
       prisma.repairRequest.update({
@@ -111,7 +120,7 @@ export class BookingService {
 
     return prisma.booking.update({
       where: { id: bookingId },
-      data: { status: 'SCHEDULED' },
+      data: { status: 'SCHEDULED', events: logEvent('ACCEPTED', 'TECHNICIAN') },
       include: bookingInclude
     });
   }
@@ -128,7 +137,7 @@ export class BookingService {
     const [updated] = await prisma.$transaction([
       prisma.booking.update({
         where: { id: bookingId },
-        data: { status: 'CANCELLED', cancelledBy: 'TECHNICIAN' },
+        data: { status: 'CANCELLED', cancelledBy: 'TECHNICIAN', events: logEvent('DECLINED', 'TECHNICIAN') },
         include: bookingInclude
       }),
       prisma.repairRequest.update({
@@ -157,40 +166,88 @@ export class BookingService {
         status: 'RESCHEDULE_PROPOSED',
         proposedAt: new Date(proposedAt),
         proposedBy: userId,
-        proposalCount: { increment: 1 }
+        proposalCount: { increment: 1 },
+        events: logEvent('TIME_PROPOSED', 'TECHNICIAN'),
       },
       include: bookingInclude
     });
   }
 
-  static async start(userId: string, bookingId: string) {
+  /** Loads a booking and checks it belongs to this technician. */
+  private static async techBooking(userId: string, bookingId: string) {
     const tech = await prisma.technician.findUnique({ where: { userId } });
     if (!tech) throw { code: 'FORBIDDEN', message: 'Not a technician' };
-
     const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
     if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };
     if (booking.technicianId !== tech.id) throw { code: 'FORBIDDEN', message: 'Not your booking' };
-    if (booking.status !== 'SCHEDULED') throw { code: 'BAD_REQUEST', message: 'Booking is not scheduled' };
+    return booking;
+  }
 
+  /** The technician leaves for the customer. Their location (if sent) starts the live map. */
+  static async onTheWay(userId: string, bookingId: string, location?: { latitude?: number | null; longitude?: number | null }) {
+    const booking = await this.techBooking(userId, bookingId);
+    if (booking.status !== 'SCHEDULED') throw { code: 'BAD_REQUEST', message: 'Booking is not scheduled' };
+    const hasLocation = location?.latitude != null && location?.longitude != null;
     return prisma.booking.update({
       where: { id: bookingId },
-      data: { status: 'IN_PROGRESS' },
+      data: {
+        status: 'ON_THE_WAY',
+        events: logEvent('ON_THE_WAY', 'TECHNICIAN'),
+        ...(hasLocation && { techLatitude: location!.latitude, techLongitude: location!.longitude, techLocationAt: new Date() }),
+      },
       include: bookingInclude
     });
   }
 
-  static async complete(userId: string, bookingId: string) {
-    const tech = await prisma.technician.findUnique({ where: { userId } });
-    if (!tech) throw { code: 'FORBIDDEN', message: 'Not a technician' };
+  /** Called every few seconds by the technician's phone while on the way. */
+  static async updateLocation(userId: string, bookingId: string, latitude: number, longitude: number) {
+    const booking = await this.techBooking(userId, bookingId);
+    if (booking.status !== 'ON_THE_WAY') throw { code: 'BAD_REQUEST', message: 'Location is only shared while on the way' };
+    const updated = await prisma.booking.update({
+      where: { id: bookingId },
+      data: { techLatitude: latitude, techLongitude: longitude, techLocationAt: new Date() },
+    });
+    return { status: updated.status, latitude: updated.techLatitude, longitude: updated.techLongitude, updatedAt: updated.techLocationAt };
+  }
 
-    const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  /** The customer's live map polls this; the technician can read it too. */
+  static async getLocation(user: { id: string; role: string }, bookingId: string) {
+    const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { technician: { select: { userId: true } } } });
     if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };
-    if (booking.technicianId !== tech.id) throw { code: 'FORBIDDEN', message: 'Not your booking' };
+    if (booking.customerId !== user.id && booking.technician.userId !== user.id) throw { code: 'FORBIDDEN', message: 'Not your booking' };
+    return { status: booking.status, latitude: booking.techLatitude, longitude: booking.techLongitude, updatedAt: booking.techLocationAt };
+  }
+
+  static async start(userId: string, bookingId: string) {
+    const booking = await this.techBooking(userId, bookingId);
+    // Usually after "On the way", but a technician who is already there can start straight away
+    if (!['SCHEDULED', 'ON_THE_WAY'].includes(booking.status)) throw { code: 'BAD_REQUEST', message: 'Booking is not scheduled' };
+
+    return prisma.booking.update({
+      where: { id: bookingId },
+      data: { status: 'IN_PROGRESS', ...clearLocation, events: logEvent('STARTED', 'TECHNICIAN') },
+      include: bookingInclude
+    });
+  }
+
+  /** Finishes the job with an optional report: what was done, a note and before/after photos. */
+  static async complete(
+    userId: string,
+    bookingId: string,
+    report: { work?: string[]; note?: string | null; photos?: { url: string; label?: 'BEFORE' | 'AFTER' | null }[] } = {},
+  ) {
+    const booking = await this.techBooking(userId, bookingId);
     if (booking.status !== 'IN_PROGRESS') throw { code: 'BAD_REQUEST', message: 'Booking is not in progress' };
 
     return prisma.booking.update({
       where: { id: bookingId },
-      data: { status: 'COMPLETED' },
+      data: {
+        status: 'COMPLETED',
+        completionWork: (report.work ?? []).map(w => w.trim()).filter(Boolean),
+        completionNote: report.note?.trim() || null,
+        photos: { create: (report.photos ?? []).map(p => ({ url: p.url, label: p.label ?? null })) },
+        events: logEvent('COMPLETED', 'TECHNICIAN'),
+      },
       include: bookingInclude
     });
   }
@@ -240,7 +297,8 @@ export class BookingService {
         scheduledAt: booking.proposedAt,
         proposedAt: null,
         proposedBy: null,
-        status: 'SCHEDULED'
+        status: 'SCHEDULED',
+        events: logEvent('PROPOSAL_ACCEPTED', 'CUSTOMER'),
       },
       include: bookingInclude
     });
@@ -257,7 +315,8 @@ export class BookingService {
       data: {
         proposedAt: null,
         proposedBy: null,
-        status: 'PENDING_ACCEPTANCE'
+        status: 'PENDING_ACCEPTANCE',
+        events: logEvent('PROPOSAL_REJECTED', 'CUSTOMER'),
       },
       include: bookingInclude
     });

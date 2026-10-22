@@ -113,7 +113,9 @@ export class TechnicianService {
       include: {
         customer: { select: { id: true, name: true, email: true, phone: true } },
         repairRequest: { include: { category: true } },
-        review: true
+        review: true,
+        events: { orderBy: { createdAt: 'asc' } },
+        photos: { orderBy: { createdAt: 'asc' } },
       }
     });
   }
@@ -126,7 +128,9 @@ export class TechnicianService {
       include: {
         customer: { select: { id: true, name: true, email: true, phone: true } },
         repairRequest: { include: { category: true } },
-        review: true
+        review: true,
+        events: { orderBy: { createdAt: 'asc' } },
+        photos: { orderBy: { createdAt: 'asc' } },
       }
     });
 

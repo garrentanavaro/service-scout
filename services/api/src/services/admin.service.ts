@@ -116,7 +116,7 @@ export class AdminService {
   static async cancelBooking(bookingId: string) {
     const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
     if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };
-    if (!['PENDING_ACCEPTANCE', 'RESCHEDULE_PROPOSED', 'SCHEDULED'].includes(booking.status)) {
+    if (!['PENDING_ACCEPTANCE', 'RESCHEDULE_PROPOSED', 'SCHEDULED', 'ON_THE_WAY'].includes(booking.status)) {
       throw { code: 'BAD_REQUEST', message: 'Booking cannot be cancelled at this stage' };
     }
 
@@ -124,7 +124,11 @@ export class AdminService {
     const [updated] = await prisma.$transaction([
       prisma.booking.update({
         where: { id: bookingId },
-        data: { status: 'CANCELLED', cancelledBy: 'ADMIN' },
+        data: {
+          status: 'CANCELLED', cancelledBy: 'ADMIN',
+          techLatitude: null, techLongitude: null, techLocationAt: null,
+          events: { create: { type: 'CANCELLED', actorRole: 'ADMIN' } },
+        },
         include: bookingInclude,
       }),
       prisma.repairRequest.update({

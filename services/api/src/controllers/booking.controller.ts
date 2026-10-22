@@ -60,6 +60,27 @@ export class BookingController {
     } catch (error) { next(error); }
   }
 
+  static async onTheWay(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.onTheWay(req.user.id, req.params.id, req.body);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async updateLocation(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.updateLocation(req.user.id, req.params.id, req.body.latitude, req.body.longitude);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async getLocation(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.getLocation(req.user, req.params.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
   static async start(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await BookingService.start(req.user.id, req.params.id);
@@ -69,7 +90,7 @@ export class BookingController {
 
   static async complete(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await BookingService.complete(req.user.id, req.params.id);
+      const result = await BookingService.complete(req.user.id, req.params.id, req.body ?? {});
       res.json(result);
     } catch (error) { next(error); }
   }
