@@ -114,6 +114,11 @@ object Formatters {
     /** "29 Sep 2026" */
     fun fullDate(date: Date): String = format(date, "d MMM yyyy")
 
+    fun fullDate(iso: String?): String = parseIso(iso)?.let { fullDate(it) } ?: "–"
+
+    /** "Sep 2026" */
+    fun monthYear(iso: String?): String = parseIso(iso)?.let { format(it, "MMM yyyy") } ?: "–"
+
     /** Two-letter initials for avatar spheres ("Budi Santoso" → "BS"). */
     fun initials(name: String): String =
         name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)

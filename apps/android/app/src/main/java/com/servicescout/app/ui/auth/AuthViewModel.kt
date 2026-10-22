@@ -20,6 +20,8 @@ sealed class AuthUiState {
     object Loading : AuthUiState()
     data class Success(val user: UserDto) : AuthUiState()
     data class Error(val message: String) : AuthUiState()
+    /** The account is suspended; [until] is the ISO end time, or null when it has no end date. */
+    data class Suspended(val until: String?) : AuthUiState()
 }
 
 /**
@@ -27,21 +29,31 @@ sealed class AuthUiState {
  * Backend returns: { "error": { "code": "...", "message": "..." } }
  * Falls back to the HTTP status message if parsing fails.
  */
-fun parseApiError(e: Exception): String {
+fun parseApiError(e: Exception): String = parseApiFailure(e).message
+
+/** An API error's message, plus the suspension details when the code is ACCOUNT_SUSPENDED. */
+data class ApiFailure(val message: String, val suspended: Boolean = false, val suspendedUntil: String? = null)
+
+/** Reads the error body once (it can only be read once) and keeps everything the screens need. */
+fun parseApiFailure(e: Exception): ApiFailure {
     if (e is HttpException) {
         try {
             val errorBody = e.response()?.errorBody()?.string()
             if (!errorBody.isNullOrBlank()) {
-                val json = JSONObject(errorBody)
-                val errorObj = json.optJSONObject("error")
+                val errorObj = JSONObject(errorBody).optJSONObject("error")
                 if (errorObj != null) {
-                    return errorObj.optString("message", e.message())
+                    val message = errorObj.optString("message", e.message())
+                    if (errorObj.optString("code") == "ACCOUNT_SUSPENDED") {
+                        val until = errorObj.optString("suspendedUntil").takeIf { it.isNotBlank() && it != "null" }
+                        return ApiFailure(message, suspended = true, suspendedUntil = until)
+                    }
+                    return ApiFailure(message)
                 }
             }
         } catch (_: Exception) {}
-        return "Server error: ${e.code()} ${e.message()}"
+        return ApiFailure("Server error: ${e.code()} ${e.message()}")
     }
-    return e.message ?: "Unknown error"
+    return ApiFailure(e.message ?: "Unknown error")
 }
 
 @HiltViewModel
@@ -71,7 +83,8 @@ class AuthViewModel @Inject constructor(
                 val response = repository.login(request)
                 _uiState.value = AuthUiState.Success(response.user)
             } catch (e: Exception) {
-                _uiState.value = AuthUiState.Error(parseApiError(e))
+                val failure = parseApiFailure(e)
+                _uiState.value = if (failure.suspended) AuthUiState.Suspended(failure.suspendedUntil) else AuthUiState.Error(failure.message)
             }
         }
     }

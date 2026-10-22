@@ -5,6 +5,9 @@ import com.servicescout.app.data.model.BookingRepairRequest
 import com.servicescout.app.data.model.BookingTechnician
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.model.TechnicianUser
+import com.servicescout.app.data.remote.AdminUser
+import com.servicescout.app.data.remote.AdminUserBooking
+import com.servicescout.app.data.remote.AdminUserDetail
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -51,6 +54,11 @@ interface AdminRepository {
     suspend fun categories(): List<AdminCategory>
     suspend fun saveCategory(id: String?, name: String, description: String?, basePrice: Double): AdminCategory
     suspend fun platform(): AdminPlatform
+    suspend fun users(): List<AdminUser>
+    suspend fun user(id: String): AdminUserDetail
+    /** [minutes] null with [indefinite] = true suspends until an admin lifts it. */
+    suspend fun suspendUser(id: String, reason: String?, minutes: Int?, indefinite: Boolean): AdminUserDetail
+    suspend fun liftSuspension(id: String): AdminUserDetail
 }
 
 /** In-memory sample data that matches the Figma demo content (previews, demos). Changes last until the app process ends. */
@@ -170,6 +178,61 @@ class FakeAdminRepository @Inject constructor() : AdminRepository {
         } else {
             AdminCategory(ServiceCategory("cat-${System.currentTimeMillis()}", name, description, basePrice), 0).also { categoryList.add(it) }
         }
+    }
+
+    // USERS (AD7): the Figma sample customers plus the sample technicians above
+    private val customerList = mutableListOf(
+        AdminUser("u-rina", "Rina Wijaya", "rina.wijaya@gmail.com", "+62 812-1234-5678", "CUSTOMER", iso(-36 * day), bookingCount = 12),
+        AdminUser("u-hendra", "Hendra Saputra", "hendra.s@gmail.com", "+62 812-2222-1111", "CUSTOMER", iso(-30 * day), bookingCount = 3),
+        AdminUser("u-sari", "Sari Putri", "sari.putri@yahoo.com", "+62 813-3333-2222", "CUSTOMER", iso(-60 * day), bookingCount = 7),
+        AdminUser("u-tono", "Tono Nugraha", "tono.n@gmail.com", "+62 814-4444-3333", "CUSTOMER", iso(-70 * day), bookingCount = 2,
+            isSuspended = true, suspendedAt = iso(-1 * day), suspendedIndefinitely = true, suspensionReason = "Fake bookings"),
+        AdminUser("u-maya", "Maya Anggraini", "maya.a@gmail.com", "+62 815-5555-4444", "CUSTOMER", iso(-90 * day), bookingCount = 5),
+        AdminUser("u-yusuf", "Yusuf Kurniawan", "yusuf.k@gmail.com", "+62 816-6666-5555", "CUSTOMER", iso(-95 * day), bookingCount = 1),
+    )
+
+    private fun AdminTechnician.asUser() = AdminUser(
+        "u-$id", name, email, phone, "TECHNICIAN", joinedAt, bookingCount = jobsDone, technicianId = id,
+        verificationStatus = verificationStatus, rating = rating, totalReviews = totalReviews, serviceArea = serviceAreas.firstOrNull(),
+    )
+
+    /** Suspend / lift changes, keyed by user id, laid over the sample rows. */
+    private val userChanges = mutableMapOf<String, AdminUser>()
+
+    private fun allUsers(): List<AdminUser> =
+        (customerList + technicianList.map { it.asUser() }).map { userChanges[it.id] ?: it }
+
+    override suspend fun users(): List<AdminUser> = allUsers()
+
+    override suspend fun user(id: String): AdminUserDetail {
+        val u = allUsers().first { it.id == id }
+        val recent = bookingList.take(3).map {
+            AdminUserBooking(
+                it.id, it.repairRequest?.category?.name.orEmpty(),
+                (if (u.isTechnician) it.customer?.name else it.technician?.user?.name).orEmpty(),
+                it.scheduledAt, it.totalPrice, it.status, it.cancelledBy,
+            )
+        }
+        return AdminUserDetail(
+            u.id, u.name, u.email, u.phone, u.role, u.joinedAt, u.isSuspended, u.suspendedAt, u.suspendedUntil, u.suspendedIndefinitely,
+            u.suspensionReason, u.bookingCount, u.technicianId, u.verificationStatus, u.rating, u.totalReviews, u.serviceArea,
+            totalSpent = if (u.isTechnician) null else 2_100_000.0, reviewsGiven = if (u.isTechnician) null else 5, recentBookings = recent,
+        )
+    }
+
+    override suspend fun suspendUser(id: String, reason: String?, minutes: Int?, indefinite: Boolean): AdminUserDetail {
+        val u = allUsers().first { it.id == id }
+        userChanges[id] = u.copy(
+            isSuspended = true, suspendedAt = iso(0), suspendedIndefinitely = indefinite,
+            suspendedUntil = if (indefinite) null else iso((minutes ?: 0) * 60_000L), suspensionReason = reason,
+        )
+        return user(id)
+    }
+
+    override suspend fun liftSuspension(id: String): AdminUserDetail {
+        val u = allUsers().first { it.id == id }
+        userChanges[id] = u.copy(isSuspended = false, suspendedAt = null, suspendedUntil = null, suspendedIndefinitely = false, suspensionReason = null)
+        return user(id)
     }
 
     override suspend fun platform(): AdminPlatform =

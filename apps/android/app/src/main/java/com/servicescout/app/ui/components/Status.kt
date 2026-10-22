@@ -82,17 +82,27 @@ val RepairRequest.isOpen: Boolean get() = status == "PENDING"
 /** Pill chip: status color at 16% background, 6dp dot, InkPrimary label (In progress uses MintInk). [Figma 7:160] */
 @Composable
 fun StatusChip(status: DisplayStatus, modifier: Modifier = Modifier) {
-    val labelColor = if (status == DisplayStatus.InProgress) AppColors.MintInk else AppColors.InkPrimary
+    ToneChip(
+        stringResource(status.label),
+        status.color,
+        modifier,
+        labelColor = if (status == DisplayStatus.InProgress) AppColors.MintInk else AppColors.InkPrimary,
+    )
+}
+
+/** The same pill for labels that aren't booking statuses (Suspended, Verified, Active). */
+@Composable
+fun ToneChip(label: String, color: Color, modifier: Modifier = Modifier, labelColor: Color = AppColors.InkPrimary) {
     Row(
         modifier
             .clip(AppShapes.Pill)
-            .background(status.color.copy(alpha = 0.16f))
+            .background(color.copy(alpha = 0.16f))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(status.color))
+        Box(Modifier.size(6.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
-        Text(stringResource(status.label), style = AppType.Label, color = labelColor, maxLines = 1)
+        Text(label, style = AppType.Label, color = labelColor, maxLines = 1)
     }
 }
 

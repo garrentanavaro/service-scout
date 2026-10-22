@@ -54,6 +54,7 @@ fun AdminMoreScreen(
     onReviewNext: (String) -> Unit,
     onOpenCategories: () -> Unit,
     onLogout: () -> Unit,
+    onOpenUsers: () -> Unit = {},
 ) {
     val viewModel: AdminViewModel = hiltViewModel()
     val authViewModel: AuthViewModel = hiltViewModel()
@@ -66,7 +67,7 @@ fun AdminMoreScreen(
         AdminRoutes.MORE, onNavigateTab, state.pending.size,
         onReviewNext = { state.pending.firstOrNull()?.let { onReviewNext(it.id) } },
     ) {
-        MoreContent(user, onOpenCategories, onLogout = { confirmLogout = true })
+        MoreContent(user, onOpenCategories, onOpenUsers, onLogout = { confirmLogout = true })
     }
 
     if (confirmLogout) {
@@ -81,9 +82,9 @@ fun AdminMoreScreen(
     }
 }
 
-/** AD8 More: account, Categories, Users (not designed yet), Log out. */
+/** AD8 More: account, Categories, Users, Log out. */
 @Composable
-private fun MoreContent(user: UserDto?, onOpenCategories: () -> Unit, onLogout: () -> Unit) {
+private fun MoreContent(user: UserDto?, onOpenCategories: () -> Unit, onOpenUsers: () -> Unit, onLogout: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = AppSpacing.ScreenMargin)) {
         AdminTitle(stringResource(R.string.nav_more))
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
@@ -110,7 +111,7 @@ private fun MoreContent(user: UserDto?, onOpenCategories: () -> Unit, onLogout: 
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             MenuRow(Icons.Outlined.Category, stringResource(R.string.categories), "›", onClick = onOpenCategories)
             HorizontalDivider(color = AppColors.Hairline)
-            MenuRow(Icons.Outlined.Group, stringResource(R.string.users), stringResource(R.string.soon))
+            MenuRow(Icons.Outlined.Group, stringResource(R.string.users), "›", onClick = onOpenUsers)
             HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.log_out), null, tint = AppColors.Ember[0], onClick = onLogout)
         }
@@ -137,6 +138,6 @@ private fun MenuRow(icon: ImageVector, label: String, trailing: String?, tint: C
 @Composable
 private fun MorePreview() {
     AdminShell(AdminRoutes.MORE, {}, 4, {}) {
-        MoreContent(UserDto("a1", "ops@servicescout.id", "Admin Ops", "ADMIN"), {}, {})
+        MoreContent(UserDto("a1", "ops@servicescout.id", "Admin Ops", "ADMIN"), {}, {}, {})
     }
 }

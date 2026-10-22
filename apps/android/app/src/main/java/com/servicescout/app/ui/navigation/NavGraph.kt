@@ -333,7 +333,22 @@ fun ServiceScoutNavGraph() {
                 onNavigateTab = navigateAdminTab,
                 onReviewNext = openTechnicianReview,
                 onOpenCategories = { navController.navigate(AdminRoutes.CATEGORIES) },
+                onOpenUsers = { navController.navigate(AdminRoutes.USERS) },
                 onLogout = { logoutToLogin(authViewModel) },
+            )
+        }
+
+        composable(AdminRoutes.USERS) {
+            AdminUsersScreen(
+                onBack = { navController.popBackStack() },
+                onOpenUser = { id -> navController.navigate("${AdminRoutes.USER}/$id") },
+            )
+        }
+
+        composable("${AdminRoutes.USER}/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStackEntry ->
+            AdminUserDetailScreen(
+                userId = backStackEntry.arguments?.getString("id") ?: "",
+                onBack = { navController.popBackStack() },
             )
         }
     }

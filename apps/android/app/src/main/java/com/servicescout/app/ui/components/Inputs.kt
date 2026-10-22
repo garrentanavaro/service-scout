@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
@@ -209,6 +210,8 @@ fun SegmentedControl(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
+    /** Side padding inside each segment; narrower for long labels in tight rows. */
+    segmentPadding: Dp = 18.dp,
 ) {
     Row(
         modifier
@@ -229,7 +232,7 @@ fun SegmentedControl(
                     .clip(AppShapes.Pill)
                     .background(bg)
                     .clickable(role = Role.Tab) { onSelect(index) }
-                    .padding(horizontal = 18.dp)
+                    .padding(horizontal = segmentPadding)
                     .defaultMinSize(minHeight = 32.dp),
                 contentAlignment = Alignment.Center,
             ) {

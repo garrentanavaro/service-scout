@@ -5,6 +5,9 @@ import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.remote.AdminApi
 import com.servicescout.app.data.remote.AdminCategoryDto
 import com.servicescout.app.data.remote.AdminTechnicianDto
+import com.servicescout.app.data.remote.AdminUser
+import com.servicescout.app.data.remote.AdminUserDetail
+import com.servicescout.app.data.remote.SuspendRequest
 import com.servicescout.app.data.remote.CategoryRequest
 import com.servicescout.app.data.remote.VerificationRequest
 import javax.inject.Inject
@@ -32,6 +35,15 @@ class ApiAdminRepository @Inject constructor(
         val body = CategoryRequest(name, description, basePrice)
         return (if (id == null) api.createCategory(body) else api.updateCategory(id, body)).toModel()
     }
+
+    override suspend fun users(): List<AdminUser> = api.getUsers()
+
+    override suspend fun user(id: String): AdminUserDetail = api.getUser(id)
+
+    override suspend fun suspendUser(id: String, reason: String?, minutes: Int?, indefinite: Boolean): AdminUserDetail =
+        api.suspendUser(id, SuspendRequest(reason, durationMinutes = if (indefinite) null else minutes, indefinite = if (indefinite) true else null))
+
+    override suspend fun liftSuspension(id: String): AdminUserDetail = api.liftSuspension(id)
 
     override suspend fun platform(): AdminPlatform =
         api.getPlatform().let { AdminPlatform(it.customers, it.technicians, it.categories) }

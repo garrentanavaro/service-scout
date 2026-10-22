@@ -43,6 +43,7 @@ import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
+import com.servicescout.app.ui.util.Formatters
 
 @Composable
 fun LoginScreen(
@@ -60,7 +61,13 @@ fun LoginScreen(
 
     LoginContent(
         loading = uiState is AuthUiState.Loading,
-        apiError = (uiState as? AuthUiState.Error)?.message,
+        apiError = when (val s = uiState) {
+            is AuthUiState.Error -> s.message
+            is AuthUiState.Suspended ->
+                if (s.until == null) stringResource(R.string.login_suspended_indefinite)
+                else stringResource(R.string.login_suspended_until, Formatters.dateTime(s.until))
+            else -> null
+        },
         onLogin = { emailOrPhone, password -> viewModel.login(LoginRequest(emailOrPhone, password)) },
         onNavigateToRegister = onNavigateToRegister,
     )

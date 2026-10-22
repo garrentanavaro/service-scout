@@ -45,6 +45,77 @@ data class AdminCategoryDto(
 @Serializable
 data class AdminPlatformDto(val customers: Int, val technicians: Int, val categories: Int)
 
+/** A customer or technician on the admin Users screen (AD7). */
+@Serializable
+data class AdminUser(
+    val id: String,
+    val name: String,
+    val email: String,
+    val phone: String,
+    /** CUSTOMER or TECHNICIAN */
+    val role: String,
+    val joinedAt: String,
+    val isSuspended: Boolean = false,
+    val suspendedAt: String? = null,
+    /** End of a timed suspension; null when indefinite or not suspended. */
+    val suspendedUntil: String? = null,
+    val suspendedIndefinitely: Boolean = false,
+    val suspensionReason: String? = null,
+    /** Customers: bookings made. Technicians: jobs completed. */
+    val bookingCount: Int = 0,
+    val technicianId: String? = null,
+    val verificationStatus: String? = null,
+    val rating: Double? = null,
+    val totalReviews: Int? = null,
+    val serviceArea: String? = null,
+) {
+    val isTechnician: Boolean get() = role == "TECHNICIAN"
+}
+
+@Serializable
+data class AdminUserBooking(
+    val id: String,
+    val categoryName: String,
+    /** The technician for a customer, the customer for a technician. */
+    val counterpartName: String,
+    val scheduledAt: String,
+    val totalPrice: Double,
+    val status: String,
+    val cancelledBy: String? = null,
+)
+
+/** User detail: the list row plus stats and the latest 3 bookings. */
+@Serializable
+data class AdminUserDetail(
+    val id: String,
+    val name: String,
+    val email: String,
+    val phone: String,
+    val role: String,
+    val joinedAt: String,
+    val isSuspended: Boolean = false,
+    val suspendedAt: String? = null,
+    val suspendedUntil: String? = null,
+    val suspendedIndefinitely: Boolean = false,
+    val suspensionReason: String? = null,
+    val bookingCount: Int = 0,
+    val technicianId: String? = null,
+    val verificationStatus: String? = null,
+    val rating: Double? = null,
+    val totalReviews: Int? = null,
+    val serviceArea: String? = null,
+    /** Customers only: total of their completed bookings, and reviews they wrote. */
+    val totalSpent: Double? = null,
+    val reviewsGiven: Int? = null,
+    val recentBookings: List<AdminUserBooking> = emptyList(),
+) {
+    val isTechnician: Boolean get() = role == "TECHNICIAN"
+}
+
+/** Send [durationMinutes] for a timed suspension, or [indefinite] = true. */
+@Serializable
+data class SuspendRequest(val reason: String?, val durationMinutes: Int? = null, val indefinite: Boolean? = null)
+
 @Serializable
 data class VerificationRequest(val status: String)
 
@@ -73,6 +144,18 @@ interface AdminApi {
 
     @PATCH("admin/categories/{id}")
     suspend fun updateCategory(@Path("id") id: String, @Body body: CategoryRequest): AdminCategoryDto
+
+    @GET("admin/users")
+    suspend fun getUsers(): List<AdminUser>
+
+    @GET("admin/users/{id}")
+    suspend fun getUser(@Path("id") id: String): AdminUserDetail
+
+    @PATCH("admin/users/{id}/suspend")
+    suspend fun suspendUser(@Path("id") id: String, @Body body: SuspendRequest): AdminUserDetail
+
+    @PATCH("admin/users/{id}/lift-suspension")
+    suspend fun liftSuspension(@Path("id") id: String): AdminUserDetail
 
     @GET("admin/platform")
     suspend fun getPlatform(): AdminPlatformDto
