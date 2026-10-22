@@ -46,6 +46,12 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 - **Filter & sort matches**: Sort by recommended, closest, lowest price or top rated, and filter by distance, price and rating.
 - **Edit profile**: Customers change their name, phone and password.
 
+### ✅ Extra charges (Figma v2, part 4)
+- **Add extra charge**: During a job the technician adds a part or extra work with a price and says whether the job can finish without it.
+- **Customer approval**: The customer sees the new total (with the 5% fee) and approves or declines. The job can't be marked complete while a charge waits.
+- **Check-fee rule**: Declining a required part stops the job; the customer pays the Rp 50.000 visit & check fee (+5%) and the technician closes it as a check visit.
+- **Earnings** now show what the technician keeps, without the platform's 5% fee.
+
 ### ✅ UI feedback (22 Oct)
 - **Services first**: The category row sits at the top of Home.
 - **Saved technicians**: A heart on Matches and on the technician profile saves a technician. Saved technicians appear first in matching and are listed under Profile → Saved technicians.

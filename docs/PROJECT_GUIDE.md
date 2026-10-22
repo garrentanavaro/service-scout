@@ -115,6 +115,7 @@ erDiagram
     Booking ||--o{ Message : "chat"
     Booking ||--o{ BookingEvent : "status history"
     Booking ||--o{ JobPhoto : "report photos"
+    Booking ||--o{ ExtraCharge : "parts added during the job"
     User ||--o{ FavoriteTechnician : "saves (customer)"
     Technician ||--o{ FavoriteTechnician : "saved by"
 
@@ -176,6 +177,7 @@ erDiagram
         BookingStatus status
         float totalPrice
         PaymentStatus paymentStatus
+        float servicePrice "before extras and the 5% fee"
         float techLatitude "live location while ON_THE_WAY"
         float techLongitude
         string[] completionWork "finish-job report"
@@ -237,7 +239,14 @@ sequenceDiagram
     T->>App: Taps I've arrived
     App->>API: PATCH /bookings/:id/start
     Note over API: Booking = IN_PROGRESS
-    T->>App: Taps Mark complete
+    opt A part or extra work is needed
+        T->>App: Add extra charge (item, amount, required or optional)
+        App->>API: POST /bookings/:id/extra-charges
+        C->>App: Approves or declines on the booking screen
+        App->>API: PATCH /bookings/:id/extra-charges/:chargeId/approve or /decline
+        Note over API: Approved: total = (service + approved extras) × 1.05<br/>Declined and required: Booking = STOPPED, total = check fee × 1.05
+    end
+    T->>App: Taps Mark complete (blocked while a charge waits for an answer)
     App->>API: PATCH /bookings/:id/complete
     Note over API: Booking = COMPLETED<br/>(counts toward earnings)
 
@@ -260,7 +269,17 @@ There is no maximum distance: a technician 40 km away can still appear if they a
 
 ### How the price is computed
 
-`BookingService.create` uses the same service price the customer saw in the matches: the technician's `customPrice` for that category if set, otherwise their `basePrice`. Then `totalPrice = servicePrice × 1.05`; the 5% is the platform fee (`SERVICE_FEE_RATE`). The booking is rejected if the technician isn't `APPROVED` or doesn't offer that category. The app shows the same split in its price breakdown (`PriceSplit` in `ui/customer/CustomerUi.kt`).
+`BookingService.create` uses the same service price the customer saw in the matches: the technician's `customPrice` for that category if set, otherwise their `basePrice`. Then `totalPrice = servicePrice × 1.05`; the 5% is the platform fee (`SERVICE_FEE_RATE`). `servicePrice` is stored on the booking so later totals can be rebuilt from it. The booking is rejected if the technician isn't `APPROVED` or doesn't offer that category. The app shows the same split in its price breakdown (`PriceSplit` in `ui/customer/CustomerUi.kt`).
+
+**Extra charges** (`ExtraCharge`). While a job is `IN_PROGRESS` the technician can add a part or extra work: `item`, `amount` (before the fee), an optional `note`, and `required` (the job can't finish without it). One charge waits at a time, and the job can't be completed while it waits.
+
+| Customer answer | Result |
+|---|---|
+| Approve | `totalPrice = (servicePrice + approved extras) × 1.05`. Example: Rp 150.000 + Rp 85.000 → Rp 246.750 |
+| Decline an optional charge | Nothing changes; the job goes on |
+| Decline a required charge | Booking becomes `STOPPED` and `totalPrice = CHECK_FEE × 1.05` = Rp 52.500. The technician then taps "Close as check visit" (`PATCH /bookings/:id/close-check`, a `CHECK_CLOSED` event) and the job leaves their active list |
+
+**Technician earnings** are the total without the 5% fee: `totalPrice / 1.05` for `COMPLETED` and `STOPPED` bookings (Rp 50.000 for a check visit).
 
 ---
 
@@ -283,6 +302,7 @@ stateDiagram-v2
     ON_THE_WAY --> IN_PROGRESS: technician arrives
     ON_THE_WAY --> CANCELLED: admin cancels
     IN_PROGRESS --> COMPLETED: technician completes
+    IN_PROGRESS --> STOPPED: customer declines a required extra charge
     COMPLETED --> [*]
     CANCELLED --> [*]
 ```
@@ -312,6 +332,7 @@ Users never see raw enums. `ui/components/Status.kt` combines the request status
 | Scheduled | Latest booking `SCHEDULED` |
 | On the way | Latest booking `ON_THE_WAY` |
 | In progress | Latest booking `IN_PROGRESS` |
+| Job stopped | Latest booking `STOPPED` (a required extra charge was declined) |
 | Completed | Latest booking `COMPLETED` |
 | Declined by technician | Latest booking `CANCELLED` with `cancelledBy = TECHNICIAN` |
 | Booking cancelled | Latest booking `CANCELLED` with `cancelledBy = CUSTOMER` or `ADMIN` |
@@ -379,6 +400,8 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/cancel` | customer | Cancel while `PENDING_ACCEPTANCE` or `RESCHEDULE_PROPOSED`, with an optional `reason` (max 200). Reopens the request |
 | PATCH | `/bookings/:id/accept-proposal` | customer | Take the technician's proposed time |
 | PATCH | `/bookings/:id/reject-proposal` | customer | Keep the original time |
+| PATCH | `/bookings/:id/extra-charges/:chargeId/approve` | customer | Approve a waiting extra charge; the total is rebuilt |
+| PATCH | `/bookings/:id/extra-charges/:chargeId/decline` | customer | Decline it. A required one stops the job at the check fee |
 | POST | `/bookings/:id/review` | customer | Review a `COMPLETED` booking once: `rating` 1–5, optional `comment` (max 500). Updates the technician's rating |
 | PATCH | `/bookings/:id/accept` | technician | Accept |
 | PATCH | `/bookings/:id/decline` | technician | Decline (reopens the request) |
@@ -387,7 +410,9 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/location` | technician | Live location while `ON_THE_WAY` (`latitude`, `longitude`) |
 | GET | `/bookings/:id/location` | customer or technician of the booking | Status and the technician's last position |
 | PATCH | `/bookings/:id/start` | technician | Start a `SCHEDULED` or `ON_THE_WAY` job. Clears the live location |
-| PATCH | `/bookings/:id/complete` | technician | Complete an `IN_PROGRESS` job with an optional report: `work` (up to 10 items), `note` (max 500), `photos` (up to 6, `{ url, label: BEFORE \| AFTER }`) |
+| POST | `/bookings/:id/extra-charges` | technician | Add a part or extra work while `IN_PROGRESS`: `item` (2–80), `amount` (Rp 1.000–10.000.000), `required`, optional `note` (max 200). One may wait at a time |
+| PATCH | `/bookings/:id/close-check` | technician | Close a `STOPPED` job as a check visit |
+| PATCH | `/bookings/:id/complete` | technician | Complete an `IN_PROGRESS` job (not while an extra charge waits) with an optional report: `work` (up to 10 items), `note` (max 500), `photos` (up to 6, `{ url, label: BEFORE \| AFTER }`) |
 | GET | `/technicians/:id` | logged in | Public profile of an approved technician (name only, no email or phone), with `isFavorite` for the viewer |
 | GET | `/technicians/:id/reviews` | logged in | Reviews, newest first (`?page=1&limit=10`) |
 | GET | `/favorites` | customer | Saved technicians, newest first, with `completedWithYou` (finished jobs for this customer) |
@@ -398,7 +423,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/technician/availability` | technician | Go online/offline |
 | GET | `/technician/bookings` | technician | All own bookings |
 | GET | `/technician/bookings/:id` | technician | One own booking |
-| GET | `/technician/earnings` | technician | Totals for all time and this month, plus the list of completed jobs (with the customer's rating, if any) |
+| GET | `/technician/earnings` | technician | Totals for all time and this month (without the 5% fee), plus completed jobs and check visits (`earned`, `checkVisit`, the customer's rating if any) |
 | GET | `/admin/technicians` | admin | All technicians with services, prices, location flag and jobs done |
 | PATCH | `/admin/technicians/:id/verification` | admin | Set `PENDING`, `APPROVED` or `REJECTED` (anything but approved also forces offline) |
 | GET | `/admin/bookings` | admin | All bookings, newest scheduled first |
