@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { haversineDistance } from '../utils/haversine';
+import { FavoriteService } from './favorite.service';
 const prisma = new PrismaClient();
 
 export class RepairRequestService {
@@ -77,6 +78,7 @@ export class RepairRequestService {
 
     // Technicians who already declined this request aren't suggested again
     const declinedBy = new Set(request.bookings.map(b => b.technicianId));
+    const favorites = await FavoriteService.idsFor(customerId);
 
     // Find approved, available technicians who handle this category
     const technicianServices = await prisma.technicianService.findMany({
@@ -125,12 +127,13 @@ export class RepairRequestService {
         basePrice: price,
         distanceKm: distance,
         serviceCategories: t.services.map(s => s.category.name),
+        isFavorite: favorites.has(t.id),
       };
     });
 
-    // Sort by rating desc, then distance asc, limit 3
+    // Saved technicians first, then rating desc, then distance asc, limit 3
     return results
-      .sort((a, b) => b.rating - a.rating || a.distanceKm - b.distanceKm)
+      .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || b.rating - a.rating || a.distanceKm - b.distanceKm)
       .slice(0, 3);
   }
 }

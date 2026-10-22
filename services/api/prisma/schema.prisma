@@ -63,6 +63,7 @@ model User {
   bookingsAsCustomer Booking[]      @relation("CustomerBookings")
   reviewsGiven      Review[]        @relation("CustomerReviews")
   messagesSent      Message[]
+  favoriteTechnicians FavoriteTechnician[]
 }
 
 model Technician {
@@ -84,6 +85,20 @@ model Technician {
   services           TechnicianService[]
   bookings           Booking[]          @relation("TechnicianBookings")
   reviewsReceived    Review[]           @relation("TechnicianReviews")
+  savedBy            FavoriteTechnician[]
+}
+
+// A technician a customer saved with the heart. Saved technicians come first in matching.
+model FavoriteTechnician {
+  customerId   String
+  technicianId String
+  createdAt    DateTime   @default(now())
+
+  customer     User       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  technician   Technician @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+
+  @@id([customerId, technicianId])
+  @@index([technicianId])
 }
 
 model ServiceCategory {

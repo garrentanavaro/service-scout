@@ -5,7 +5,7 @@ export class TechnicianController {
   // PUBLIC (customer-facing)
   static async getPublicProfile(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await TechnicianService.getById(req.params.id);
+      const result = await TechnicianService.getById(req.params.id, req.user.id);
       res.json(result);
     } catch (error) { next(error); }
   }

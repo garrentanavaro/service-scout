@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { FavoriteService } from './favorite.service';
 const prisma = new PrismaClient();
 
 export class TechnicianService {
@@ -14,8 +15,9 @@ export class TechnicianService {
     return prisma.technician.create({ data: { userId } });
   }
 
-  // Public profile: only approved technicians, and no contact details
-  static async getById(id: string) {
+  // Public profile: only approved technicians, and no contact details.
+  // isFavorite tells the viewing customer whether they saved this technician.
+  static async getById(id: string, viewerId?: string) {
     const tech = await prisma.technician.findUnique({
       where: { id },
       include: {
@@ -26,7 +28,8 @@ export class TechnicianService {
     if (!tech || tech.verificationStatus !== 'APPROVED') {
       throw { code: 'NOT_FOUND', message: 'Technician not found' };
     }
-    return tech;
+    const isFavorite = viewerId ? await FavoriteService.isFavorite(viewerId, id) : false;
+    return { ...tech, isFavorite };
   }
 
   static async getReviews(technicianId: string, page = 1, limit = 10) {

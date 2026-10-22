@@ -11,6 +11,7 @@ import technicianRoutes from './routes/technician.routes';
 import technicianDashboardRoutes from './routes/technicianDashboard.routes';
 import uploadRoutes from './routes/upload.routes';
 import adminRoutes from './routes/admin.routes';
+import favoriteRoutes from './routes/favorite.routes';
 import { errorHandler } from './middleware/error.middleware';
 
 dotenv.config();
@@ -33,6 +34,7 @@ app.use('/bookings', bookingRoutes);
 app.use('/technician', technicianDashboardRoutes); // TECHNICIAN-only dashboard (Phase 4)
 app.use('/technicians', technicianRoutes);         // Public technician matching (Phase 3)
 app.use('/upload', uploadRoutes);
+app.use('/favorites', favoriteRoutes);               // CUSTOMER saved technicians
 app.use('/admin', adminRoutes);                    // ADMIN-only management
 
 app.get('/health', async (req, res) => {
