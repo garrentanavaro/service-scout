@@ -397,7 +397,7 @@ private fun BookingDetailContent(
 
         // Live map while the technician drives over (C9 On the way)
         if (status == DisplayStatus.OnTheWay) {
-            FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+            FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, horizontalAlignment = Alignment.Start) {
                 LiveMap(
                     homeLat = request.latitude,
                     homeLng = request.longitude,
@@ -413,12 +413,12 @@ private fun BookingDetailContent(
 
         // The technician's finish-job report (C9 Completed "What Budi did")
         if (status == DisplayStatus.Completed && booking != null && hasJobReport(booking.completionWork, booking.completionNote, booking.photos)) {
-            JobReportCard(stringResource(R.string.what_tech_did, first), booking.completionWork, booking.completionNote, booking.photos)
+            JobReportCard(stringResource(R.string.what_tech_did, first), booking.completionWork, booking.completionNote, booking.photos, contentPadding = AppSpacing.CardPaddingRoomy)
         }
 
         // Technician card once the job is on (chat arrives in Phase 5)
         if (techName != null && status in setOf(DisplayStatus.Scheduled, DisplayStatus.OnTheWay, DisplayStatus.InProgress, DisplayStatus.Completed)) {
-            FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+            FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, horizontalAlignment = Alignment.Start) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AvatarSphere(techName, size = 48.dp)
                     Spacer(Modifier.width(14.dp))
@@ -432,7 +432,7 @@ private fun BookingDetailContent(
         }
 
         booking?.review?.let { review ->
-            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.your_review), horizontalAlignment = Alignment.Start) {
+            FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, title = stringResource(R.string.your_review), horizontalAlignment = Alignment.Start) {
                 RatingStars(review.rating, size = 22.dp)
                 if (!review.comment.isNullOrBlank()) {
                     Spacer(Modifier.height(8.dp))
@@ -445,7 +445,7 @@ private fun BookingDetailContent(
         TimelineCard(request, status, first)
 
         if (booking != null && status != DisplayStatus.DeclinedByTechnician) {
-            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.cost), horizontalAlignment = Alignment.Start) {
+            FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, title = stringResource(R.string.cost), horizontalAlignment = Alignment.Start) {
                 PriceBreakdown(priceFromTotal(booking.totalPrice))
                 Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.payment_soon), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
@@ -511,7 +511,7 @@ private fun ProposalHero(
 
 @Composable
 private fun YourRequestCard(request: RepairRequest) {
-    FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.your_request), horizontalAlignment = Alignment.Start) {
+    FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, title = stringResource(R.string.your_request), horizontalAlignment = Alignment.Start) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CategoryIcon(request.category.name, size = 40.dp)
             Spacer(Modifier.width(12.dp))
@@ -587,7 +587,7 @@ private fun TimelineCard(request: RepairRequest, status: DisplayStatus, first: S
     }
     fun doneAt(index: Int, iso: String?): String? = if (stateOf(index) == TimelineState.Done) iso?.let { Formatters.dateTime(it) } else null
 
-    FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.timeline), horizontalAlignment = Alignment.Start) {
+    FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, title = stringResource(R.string.timeline), horizontalAlignment = Alignment.Start) {
         TimelineStep(stateOf(1), stringResource(R.string.step_requested), subtitle = Formatters.dateTime(request.createdAt))
         TimelineStep(
             stateOf(2),

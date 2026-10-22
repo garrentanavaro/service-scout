@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -46,6 +47,7 @@ import com.servicescout.app.ui.components.CenteredState
 import com.servicescout.app.ui.components.CircleIconButton
 import com.servicescout.app.ui.components.EmptyState
 import com.servicescout.app.ui.components.ErrorState
+import com.servicescout.app.ui.components.FavoriteHeart
 import com.servicescout.app.ui.components.FilterPill
 import com.servicescout.app.ui.components.FloatingCard
 import com.servicescout.app.ui.components.HeroRing
@@ -54,6 +56,7 @@ import com.servicescout.app.ui.components.MetaType
 import com.servicescout.app.ui.components.PillButton
 import com.servicescout.app.ui.components.PreviewData
 import com.servicescout.app.ui.components.ProcessingScreen
+import com.servicescout.app.ui.components.SavedPill
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
@@ -90,6 +93,7 @@ fun MatchingScreen(
                 is MatchingState.Success -> MatchesContent(
                     s.matches, onBack, onTechnicianSelected,
                     onRetry = { viewModel.loadMatches(requestId) },
+                    onToggleFavorite = { viewModel.toggleFavorite(it.id) },
                     categoryName = request?.category?.name,
                 )
                 is MatchingState.Error -> MatchesFrame(onBack) {
@@ -133,6 +137,7 @@ private fun MatchesContent(
     onBack: () -> Unit,
     onSelect: (TechnicianMatch) -> Unit,
     onRetry: () -> Unit,
+    onToggleFavorite: (TechnicianMatch) -> Unit = {},
     categoryName: String? = null,
     initialFilters: MatchFilters = MatchFilters(),
 ) {
@@ -186,7 +191,9 @@ private fun MatchesContent(
                     color = AppColors.InkPrimary,
                 )
                 if (filters.isDefault) {
-                    Text(stringResource(R.string.matches_subtitle), style = AppType.SerifHeadline.copy(fontSize = 19.sp), color = AppColors.InkSecondary)
+                    // The API lists saved technicians first; say so when one is in the list
+                    val subtitle = if (matches.any { it.isFavorite }) R.string.matches_subtitle_saved else R.string.matches_subtitle
+                    Text(stringResource(subtitle), style = AppType.SerifHeadline.copy(fontSize = 19.sp), color = AppColors.InkSecondary)
                 } else {
                     Text(filterSummary(filters), style = AppType.BodyMuted, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(10.dp))
@@ -205,8 +212,8 @@ private fun MatchesContent(
                     onAction = { filters = MatchFilters() },
                 )
             } else {
-                HeroMatchCard(shown.first(), onClick = { onSelect(shown.first()) })
-                shown.drop(1).forEach { tech -> MatchCard(tech, onClick = { onSelect(tech) }) }
+                HeroMatchCard(shown.first(), onClick = { onSelect(shown.first()) }, onToggleFavorite = { onToggleFavorite(shown.first()) })
+                shown.drop(1).forEach { tech -> MatchCard(tech, onClick = { onSelect(tech) }, onToggleFavorite = { onToggleFavorite(tech) }) }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -222,37 +229,45 @@ private fun MatchesContent(
     }
 }
 
+/** Rating, distance and price, with the save heart at the end of the row. */
 @Composable
-private fun MetaRow(tech: TechnicianMatch) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        MetaChip(MetaType.Rating, "${Formatters.rating(tech.rating)} (${tech.totalReviews})")
-        MetaChip(MetaType.Distance, Formatters.distance(tech.distanceKm))
-        MetaChip(MetaType.Price, Formatters.rupiahCompact(tech.basePrice))
+private fun MetaRow(tech: TechnicianMatch, onToggleFavorite: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            MetaChip(MetaType.Rating, "${Formatters.rating(tech.rating)} (${tech.totalReviews})")
+            MetaChip(MetaType.Distance, Formatters.distance(tech.distanceKm))
+            MetaChip(MetaType.Price, Formatters.rupiahCompact(tech.basePrice))
+        }
+        FavoriteHeart(tech.isFavorite, onToggleFavorite, Modifier.offset(x = 8.dp))
     }
 }
 
 private fun TechnicianMatch.subtitle(): String = bio?.takeIf { it.isNotBlank() } ?: serviceCategories.joinToString(" · ")
 
 @Composable
-private fun HeroMatchCard(tech: TechnicianMatch, onClick: () -> Unit) {
+private fun HeroMatchCard(tech: TechnicianMatch, onClick: () -> Unit, onToggleFavorite: () -> Unit) {
     FloatingCard(Modifier.fillMaxWidth(), onClick = onClick, horizontalAlignment = Alignment.Start) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             HeroRing((tech.rating / 5.0).toFloat(), Formatters.rating(tech.rating), diameter = 84.dp)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
+                if (tech.isFavorite) {
+                    SavedPill()
+                    Spacer(Modifier.height(4.dp))
+                }
                 Text(tech.name, style = AppType.RowTitle, color = AppColors.InkPrimary)
                 Text(tech.subtitle(), style = AppType.BodyMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.height(12.dp))
-        MetaRow(tech)
+        MetaRow(tech, onToggleFavorite)
         Spacer(Modifier.height(14.dp))
         PillButton(stringResource(R.string.action_book), onClick, Modifier.fillMaxWidth(), size = ButtonSize.Small)
     }
 }
 
 @Composable
-private fun MatchCard(tech: TechnicianMatch, onClick: () -> Unit) {
+private fun MatchCard(tech: TechnicianMatch, onClick: () -> Unit, onToggleFavorite: () -> Unit) {
     FloatingCard(Modifier.fillMaxWidth(), onClick = onClick, horizontalAlignment = Alignment.Start) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AvatarSphere(tech.name, size = 48.dp)
@@ -265,7 +280,7 @@ private fun MatchCard(tech: TechnicianMatch, onClick: () -> Unit) {
             PillButton(stringResource(R.string.action_book), onClick, kind = ButtonKind.Secondary, size = ButtonSize.Small)
         }
         Spacer(Modifier.height(12.dp))
-        MetaRow(tech)
+        MetaRow(tech, onToggleFavorite)
     }
 }
 

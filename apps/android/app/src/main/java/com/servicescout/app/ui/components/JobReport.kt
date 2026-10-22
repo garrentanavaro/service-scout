@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -43,8 +44,15 @@ fun hasJobReport(work: List<String>, note: String?, photos: List<JobPhoto>): Boo
  * checked work items, the technician's note, then before/after photos.
  */
 @Composable
-fun JobReportCard(title: String, work: List<String>, note: String?, photos: List<JobPhoto>, modifier: Modifier = Modifier) {
-    FloatingCard(modifier.fillMaxWidth(), title = title, horizontalAlignment = Alignment.Start) {
+fun JobReportCard(
+    title: String,
+    work: List<String>,
+    note: String?,
+    photos: List<JobPhoto>,
+    modifier: Modifier = Modifier,
+    contentPadding: Dp? = null,
+) {
+    FloatingCard(modifier.fillMaxWidth(), title = title, horizontalAlignment = Alignment.Start, contentPadding = contentPadding) {
         work.forEach { item ->
             Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.CheckCircle, null, tint = AppColors.Primary, modifier = Modifier.size(20.dp))

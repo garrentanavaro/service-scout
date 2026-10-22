@@ -54,5 +54,11 @@ class CustomerRepository @Inject constructor(
     suspend fun getReviews(technicianId: String): ReviewsResponse =
         technicianApi.getReviews(technicianId)
 
+    suspend fun getSavedTechnicians(): List<SavedTechnician> = technicianApi.getFavorites()
+
+    /** Saves or removes the technician and returns the new state. */
+    suspend fun setFavorite(technicianId: String, saved: Boolean): Boolean =
+        (if (saved) technicianApi.saveFavorite(technicianId) else technicianApi.removeFavorite(technicianId)).isFavorite
+
     suspend fun uploadPhoto(context: Context, uri: Uri): String = uploadApi.uploadImage(context, uri)
 }

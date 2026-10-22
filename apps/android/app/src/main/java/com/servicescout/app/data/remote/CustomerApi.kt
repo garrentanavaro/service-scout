@@ -58,6 +58,15 @@ interface TechnicianApi {
 
     @GET("technicians/{id}/reviews")
     suspend fun getReviews(@Path("id") id: String): ReviewsResponse
+
+    @GET("favorites")
+    suspend fun getFavorites(): List<SavedTechnician>
+
+    @PUT("favorites/{technicianId}")
+    suspend fun saveFavorite(@Path("technicianId") technicianId: String): FavoriteState
+
+    @DELETE("favorites/{technicianId}")
+    suspend fun removeFavorite(@Path("technicianId") technicianId: String): FavoriteState
 }
 
 interface TechnicianDashboardApi {

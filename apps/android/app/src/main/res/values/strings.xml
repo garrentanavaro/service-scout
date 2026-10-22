@@ -581,4 +581,31 @@
     <string name="what_tech_did">What %1$s did</string>
     <string name="started_at">Started at %1$s</string>
     <string name="back_to_jobs">Back to jobs</string>
+
+    <!-- Saved technicians (the heart on Matches / technician profile, C16) -->
+    <string name="favorite_save">Save technician</string>
+    <string name="favorite_remove">Remove from saved technicians</string>
+    <string name="favorite_saved_pill">Saved</string>
+    <string name="favorite_saved_toast">%1$s saved. Saved technicians show up first in your matches.</string>
+    <string name="favorite_removed_toast">Removed from saved technicians</string>
+    <string name="matches_subtitle_saved">Your saved technicians first, then best-rated.</string>
+    <string name="book_needs_request">Start a repair request to book %1$s.</string>
+    <string name="saved_title">Saved technicians</string>
+    <string name="saved_subtitle">Shown first when they match your request.</string>
+    <string name="saved_hint">Tap the heart to remove someone.</string>
+    <string name="saved_empty_title">No saved technicians yet</string>
+    <string name="saved_empty_body">Tap the heart on a technician you like. They’ll show up here and first in your matches.</string>
+    <string name="saved_booked_one">booked once with you</string>
+    <string name="saved_booked_many">booked %1$d× with you</string>
+
+    <!-- Appearance (Profile) -->
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_body">Choose how ServiceScout looks. System default follows your phone’s light or dark setting.</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_light_hint">Always use the light theme</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="appearance_dark_hint">Easier on the eyes at night</string>
+    <string name="appearance_system">System default</string>
+    <string name="appearance_system_hint">Match your phone</string>
+    <string name="action_done">Done</string>
 </resources>

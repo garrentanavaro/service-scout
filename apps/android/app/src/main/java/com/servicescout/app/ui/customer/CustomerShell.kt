@@ -26,6 +26,9 @@ object CustomerRoutes {
     const val NOTIFICATIONS = "customer_notifications"
     const val PROFILE = "customer_profile"
     const val EDIT_PROFILE = "customer_edit_profile"
+    const val SAVED_TECHNICIANS = "saved_technicians"
+    /** requestId in "technician_detail/…" when the profile is opened without a repair request (from Saved technicians). */
+    const val NO_REQUEST = "none"
 }
 
 val customerTabs = listOf(

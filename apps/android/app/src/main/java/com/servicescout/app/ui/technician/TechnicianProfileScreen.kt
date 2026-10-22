@@ -67,6 +67,7 @@ import com.servicescout.app.ui.components.ButtonSize
 import com.servicescout.app.ui.components.CategorySphere
 import com.servicescout.app.ui.components.CenteredState
 import com.servicescout.app.ui.components.ConfirmSheet
+import com.servicescout.app.ui.settings.AppearanceRow
 import com.servicescout.app.ui.components.ErrorState
 import com.servicescout.app.ui.components.FloatingCard
 import com.servicescout.app.ui.components.InputField
@@ -136,6 +137,7 @@ fun TechnicianProfileScreen(
                 onSave = { bio, areas, price, ids -> viewModel.save(bio, areas, price, ids) },
                 onSetLocation = { locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
                 onLogout = { confirmLogout = true },
+                appearanceRow = { AppearanceRow() },
             )
         }
     }
@@ -180,6 +182,8 @@ private fun ProfileForm(
     onSave: (String?, List<String>, Double?, List<String>) -> Unit,
     onSetLocation: () -> Unit,
     onLogout: () -> Unit,
+    /** Slot so previews can leave out the Hilt-backed row. */
+    appearanceRow: @Composable () -> Unit = {},
 ) {
     val initialPrice = profile.basePrice.roundToLong().toString()
     val initialCategories = profile.services.orEmpty().map { it.categoryId }.toSet()
@@ -225,6 +229,10 @@ private fun ProfileForm(
                     }
                     PillButton(stringResource(R.string.log_out), onLogout, kind = ButtonKind.DangerText, size = ButtonSize.Small)
                 }
+            }
+            // The row brings its own 14dp vertical padding; the card adds the rest so it lines up at 20dp
+            FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, contentPadding = AppSpacing.CardPadding - AppSpacing.RowVertical) {
+                Box(Modifier.padding(horizontal = AppSpacing.RowVertical)) { appearanceRow() }
             }
             FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 InputField(bio, { bio = it }, label = stringResource(R.string.field_bio), singleLine = false, minLines = 3)

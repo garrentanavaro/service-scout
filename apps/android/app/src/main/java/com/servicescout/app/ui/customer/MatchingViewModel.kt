@@ -45,4 +45,23 @@ class MatchingViewModel @Inject constructor(
             }
         }
     }
+
+    /** Flips the heart right away and puts it back if the server says no. */
+    fun toggleFavorite(technicianId: String) {
+        val current = (_state.value as? MatchingState.Success)?.matches ?: return
+        val saved = !(current.firstOrNull { it.id == technicianId }?.isFavorite ?: return)
+        setFavorite(technicianId, saved)
+        viewModelScope.launch {
+            try {
+                repository.setFavorite(technicianId, saved)
+            } catch (_: Exception) {
+                setFavorite(technicianId, !saved)
+            }
+        }
+    }
+
+    private fun setFavorite(technicianId: String, saved: Boolean) {
+        val s = _state.value as? MatchingState.Success ?: return
+        _state.value = s.copy(matches = s.matches.map { if (it.id == technicianId) it.copy(isFavorite = saved) else it })
+    }
 }

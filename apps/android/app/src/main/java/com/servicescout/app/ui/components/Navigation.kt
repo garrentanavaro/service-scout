@@ -172,7 +172,7 @@ fun CenterFab(
                     Text(
                         if (badge > 99) "99+" else badge.toString(),
                         style = AppType.Micro.copy(fontWeight = FontWeight.Bold),
-                        color = AppColors.HeroInk,
+                        color = AppColors.SphereInk, // dark on the Accent badge in both modes
                     )
                 }
             }

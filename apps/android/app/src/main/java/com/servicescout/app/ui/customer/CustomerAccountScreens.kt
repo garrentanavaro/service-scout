@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,6 +52,7 @@ import com.servicescout.app.ui.components.ConfirmSheet
 import com.servicescout.app.ui.components.EmptyState
 import com.servicescout.app.ui.components.FloatingCard
 import com.servicescout.app.ui.components.SkeletonBlock
+import com.servicescout.app.ui.settings.AppearanceRow
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
@@ -83,6 +85,7 @@ fun CustomerProfileScreen(
     onNewRequest: () -> Unit,
     onLogout: () -> Unit,
     onEditProfile: () -> Unit = {},
+    onSavedTechnicians: () -> Unit = {},
 ) {
     val authViewModel: AuthViewModel = hiltViewModel()
     var user by remember { mutableStateOf<UserDto?>(null) }
@@ -95,6 +98,8 @@ fun CustomerProfileScreen(
             user = user,
             onEditProfile = onEditProfile,
             onMyRequests = { onNavigateTab(CustomerRoutes.REQUESTS) },
+            onSavedTechnicians = onSavedTechnicians,
+            appearanceRow = { AppearanceRow() },
             onLogout = { confirmLogout = true },
         )
     }
@@ -110,9 +115,17 @@ fun CustomerProfileScreen(
     }
 }
 
-/** C11 Profile: account card, Edit profile, My requests, Help (soon), Log out. */
+/** C11 Profile: account card, Edit profile, My requests, Saved technicians, Appearance, Help (soon), Log out. */
 @Composable
-private fun ProfileContent(user: UserDto?, onEditProfile: () -> Unit, onMyRequests: () -> Unit, onLogout: () -> Unit) {
+private fun ProfileContent(
+    user: UserDto?,
+    onEditProfile: () -> Unit,
+    onMyRequests: () -> Unit,
+    onLogout: () -> Unit,
+    onSavedTechnicians: () -> Unit = {},
+    /** Slot so previews can leave out the Hilt-backed row. */
+    appearanceRow: @Composable () -> Unit = {},
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = AppSpacing.ScreenMargin),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -136,6 +149,10 @@ private fun ProfileContent(user: UserDto?, onEditProfile: () -> Unit, onMyReques
             MenuRow(Icons.Outlined.Edit, stringResource(R.string.edit_profile), trailing = "›", onClick = onEditProfile)
             HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.AutoMirrored.Outlined.ListAlt, stringResource(R.string.home_my_requests), trailing = "›", onClick = onMyRequests)
+            HorizontalDivider(color = AppColors.Hairline)
+            MenuRow(Icons.Outlined.FavoriteBorder, stringResource(R.string.saved_title), trailing = "›", onClick = onSavedTechnicians)
+            HorizontalDivider(color = AppColors.Hairline)
+            appearanceRow()
             HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.help), trailing = stringResource(R.string.soon))
             HorizontalDivider(color = AppColors.Hairline)

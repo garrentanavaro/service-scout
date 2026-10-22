@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark canvas for the window behind Compose when the phone is in dark mode (Appearance: System default). -->
+    <color name="ss_canvas">#0F1514</color>
+</resources>

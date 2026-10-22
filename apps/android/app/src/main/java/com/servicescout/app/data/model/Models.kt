@@ -45,7 +45,9 @@ data class TechnicianMatch(
     val totalReviews: Int,
     val basePrice: Double,
     val distanceKm: Double,
-    val serviceCategories: List<String>
+    val serviceCategories: List<String>,
+    /** Saved with the heart. Saved technicians come back first in matching. */
+    val isFavorite: Boolean = false,
 )
 
 @Serializable
@@ -76,8 +78,30 @@ data class TechnicianDetail(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val user: TechnicianUser? = null,
-    val services: List<TechnicianServiceItem>? = null
+    val services: List<TechnicianServiceItem>? = null,
+    val isFavorite: Boolean = false,
 )
+
+/** C16 Saved technicians row (GET /favorites). */
+@Serializable
+data class SavedTechnician(
+    val id: String,
+    val userId: String,
+    val name: String,
+    val bio: String? = null,
+    val rating: Double,
+    val totalReviews: Int,
+    val basePrice: Double,
+    val isAvailable: Boolean,
+    val serviceCategories: List<String> = emptyList(),
+    /** Finished jobs this technician did for the signed-in customer. */
+    val completedWithYou: Int = 0,
+    val savedAt: String,
+)
+
+/** Reply to saving / removing a saved technician. */
+@Serializable
+data class FavoriteState(val technicianId: String, val isFavorite: Boolean)
 
 // Used by technician dashboard profile screen
 @Serializable

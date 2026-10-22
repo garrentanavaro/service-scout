@@ -41,6 +41,7 @@ import com.servicescout.app.ui.auth.AuthViewModel
 import com.servicescout.app.ui.components.AvatarSphere
 import com.servicescout.app.ui.components.ButtonKind
 import com.servicescout.app.ui.components.ConfirmSheet
+import com.servicescout.app.ui.settings.AppearanceRow
 import com.servicescout.app.ui.components.FloatingCard
 import com.servicescout.app.ui.components.SkeletonBlock
 import com.servicescout.app.ui.theme.AppColors
@@ -67,7 +68,7 @@ fun AdminMoreScreen(
         AdminRoutes.MORE, onNavigateTab, state.pending.size,
         onReviewNext = { state.pending.firstOrNull()?.let { onReviewNext(it.id) } },
     ) {
-        MoreContent(user, onOpenCategories, onOpenUsers, onLogout = { confirmLogout = true })
+        MoreContent(user, onOpenCategories, onOpenUsers, onLogout = { confirmLogout = true }, appearanceRow = { AppearanceRow() })
     }
 
     if (confirmLogout) {
@@ -82,9 +83,16 @@ fun AdminMoreScreen(
     }
 }
 
-/** AD8 More: account, Categories, Users, Log out. */
+/** AD8 More: account, Categories, Users, Appearance, Log out. */
 @Composable
-private fun MoreContent(user: UserDto?, onOpenCategories: () -> Unit, onOpenUsers: () -> Unit, onLogout: () -> Unit) {
+private fun MoreContent(
+    user: UserDto?,
+    onOpenCategories: () -> Unit,
+    onOpenUsers: () -> Unit,
+    onLogout: () -> Unit,
+    /** Slot so previews can leave out the Hilt-backed row. */
+    appearanceRow: @Composable () -> Unit = {},
+) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = AppSpacing.ScreenMargin)) {
         AdminTitle(stringResource(R.string.nav_more))
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
@@ -112,6 +120,8 @@ private fun MoreContent(user: UserDto?, onOpenCategories: () -> Unit, onOpenUser
             MenuRow(Icons.Outlined.Category, stringResource(R.string.categories), "›", onClick = onOpenCategories)
             HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.Outlined.Group, stringResource(R.string.users), "›", onClick = onOpenUsers)
+            HorizontalDivider(color = AppColors.Hairline)
+            appearanceRow()
             HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.log_out), null, tint = AppColors.Ember[0], onClick = onLogout)
         }

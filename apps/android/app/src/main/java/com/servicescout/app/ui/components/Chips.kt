@@ -137,9 +137,10 @@ fun ToastMessage(message: String, modifier: Modifier = Modifier, tone: ToastTone
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = AppColors.White, modifier = Modifier.size(18.dp))
+        val ink = if (tone == ToastTone.Primary) AppColors.OnPrimary else AppColors.OnHeroInk
+        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(message, style = AppType.Label, color = AppColors.White)
+        Text(message, style = AppType.Label, color = ink)
     }
 }
 

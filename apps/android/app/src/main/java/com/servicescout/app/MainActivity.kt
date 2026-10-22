@@ -7,6 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,23 +16,43 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import com.servicescout.app.data.repository.AppearanceMode
+import com.servicescout.app.data.repository.AppearanceRepository
 import com.servicescout.app.ui.navigation.ServiceScoutNavGraph
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.ServiceScoutTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var appearance: AppearanceRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Transparent system bars with dark icons (light mode only).
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-        )
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // One small local read so the first frame already has the right palette (no light flash in dark mode)
+        val savedMode = runBlocking { appearance.mode.first() }
         setContent {
-            ServiceScoutTheme {
+            val mode by appearance.mode.collectAsState(initial = savedMode)
+            val dark = when (mode) {
+                AppearanceMode.Light -> false
+                AppearanceMode.Dark -> true
+                AppearanceMode.System -> isSystemInDarkTheme()
+            }
+            // Transparent system bars; icons dark on the light palette, light on the dark one
+            DisposableEffect(dark) {
+                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
+            }
+            ServiceScoutTheme(darkTheme = dark) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background

@@ -49,7 +49,8 @@ object AppType {
         fontFamily = InstrumentSans, fontWeight = FontWeight.Normal,
         fontSize = 15.sp, lineHeight = 21.sp,
     )
-    val BodyMuted = Body.copy(fontSize = 14.sp, lineHeight = 20.sp, color = AppColors.InkSecondary)
+    /** A getter so the color follows Light / Dark. */
+    val BodyMuted: TextStyle get() = Body.copy(fontSize = 14.sp, lineHeight = 20.sp, color = AppColors.InkSecondary)
     val SphereValue = TextStyle(
         fontFamily = InstrumentSans, fontWeight = FontWeight.Bold,
         fontSize = 20.sp, lineHeight = 22.sp,

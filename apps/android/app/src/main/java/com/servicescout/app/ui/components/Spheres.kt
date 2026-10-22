@@ -62,8 +62,8 @@ import com.servicescout.app.ui.theme.cardShadow
 import com.servicescout.app.ui.util.Formatters
 import com.servicescout.app.ui.util.rememberReducedMotion
 
-/** White text on dark sphere steps (1–2), HeroInk on light steps (3–4). */
-fun onSphereColor(base: Color): Color = if (base.luminance() > 0.45f) AppColors.HeroInk else AppColors.White
+/** White text on dark sphere steps (1–2), dark SphereInk on light steps (3–4). */
+fun onSphereColor(base: Color): Color = if (base.luminance() > 0.45f) AppColors.SphereInk else AppColors.White
 
 /** Glossy fill: radial highlight at 35%/30% plus a 1dp white rim at 25%. Clip to a circle first. */
 fun Modifier.glossySphere(base: Color) = drawBehind {
@@ -409,7 +409,7 @@ fun TimelineStep(
                 TimelineState.Done -> Box(
                     Modifier.size(20.dp).clip(CircleShape).background(AppColors.Primary),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Check, null, tint = AppColors.White, modifier = Modifier.size(13.dp)) }
+                ) { Icon(Icons.Rounded.Check, null, tint = AppColors.OnPrimary, modifier = Modifier.size(13.dp)) }
                 TimelineState.Current -> LiquidSphere(fill = 0.5f, color = AppColors.Accent, size = 20.dp)
                 TimelineState.Upcoming -> Box(
                     Modifier.size(20.dp).clip(CircleShape).background(AppColors.SurfaceSunken)

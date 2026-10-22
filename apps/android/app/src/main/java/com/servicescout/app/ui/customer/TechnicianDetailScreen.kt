@@ -47,6 +47,7 @@ import com.servicescout.app.ui.components.BottomActionPanel
 import com.servicescout.app.ui.components.CircleIconButton
 import com.servicescout.app.ui.components.CircleSurface
 import com.servicescout.app.ui.components.ConfirmSheet
+import com.servicescout.app.ui.components.FavoriteHeart
 import com.servicescout.app.ui.components.FloatingCard
 import com.servicescout.app.ui.components.InfoCard
 import com.servicescout.app.ui.components.InfoTone
@@ -56,6 +57,9 @@ import com.servicescout.app.ui.components.PrimaryCta
 import com.servicescout.app.ui.components.RatingStars
 import com.servicescout.app.ui.components.Skeleton
 import com.servicescout.app.ui.components.SkeletonKind
+import com.servicescout.app.ui.components.ToastHost
+import com.servicescout.app.ui.components.ToastState
+import com.servicescout.app.ui.components.rememberToastState
 import com.servicescout.app.ui.components.Sphere
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.theme.AppColors
@@ -78,11 +82,13 @@ fun TechnicianDetailScreen(
     val profileState by viewModel.profileState.collectAsState()
     val repairRequest by viewModel.repairRequest.collectAsState()
     val bookingState by viewModel.bookingState.collectAsState()
+    val favorite by viewModel.favorite.collectAsState()
+    val toast = rememberToastState()
 
     var pickedAt by remember { mutableStateOf<Calendar?>(null) }
 
     LaunchedEffect(match.id) { viewModel.loadTechnicianProfile(match.id) }
-    LaunchedEffect(requestId) { viewModel.loadRepairRequest(requestId) }
+    LaunchedEffect(requestId) { if (requestId.isNotBlank()) viewModel.loadRepairRequest(requestId) }
     LaunchedEffect(bookingState) {
         if (bookingState is BookingState.Success) {
             pickedAt = null
@@ -90,16 +96,26 @@ fun TechnicianDetailScreen(
         }
     }
 
-    // Only allow booking while the request is still PENDING
+    // Only allow booking while the request is still PENDING. Opened from Saved technicians there is no request.
     val requestIsPending = repairRequest == null || repairRequest?.status == "PENDING"
     val categoryName = repairRequest?.category?.name
+    val saved = favorite ?: match.isFavorite
+    val savedMessage = stringResource(R.string.favorite_saved_toast, match.name.substringBefore(' '))
+    val removedMessage = stringResource(R.string.favorite_removed_toast)
 
     TechnicianProfileContent(
         match = match,
         categoryName = categoryName,
         reviews = profileState.reviews?.reviews.orEmpty(),
         reviewsLoading = profileState.isLoading,
-        canBook = requestIsPending,
+        canBook = requestId.isNotBlank() && requestIsPending,
+        hasRequest = requestId.isNotBlank(),
+        saved = saved,
+        onToggleFavorite = {
+            viewModel.setFavorite(match.id, !saved)
+            toast.show(if (saved) removedMessage else savedMessage)
+        },
+        toast = toast,
         onBack = onBack,
         onChooseTime = { pickBookingDateTime(context, pickedAt ?: defaultBookingTime()) { pickedAt = it } },
     )
@@ -136,6 +152,10 @@ private fun TechnicianProfileContent(
     canBook: Boolean,
     onBack: () -> Unit,
     onChooseTime: () -> Unit,
+    hasRequest: Boolean = true,
+    saved: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
+    toast: ToastState = rememberToastState(),
 ) {
     Box(Modifier.fillMaxSize().canvasBackground()) {
         Column(
@@ -147,7 +167,7 @@ private fun TechnicianProfileContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap),
         ) {
             Spacer(Modifier.height(16.dp))
-            ProfileHeader(match, onBack)
+            ProfileHeader(match, saved, onBack, onToggleFavorite)
             PricingCard(match, categoryName)
             if (!match.bio.isNullOrBlank()) {
                 FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.about), horizontalAlignment = Alignment.Start) {
@@ -171,18 +191,22 @@ private fun TechnicianProfileContent(
             }
             Spacer(Modifier.height(140.dp))
         }
-        if (canBook) {
-            PrimaryCta(stringResource(R.string.choose_time), onChooseTime, Modifier.align(Alignment.BottomCenter))
-        } else {
-            BottomActionPanel(Modifier.align(Alignment.BottomCenter)) {
-                InfoCard(InfoTone.Neutral, Icons.Outlined.Info, stringResource(R.string.already_booked))
+        Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+            ToastHost(toast, Modifier.padding(horizontal = AppSpacing.ScreenMargin))
+            if (canBook) {
+                PrimaryCta(stringResource(R.string.choose_time), onChooseTime)
+            } else {
+                BottomActionPanel {
+                    val info = if (hasRequest) stringResource(R.string.already_booked) else stringResource(R.string.book_needs_request, match.name.substringBefore(' '))
+                    InfoCard(InfoTone.Neutral, Icons.Outlined.Info, info)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ProfileHeader(match: TechnicianMatch, onBack: () -> Unit) {
+private fun ProfileHeader(match: TechnicianMatch, saved: Boolean, onBack: () -> Unit, onToggleFavorite: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -203,6 +227,7 @@ private fun ProfileHeader(match: TechnicianMatch, onBack: () -> Unit) {
             modifier = Modifier.padding(12.dp),
             surface = CircleSurface.Raised,
         )
+        FavoriteHeart(saved, onToggleFavorite, Modifier.align(Alignment.TopEnd).padding(12.dp), circle = true, raised = true)
         Column(
             Modifier.fillMaxWidth().padding(top = 68.dp, bottom = AppSpacing.HeroPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -223,12 +248,15 @@ private fun ProfileHeader(match: TechnicianMatch, onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 NeutralSphere(Formatters.rating(match.rating), label = stringResource(R.string.stat_rating), size = 64.dp)
                 NeutralSphere(match.totalReviews.toString(), label = stringResource(R.string.stat_reviews), size = 64.dp)
-                NeutralSphere(
-                    String.format(java.util.Locale.US, "%.1f", match.distanceKm),
-                    unit = stringResource(R.string.unit_km),
-                    label = stringResource(R.string.stat_distance),
-                    size = 64.dp,
-                )
+                // Distance is only known against a repair request (not when opened from Saved technicians)
+                if (match.distanceKm >= 0) {
+                    NeutralSphere(
+                        String.format(java.util.Locale.US, "%.1f", match.distanceKm),
+                        unit = stringResource(R.string.unit_km),
+                        label = stringResource(R.string.stat_distance),
+                        size = 64.dp,
+                    )
+                }
             }
         }
     }

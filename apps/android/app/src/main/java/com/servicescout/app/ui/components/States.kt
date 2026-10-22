@@ -226,7 +226,7 @@ fun ConfirmSheet(
         containerColor = AppColors.Surface,
         contentColor = AppColors.InkPrimary,
         tonalElevation = 0.dp,
-        scrimColor = AppColors.InkPrimary.copy(alpha = 0.2f),
+        scrimColor = AppColors.Scrim,
         dragHandle = {
             Box(
                 Modifier

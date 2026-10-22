@@ -100,7 +100,7 @@ fun CustomerHomeScreen(
     }
 }
 
-/** C1 Home: header, Active job ring + Scout tip, Services spheres, My requests stack. */
+/** C1 Home: header, Services spheres, Active job ring + Scout tip, My requests stack. */
 @Composable
 private fun HomeContent(
     categories: List<ServiceCategory>,
@@ -115,10 +115,7 @@ private fun HomeContent(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         HomeHeader(activeCount, onNavigateTab)
         Column(Modifier.padding(horizontal = AppSpacing.ScreenMargin), verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap)) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(AppSpacing.CardGap)) {
-                ActiveJobCard(hero, Modifier.weight(1f).fillMaxHeight(), onOpen = { hero?.let { onRequestSelected(it.first.id) } })
-                ScoutTipCard(hero, Modifier.weight(1f).fillMaxHeight(), onOpen = { hero?.let { onRequestSelected(it.first.id) } })
-            }
+            // Services first: picking a category is the quickest way to start a request.
             if (categories.isNotEmpty()) {
                 FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.home_services)) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
@@ -127,6 +124,10 @@ private fun HomeContent(
                         }
                     }
                 }
+            }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(AppSpacing.CardGap)) {
+                ActiveJobCard(hero, Modifier.weight(1f).fillMaxHeight(), onOpen = { hero?.let { onRequestSelected(it.first.id) } })
+                ScoutTipCard(hero, Modifier.weight(1f).fillMaxHeight(), onOpen = { hero?.let { onRequestSelected(it.first.id) } })
             }
             if (requests.isEmpty()) {
                 FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.home_my_requests)) {

@@ -135,11 +135,29 @@ fun ServiceScoutNavGraph() {
                 onNewRequest = openNewRequest,
                 onLogout = { logoutToLogin(authViewModel) },
                 onEditProfile = { navController.navigate(CustomerRoutes.EDIT_PROFILE) },
+                onSavedTechnicians = { navController.navigate(CustomerRoutes.SAVED_TECHNICIANS) },
             )
         }
 
         composable(CustomerRoutes.EDIT_PROFILE) {
             EditProfileScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(CustomerRoutes.SAVED_TECHNICIANS) {
+            SavedTechniciansScreen(
+                onBack = { navController.popBackStack() },
+                onOpenTechnician = { saved ->
+                    // Same profile screen as from Matches, without a request: no distance and no booking
+                    val match = TechnicianMatch(
+                        id = saved.id, userId = saved.userId, name = saved.name, bio = saved.bio,
+                        rating = saved.rating, totalReviews = saved.totalReviews, basePrice = saved.basePrice,
+                        distanceKm = -1.0, serviceCategories = saved.serviceCategories, isFavorite = true,
+                    )
+                    val matchJson = java.net.URLEncoder.encode(json.encodeToString(TechnicianMatch.serializer(), match), "UTF-8")
+                    navController.navigate("technician_detail/${CustomerRoutes.NO_REQUEST}/$matchJson")
+                },
+                onBook = openNewRequest,
+            )
         }
 
         composable("repair_request/{categoryJson}", arguments = listOf(navArgument("categoryJson") { type = NavType.StringType })) { backStackEntry ->
@@ -179,7 +197,7 @@ fun ServiceScoutNavGraph() {
                 navArgument("matchJson") { type = NavType.StringType }
             )
         ) { backStackEntry ->
-            val requestId = backStackEntry.arguments?.getString("requestId") ?: ""
+            val requestId = backStackEntry.arguments?.getString("requestId")?.takeUnless { it == CustomerRoutes.NO_REQUEST } ?: ""
             val matchJson = java.net.URLDecoder.decode(backStackEntry.arguments?.getString("matchJson") ?: "", "UTF-8")
             val match = json.decodeFromString(TechnicianMatch.serializer(), matchJson)
             TechnicianDetailScreen(

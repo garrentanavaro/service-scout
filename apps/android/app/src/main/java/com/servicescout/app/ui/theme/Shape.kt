@@ -24,6 +24,8 @@ object AppSpacing {
     val CardGap = 12.dp
     val CardPadding = 20.dp
     val HeroPadding = 24.dp
+    /** Roomier cards where a screen stacks several of them (C9 Booking detail). */
+    val CardPaddingRoomy = 24.dp
     val RowVertical = 14.dp
     val SphereGap = 10.dp
     val NavSafeSpace = 96.dp

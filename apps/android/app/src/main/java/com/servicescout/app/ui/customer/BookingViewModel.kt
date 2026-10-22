@@ -54,15 +54,33 @@ class BookingViewModel @Inject constructor(
     private val _repairRequest = MutableStateFlow<RepairRequest?>(null)
     val repairRequest: StateFlow<RepairRequest?> = _repairRequest
 
+    /** Saved state of the technician on C5; null until the profile says. */
+    private val _favorite = MutableStateFlow<Boolean?>(null)
+    val favorite: StateFlow<Boolean?> = _favorite
+
     fun loadTechnicianProfile(technicianId: String) {
         viewModelScope.launch {
             _profileState.value = TechnicianProfileState(isLoading = true)
             try {
                 val tech = repository.getTechnician(technicianId)
+                _favorite.value = tech.isFavorite
                 val reviews = repository.getReviews(technicianId)
                 _profileState.value = TechnicianProfileState(technician = tech, reviews = reviews)
             } catch (e: Exception) {
                 _profileState.value = TechnicianProfileState(error = e.message)
+            }
+        }
+    }
+
+    /** Flips the heart right away and puts it back if the server says no. */
+    fun setFavorite(technicianId: String, saved: Boolean) {
+        val before = _favorite.value
+        _favorite.value = saved
+        viewModelScope.launch {
+            try {
+                _favorite.value = repository.setFavorite(technicianId, saved)
+            } catch (_: Exception) {
+                _favorite.value = before
             }
         }
     }

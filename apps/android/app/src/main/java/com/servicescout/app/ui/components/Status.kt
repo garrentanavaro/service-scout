@@ -30,18 +30,21 @@ import com.servicescout.app.ui.theme.AppType
  * The single status a user sees per request (FIGMA_BRIEF.md §4.1, handoff §3.2).
  * Derived from the real backend enums; no new enum values are sent to or expected from the API.
  */
-enum class DisplayStatus(@StringRes val label: Int, val color: Color, val step: Int?) {
-    ChooseTechnician(R.string.status_choose_technician, AppColors.InkTertiary, 1),
-    AwaitingConfirmation(R.string.status_awaiting_confirmation, AppColors.Accent, 2),
-    NewTimeProposed(R.string.status_new_time_proposed, AppColors.Heat, 2),
-    Scheduled(R.string.status_scheduled, AppColors.Ice[0], 3),
+enum class DisplayStatus(@StringRes val label: Int, private val tone: () -> Color, val step: Int?) {
+    ChooseTechnician(R.string.status_choose_technician, { AppColors.InkTertiary }, 1),
+    AwaitingConfirmation(R.string.status_awaiting_confirmation, { AppColors.Accent }, 2),
+    NewTimeProposed(R.string.status_new_time_proposed, { AppColors.Heat }, 2),
+    Scheduled(R.string.status_scheduled, { AppColors.Ice[0] }, 3),
     // Still step 3 of the ring: the visit is confirmed and the technician is driving over
-    OnTheWay(R.string.status_on_the_way, AppColors.Ice[1], 3),
-    InProgress(R.string.status_in_progress, AppColors.Mint[1], 4),
-    Completed(R.string.status_completed, AppColors.Primary, 5),
-    DeclinedByTechnician(R.string.status_declined_by_technician, AppColors.Ember[0], 1),
-    BookingCancelled(R.string.status_booking_cancelled, AppColors.Ember[0], null),
-    RequestCancelled(R.string.status_request_cancelled, AppColors.Ember[0], null);
+    OnTheWay(R.string.status_on_the_way, { AppColors.Ice[1] }, 3),
+    InProgress(R.string.status_in_progress, { AppColors.Mint[1] }, 4),
+    Completed(R.string.status_completed, { AppColors.Primary }, 5),
+    DeclinedByTechnician(R.string.status_declined_by_technician, { AppColors.Ember[0] }, 1),
+    BookingCancelled(R.string.status_booking_cancelled, { AppColors.Ember[0] }, null),
+    RequestCancelled(R.string.status_request_cancelled, { AppColors.Ember[0] }, null);
+
+    /** Looked up on use so it follows Light / Dark. */
+    val color: Color get() = tone()
 
     /** Booking still needs something to happen (shown in hero rings and counters). */
     val isActive: Boolean

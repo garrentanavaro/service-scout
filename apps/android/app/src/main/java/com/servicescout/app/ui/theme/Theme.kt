@@ -1,44 +1,56 @@
 package com.servicescout.app.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 
-private val LightColorScheme = lightColorScheme(
-    primary = AppColors.Primary,
-    onPrimary = AppColors.OnPrimary,
-    primaryContainer = AppColors.PrimarySoft,
-    onPrimaryContainer = AppColors.Primary,
-    secondary = AppColors.HeroInk,
-    onSecondary = AppColors.OnHeroInk,
-    secondaryContainer = AppColors.SurfaceSunken,
-    onSecondaryContainer = AppColors.InkPrimary,
-    tertiary = AppColors.Accent,
-    onTertiary = AppColors.InkPrimary,
-    tertiaryContainer = AppColors.AccentSoft,
-    onTertiaryContainer = AppColors.AccentInk,
-    background = AppColors.Canvas,
-    onBackground = AppColors.InkPrimary,
-    surface = AppColors.Surface,
-    onSurface = AppColors.InkPrimary,
-    surfaceVariant = AppColors.SurfaceSunken,
-    onSurfaceVariant = AppColors.InkSecondary,
-    surfaceTint = Color.Transparent, // no M3 tonal elevation tint
-    outline = AppColors.SurfaceTrack,
-    outlineVariant = AppColors.Hairline,
-    error = AppColors.Ember[0],
-    onError = AppColors.OnPrimary,
-    errorContainer = AppColors.Ember[3],
-    onErrorContainer = AppColors.Ember[0],
-    scrim = AppColors.InkPrimary,
-)
+/** Material roles for the few M3 widgets we use (pickers, sheets, text fields). */
+private fun colorSchemeFor(p: AppPalette): ColorScheme =
+    (if (p.isDark) darkColorScheme() else lightColorScheme()).copy(
+        primary = p.primary,
+        onPrimary = p.onPrimary,
+        primaryContainer = p.primarySoft,
+        onPrimaryContainer = p.primary,
+        secondary = p.heroInk,
+        onSecondary = p.onHeroInk,
+        secondaryContainer = p.surfaceSunken,
+        onSecondaryContainer = p.inkPrimary,
+        tertiary = p.accent,
+        onTertiary = p.inkPrimary,
+        tertiaryContainer = p.accentSoft,
+        onTertiaryContainer = p.accentInk,
+        background = p.canvas,
+        onBackground = p.inkPrimary,
+        surface = p.surface,
+        onSurface = p.inkPrimary,
+        surfaceVariant = p.surfaceSunken,
+        onSurfaceVariant = p.inkSecondary,
+        surfaceTint = Color.Transparent, // no M3 tonal elevation tint
+        outline = p.surfaceTrack,
+        outlineVariant = p.hairline,
+        error = p.ember[0],
+        onError = p.onPrimary,
+        errorContainer = p.ember[3],
+        onErrorContainer = p.ember[0],
+        scrim = p.scrim,
+    )
 
-/** Light mode only (see CLAUDE_CODE_UI_HANDOFF.md §0). Edge-to-edge is enabled in MainActivity. */
+/**
+ * [darkTheme] picks the dark palette (Profile → Appearance: Light, Dark or System default).
+ * Previews stay light. Edge-to-edge and system bar icons are set in MainActivity.
+ */
 @Composable
-fun ServiceScoutTheme(content: @Composable () -> Unit) {
+fun ServiceScoutTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
+    val palette = if (darkTheme) DarkPalette else LightPalette
+    // Set before any screen reads a token, so the whole tree draws with one palette
+    if (AppColors.palette !== palette) AppColors.palette = palette
+    val colorScheme = remember(palette) { colorSchemeFor(palette) }
     MaterialTheme(
-        colorScheme = LightColorScheme,
+        colorScheme = colorScheme,
         typography = Typography,
         shapes = AppMaterialShapes,
         content = content,

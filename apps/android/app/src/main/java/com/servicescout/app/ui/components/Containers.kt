@@ -60,6 +60,8 @@ fun FloatingCard(
     color: Color = AppColors.Surface,
     onClick: (() -> Unit)? = null,
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    /** Overrides the default padding (20, hero 24). */
+    contentPadding: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = if (hero) AppShapes.CardXL else AppShapes.Card
@@ -69,7 +71,7 @@ fun FloatingCard(
             .clip(shape)
             .background(color)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(if (hero) AppSpacing.HeroPadding else AppSpacing.CardPadding),
+            .padding(contentPadding ?: if (hero) AppSpacing.HeroPadding else AppSpacing.CardPadding),
         horizontalAlignment = horizontalAlignment,
     ) {
         if (title != null) {
@@ -146,11 +148,14 @@ fun PlusCircle(onClick: () -> Unit, contentDescription: String?, modifier: Modif
     }
 }
 
-enum class InfoTone(val color: Color) {
-    Neutral(AppColors.InkSecondary),
-    Butter(AppColors.Butter),
-    Heat(AppColors.Heat),
-    Ember(AppColors.Ember[0]),
+/** Colors are looked up on use so they follow Light / Dark. */
+enum class InfoTone(private val tone: () -> Color) {
+    Neutral({ AppColors.InkSecondary }),
+    Butter({ AppColors.Butter }),
+    Heat({ AppColors.Heat }),
+    Ember({ AppColors.Ember[0] });
+
+    val color: Color get() = tone()
 }
 
 /** Tinted banner (tone at 14%): icon, bold title, muted body, optional dismiss. [Figma 11:193] */
@@ -287,7 +292,7 @@ fun <T> StackedCards(
                         start = AppSpacing.CardPadding,
                         end = AppSpacing.CardPadding,
                         top = if (index == 0) 16.dp else 16.dp + overlap,
-                        bottom = 16.dp,
+                        bottom = 18.dp,
                     ),
             ) {
                 card(item, expanded)
