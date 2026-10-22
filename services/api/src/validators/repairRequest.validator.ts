@@ -65,10 +65,6 @@ export const extraChargeSchema = z.object({
   })
 });
 
-export const paySchema = z.object({
-  body: z.object({ method: z.enum(['QRIS', 'EWALLET', 'TRANSFER', 'CASH']) })
-});
-
 export const messageSchema = z.object({
   body: z.object({ content: z.string().trim().min(1).max(1000) })
 });

@@ -35,6 +35,11 @@ export const errorHandler = (err: any, req: Request, res: Response, next: NextFu
     return res.status(400).json({ error: { code: 'BAD_REQUEST', message: err.message || 'Bad Request' } });
   }
 
+  // Midtrans keys missing (503) or Midtrans refused / didn't answer (502)
+  if (err.code === 'PAYMENT_UNAVAILABLE' || err.code === 'PAYMENT_PROVIDER_ERROR') {
+    return res.status(err.code === 'PAYMENT_UNAVAILABLE' ? 503 : 502).json({ error: { code: err.code, message: err.message } });
+  }
+
   if (err.code === 'NOT_FOUND') {
     return res.status(404).json({ error: { code: 'NOT_FOUND', message: err.message || 'Not Found' } });
   }

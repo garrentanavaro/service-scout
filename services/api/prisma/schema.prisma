@@ -37,13 +37,6 @@ enum BookingStatus {
   CANCELLED
 }
 
-enum PaymentMethod {
-  QRIS
-  EWALLET
-  TRANSFER
-  CASH
-}
-
 enum ExtraChargeStatus {
   PENDING
   APPROVED
@@ -188,16 +181,22 @@ model Booking {
   payment         Payment?
 }
 
-// Demo payment for a finished or stopped booking: no real money moves, it is PAID right away
+// Payment for a finished or stopped booking, through Midtrans Snap. It starts PENDING with a payment page
+// and becomes PAID (or FAILED) when Midtrans reports the transaction.
 model Payment {
-  id        String        @id @default(uuid())
-  bookingId String        @unique
-  method    PaymentMethod
-  amount    Float         // the booking total at the time of paying
-  status    PaymentStatus @default(PAID)
-  paidAt    DateTime      @default(now())
+  id          String        @id @default(uuid())
+  bookingId   String        @unique
+  provider    String        @default("MIDTRANS") // DEMO for payments made before Midtrans
+  orderId     String        @unique // sent to Midtrans; a retry gets a new one
+  method      String?       // QRIS, EWALLET, TRANSFER, CARD or OTHER, once the customer has paid
+  amount      Float         // the booking total at the time of paying
+  status      PaymentStatus @default(PENDING)
+  redirectUrl String?       // the Snap payment page
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @default(now()) @updatedAt
 
-  booking   Booking       @relation(fields: [bookingId], references: [id])
+  booking     Booking       @relation(fields: [bookingId], references: [id])
 }
 
 // Parts or work added during the job. The customer approves or declines each one.

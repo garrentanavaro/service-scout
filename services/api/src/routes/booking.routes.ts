@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { BookingController } from '../controllers/booking.controller';
 import { ChatController } from '../controllers/chat.controller';
+import { PaymentController } from '../controllers/payment.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
-import { cancelBookingSchema, completeSchema, createBookingSchema, extraChargeSchema, locationSchema, messageSchema, onTheWaySchema, paySchema, proposeTimeSchema, reviewSchema } from '../validators/repairRequest.validator';
+import { cancelBookingSchema, completeSchema, createBookingSchema, extraChargeSchema, locationSchema, messageSchema, onTheWaySchema, proposeTimeSchema, reviewSchema } from '../validators/repairRequest.validator';
 
 const router = Router();
 const validate = (schema: any) => (req: any, res: any, next: any) => {
@@ -20,7 +21,9 @@ router.patch('/:id/reject-proposal', authMiddleware, roleMiddleware(['CUSTOMER']
 router.post('/:id/review', authMiddleware, roleMiddleware(['CUSTOMER']), validate(reviewSchema), BookingController.createReview);
 router.patch('/:id/extra-charges/:chargeId/approve', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.approveExtraCharge);
 router.patch('/:id/extra-charges/:chargeId/decline', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.declineExtraCharge);
-router.post('/:id/pay', authMiddleware, roleMiddleware(['CUSTOMER']), validate(paySchema), BookingController.pay);
+// Midtrans: start (or reopen) the payment page; refresh asks Midtrans for the latest status
+router.post('/:id/pay', authMiddleware, roleMiddleware(['CUSTOMER']), PaymentController.start);
+router.post('/:id/pay/refresh', authMiddleware, PaymentController.refresh);
 
 // Technician actions
 router.patch('/:id/accept', authMiddleware, roleMiddleware(['TECHNICIAN']), BookingController.accept);
