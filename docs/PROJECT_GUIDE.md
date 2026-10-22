@@ -115,6 +115,8 @@ erDiagram
     Booking ||--o{ Message : "chat"
     Booking ||--o{ BookingEvent : "status history"
     Booking ||--o{ JobPhoto : "report photos"
+    User ||--o{ FavoriteTechnician : "saves (customer)"
+    Technician ||--o{ FavoriteTechnician : "saved by"
 
     User {
         uuid id
@@ -252,7 +254,7 @@ sequenceDiagram
 2. Keep only those who are `APPROVED`, `isAvailable` (online) and have a saved location, and drop anyone who already declined this request.
 3. Compute the distance from the request's location with the Haversine formula (`src/utils/haversine.ts`).
 4. Use the technician's `customPrice` for that category if set, otherwise their `basePrice`.
-5. Sort by **rating (highest first), then distance (closest first)**, and return the **top 3**.
+5. Sort **saved technicians first** (the customer's hearts, `FavoriteTechnician`), then by **rating (highest first), then distance (closest first)**, and return the **top 3**. Each match carries `isFavorite`.
 
 There is no maximum distance: a technician 40 km away can still appear if they are rated higher.
 
@@ -386,8 +388,11 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/bookings/:id/location` | customer or technician of the booking | Status and the technician's last position |
 | PATCH | `/bookings/:id/start` | technician | Start a `SCHEDULED` or `ON_THE_WAY` job. Clears the live location |
 | PATCH | `/bookings/:id/complete` | technician | Complete an `IN_PROGRESS` job with an optional report: `work` (up to 10 items), `note` (max 500), `photos` (up to 6, `{ url, label: BEFORE \| AFTER }`) |
-| GET | `/technicians/:id` | logged in | Public profile of an approved technician (name only, no email or phone) |
+| GET | `/technicians/:id` | logged in | Public profile of an approved technician (name only, no email or phone), with `isFavorite` for the viewer |
 | GET | `/technicians/:id/reviews` | logged in | Reviews, newest first (`?page=1&limit=10`) |
+| GET | `/favorites` | customer | Saved technicians, newest first, with `completedWithYou` (finished jobs for this customer) |
+| PUT | `/favorites/:technicianId` | customer | Save an approved technician (saving twice is fine) |
+| DELETE | `/favorites/:technicianId` | customer | Remove a saved technician |
 | GET | `/technician/profile` | technician | Own profile with services |
 | PATCH | `/technician/profile` | technician | Update bio, service areas, base price, categories, and work location (`latitude` + `longitude`, sent together) |
 | PATCH | `/technician/availability` | technician | Go online/offline |
@@ -447,9 +452,9 @@ Screen (Composable)  ── user events ──▶  ViewModel  ──▶  Reposit
 | `MainActivity.kt`, `ServiceScoutApp.kt` | Entry point (edge-to-edge, status bar scrim) and the Hilt application class |
 | `data/model/Models.kt` | All API data classes (`RepairRequest`, `Booking`, `TechnicianMatch`, `TechnicianBooking`, `EarningsSummary`…) |
 | `data/remote/` | Retrofit interfaces (`AuthApi`, `AdminApi`, `CustomerApi.kt` holds the rest) and `AuthInterceptor` |
-| `data/repository/` | `AuthRepository`, `CustomerRepository`, `TechnicianRepository`, `AdminRepository` (interface), `ApiAdminRepository` (real API) and `FakeAdminRepository` (sample data for previews and offline demos) |
+| `data/repository/` | `AuthRepository`, `AppearanceRepository` (Light / Dark / System, kept on the phone), `CustomerRepository`, `TechnicianRepository`, `AdminRepository` (interface), `ApiAdminRepository` (real API) and `FakeAdminRepository` (sample data for previews and offline demos) |
 | `di/` | `NetworkModule` (Retrofit, OkHttp, DataStore, base URL) and `AdminModule` (binds `ApiAdminRepository`; swap in the fake one to demo without a backend) |
-| `ui/theme/` | Design tokens: `Color.kt` (`AppColors`), `Type.kt` (`AppType`), `Shape.kt` (`AppShapes`, `AppSpacing`, shadows), `Theme.kt` |
+| `ui/theme/` | Design tokens: `Color.kt` (`AppColors` over a `LightPalette` / `DarkPalette`), `Type.kt` (`AppType`), `Shape.kt` (`AppShapes`, `AppSpacing`, shadows), `Theme.kt` |
 | `ui/components/` | Reusable UI: buttons, inputs, chips, spheres, cards, bottom nav, sheets, empty/error/loading states, `Status.kt` |
 | `ui/util/` | `Formatters` (Rupiah, dates, UTC conversion), `Geo` (client-side distance), `Motion` (durations, easing, reduced motion) |
 | `ui/navigation/` | `NavGraph.kt` (all routes) and `Transitions.kt` (screen animations) |
@@ -457,6 +462,7 @@ Screen (Composable)  ── user events ──▶  ViewModel  ──▶  Reposit
 | `ui/customer/` | Customer screens, `CustomerShell` (tabs + "+" button), view models |
 | `ui/technician/` | Technician screens, `TechnicianShell` (tabs + Online/Offline button), view models |
 | `ui/admin/` | Admin screens, `AdminShell` (tabs + "Review next" button), `AdminViewModel` |
+| `ui/settings/` | `Appearance.kt`: the Appearance row and sheet shared by the customer Profile, technician Profile and admin More |
 
 ### App start and navigation
 
@@ -494,12 +500,13 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | C1 | Customer home | `customer/CustomerHomeScreen.kt` | `customer_home` |
 | C2 | New repair request | `customer/RepairRequestScreen.kt` | `repair_request_new`, `repair_request/{categoryJson}` |
 | C3–C4 | Finding technicians / matches, with Filter & sort (on the phone, `MatchFilters.kt`) | `customer/MatchingScreen.kt` | `matching/{requestId}` |
-| C5–C6 | Technician detail + booking sheet | `customer/TechnicianDetailScreen.kt` | `technician_detail/{requestId}/{matchJson}` |
+| C5–C6 | Technician detail + booking sheet, save heart | `customer/TechnicianDetailScreen.kt` | `technician_detail/{requestId}/{matchJson}` (`requestId` = `none` when opened from Saved technicians: no distance, no booking) |
 | C7 | Request sent | `customer/BookingConfirmationScreen.kt` | `booking_confirmation` |
 | C8 | My requests | `customer/BookingHistoryScreen.kt` | `booking_history` |
 | C9 | Request detail | `customer/RepairRequestDetailScreen.kt` | `repair_request_detail/{requestId}` |
 | C10–C11 | Notifications, profile | `customer/CustomerAccountScreens.kt` | `customer_notifications`, `customer_profile` |
 | C11 | Edit profile (name, phone, change password) | `customer/EditProfileScreen.kt` | `customer_edit_profile` |
+| C16 | Saved technicians | `customer/SavedTechniciansScreen.kt` | `saved_technicians` |
 | T1 | Technician home | `technician/TechnicianHomeScreen.kt` | `tech_home` |
 | T2 | Request detail | `technician/RequestDetailScreen.kt` | `tech_request_detail/{id}` |
 | T3 | All new requests | `technician/RequestListScreen.kt` | `tech_request_list` |
@@ -521,7 +528,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 ### Conventions
 
 - **All user-facing text lives in `res/values/strings.xml`.** No hardcoded strings in Kotlin. The UI language is English.
-- **Colors, type and spacing come from `AppColors`, `AppType`, `AppShapes` and `AppSpacing`.** Don't write `Color(0xFF…)` in screens.
+- **Colors, type and spacing come from `AppColors`, `AppType`, `AppShapes` and `AppSpacing`.** Don't write `Color(0xFF…)` in screens. Read tokens when drawing, not once at startup: an `enum` or top-level `val` that stores `AppColors.X` keeps the light color in dark mode (see `DisplayStatus`, which looks its color up on use).
 - **Times:** pickers produce local time; convert with `Formatters.toIsoUtc` before sending. Parse API times with `Formatters.parseIso`.
 - **Navigation arguments** that are objects (a category, a match) are passed as URL-encoded JSON strings, e.g. `technician_detail/{requestId}/{matchJson}`.
 - **Every list screen** has loading (skeleton), empty and error states from `ui/components/States.kt`.
@@ -534,7 +541,8 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 The visual rules come from `DESIGN.md` (in the project root folder) and the Figma file. In code:
 
 - **Fonts:** Instrument Sans (UI text) and Newsreader SemiBold (serif headlines and names), bundled in `res/font`.
-- **Color:** A warm off-white canvas, deep teal primary (`#0E5E63`), and four "material" families used for spheres and accents: Ice (blue), Mint (green), Heat (amber) and Ember (red). Light mode only; dynamic color is off.
+- **Color:** A warm off-white canvas, deep teal primary (`#0E5E63`), and four "material" families used for spheres and accents: Ice (blue), Mint (green), Heat (amber) and Ember (red). Dynamic color is off.
+- **Light and dark:** Profile → Appearance picks Light, Dark or System default. `ServiceScoutTheme` swaps the palette behind `AppColors`, so screens need no changes. In dark mode surfaces turn dark teal-grey, Primary becomes a light teal with dark text on it, and HeroInk flips (dark chips become light chips). Text on light spheres uses the fixed `SphereInk`, not HeroInk.
 - **Signature elements:** glossy *spheres* for categories, avatars and stats; *floating cards* with soft shadows; *stacked cards* for lists; a *hero ring* that shows booking progress in 5 steps.
 - **Motion** (`ui/util/Motion.kt`, `ui/navigation/Transitions.kt`): details slide in at 350 ms, sheets slide up at 400 ms, tabs fade at 150 ms. Loaders and count-up numbers stop animating when the system's reduced-motion setting is on.
 - **Launcher icon:** a simplified beaver head drawn by `docs/design/brand/launcher_mark.py`. Edit the script and re-run it to change the icon in every density.
@@ -582,6 +590,8 @@ These are verified against the current code. Most are backend work that the new 
 - **Start/complete have no time checks.** A technician can start a job days early.
 - **Live location only flows while the technician's Job screen (T5) is open.** There is no background location service, so a phone in a pocket with the app closed stops updating the customer's map. The map shows how old the last position is.
 - **Uploaded photos come back as `/uploads/...`.** The app turns them into full URLs with `mediaUrl()` (`data/remote/ApiUrls.kt`), next to `API_BASE_URL`.
+- **The native date and time pickers stay light** in dark mode. They come from the XML theme (`Theme.Material.Light`), which follows neither the in-app Appearance choice nor Compose.
+- **The first screen color comes from XML.** `values-night/colors.xml` gives the window a dark canvas when the phone is dark; if the app is set to Light on a dark phone, the first frame before Compose draws is dark.
 - **Only technicians who declined are skipped in matching.** After a customer cancel, that technician can still be suggested again, on purpose: the customer may just want another time.
 
 **Setup gotchas**

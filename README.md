@@ -46,6 +46,12 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 - **Filter & sort matches**: Sort by recommended, closest, lowest price or top rated, and filter by distance, price and rating.
 - **Edit profile**: Customers change their name, phone and password.
 
+### ✅ UI feedback (22 Oct)
+- **Services first**: The category row sits at the top of Home.
+- **Saved technicians**: A heart on Matches and on the technician profile saves a technician. Saved technicians appear first in matching and are listed under Profile → Saved technicians.
+- **Appearance**: Light, Dark or System default, from the profile of every role.
+- **Roomier cards** on the booking detail screen and in stacked lists.
+
 ### ✅ Field work (Figma v2, part 3)
 - **On the way**: The technician taps "I'm on the way" and their phone shares its location while the job screen is open.
 - **Live tracking**: The customer follows the technician on an OpenStreetMap map with a rough arrival time.
