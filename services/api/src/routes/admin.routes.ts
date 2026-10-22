@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { AdminController } from '../controllers/admin.controller';
+import { SubscriptionController } from '../controllers/subscription.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
 import { verificationSchema, categorySchema, suspendSchema, documentReviewSchema, pricingSchema } from '../validators/admin.validator';
@@ -28,5 +29,8 @@ router.get('/platform', AdminController.getPlatform);
 router.patch('/documents/:id', validate(documentReviewSchema), AdminController.reviewDocument);
 router.get('/pricing', AdminController.getPricing);
 router.patch('/pricing', validate(pricingSchema), AdminController.updatePricing);
+router.get('/plans', SubscriptionController.adminPlans);
+router.post('/plans', SubscriptionController.savePlan);
+router.patch('/plans/:id', SubscriptionController.savePlan);
 
 export default router;

@@ -3,6 +3,7 @@ import { FavoriteService } from './favorite.service';
 import { SERVICE_FEE_RATE } from './booking.service';
 import { PricingService } from './pricing.service';
 import { PromotionService } from './promotion.service';
+import { SubscriptionService } from './subscription.service';
 
 /** What the technician keeps: the customer total without the platform's 5% fee. */
 const technicianShare = (totalPrice: number) => Math.round(totalPrice / (1 + SERVICE_FEE_RATE));
@@ -192,29 +193,44 @@ export class TechnicianService {
       orderBy: { updatedAt: 'desc' }
     });
 
-    const total = completedBookings.reduce((sum, b) => sum + technicianShare(b.totalPrice), 0);
-    
+    // Finished maintenance-plan visits are paid per visit (their payout is already without the fee)
+    const planVisits = await SubscriptionService.completedVisits(tech.id);
+
     const now = new Date();
     const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    
-    const thisMonthBookings = completedBookings.filter(b => new Date(b.updatedAt) >= firstDayOfMonth);
-    const thisMonth = thisMonthBookings.reduce((sum, b) => sum + technicianShare(b.totalPrice), 0);
 
-    const bookingsList = completedBookings.map(b => ({
-      id: b.id,
-      completedAt: b.updatedAt.toISOString(),
-      totalPrice: b.totalPrice,
-      earned: technicianShare(b.totalPrice),
-      checkVisit: b.status === 'STOPPED',
-      customerName: b.customer.name,
-      categoryName: b.repairRequest.category.name,
-      rating: b.review?.rating ?? null
-    }));
+    const bookingsList = [
+      ...completedBookings.map(b => ({
+        id: b.id,
+        completedAt: b.updatedAt.toISOString(),
+        totalPrice: b.totalPrice,
+        earned: technicianShare(b.totalPrice),
+        checkVisit: b.status === 'STOPPED',
+        planVisit: false,
+        customerName: b.customer.name,
+        categoryName: b.repairRequest.category.name,
+        rating: b.review?.rating ?? null
+      })),
+      ...planVisits.map(v => ({
+        id: v.id,
+        completedAt: (v.completedAt ?? v.scheduledAt).toISOString(),
+        totalPrice: v.payout,
+        earned: v.payout,
+        checkVisit: false,
+        planVisit: true,
+        customerName: v.subscription.customer.name,
+        categoryName: `${v.subscription.plan.name} plan · visit ${v.number} of ${v.subscription.visitsTotal}`,
+        rating: null
+      })),
+    ].sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+
+    const total = bookingsList.reduce((sum, e) => sum + e.earned, 0);
+    const thisMonth = bookingsList.filter(e => new Date(e.completedAt) >= firstDayOfMonth).reduce((sum, e) => sum + e.earned, 0);
 
     return {
       total,
       thisMonth,
-      completedCount: completedBookings.length,
+      completedCount: bookingsList.length,
       bookings: bookingsList
     };
   }

@@ -2,6 +2,7 @@ import { PrismaClient, Payment } from '@prisma/client';
 import { bookingInclude } from './booking.service';
 import { createSnapTransaction, getStatus, isConfigured, isProduction, isValidSignature, methodOf, resultOf } from '../utils/midtrans';
 import { PromotionService } from './promotion.service';
+import { SubscriptionService } from './subscription.service';
 const prisma = new PrismaClient();
 
 // A Snap payment page stays valid for 24 hours; reuse it a little less than that
@@ -77,6 +78,11 @@ export class PaymentService {
     // Profile boosts use their own order ids
     if (String(body.order_id).startsWith('PR-')) {
       await PromotionService.handleOrder(body.order_id);
+      return { ok: true };
+    }
+    // Maintenance plans too
+    if (String(body.order_id).startsWith('PL-')) {
+      await SubscriptionService.handleOrder(body.order_id);
       return { ok: true };
     }
     const payment = await prisma.payment.findUnique({ where: { orderId: body.order_id } });

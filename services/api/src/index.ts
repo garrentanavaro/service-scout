@@ -12,6 +12,7 @@ import technicianDashboardRoutes from './routes/technicianDashboard.routes';
 import uploadRoutes from './routes/upload.routes';
 import adminRoutes from './routes/admin.routes';
 import favoriteRoutes from './routes/favorite.routes';
+import subscriptionRoutes, { planRoutes } from './routes/subscription.routes';
 import paymentRoutes from './routes/payment.routes';
 import { errorHandler } from './middleware/error.middleware';
 
@@ -37,6 +38,8 @@ app.use('/technicians', technicianRoutes);         // Public technician matching
 app.use('/upload', uploadRoutes);
 app.use('/payments', paymentRoutes);                 // Midtrans notifications (public, signed)
 app.use('/favorites', favoriteRoutes);               // CUSTOMER saved technicians
+app.use('/plans', planRoutes);                       // Maintenance plans open for sign-up
+app.use('/subscriptions', subscriptionRoutes);       // CUSTOMER maintenance plan
 app.use('/admin', adminRoutes);                    // ADMIN-only management
 
 app.get('/health', async (req, res) => {

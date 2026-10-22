@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { TechnicianController } from '../controllers/technician.controller';
+import { SubscriptionController } from '../controllers/subscription.controller';
+import { visitCompleteSchema } from '../validators/subscription.validator';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
 import { updateProfileSchema, updateAvailabilitySchema, documentSchema, promotionSchema } from '../validators/technician.validator';
@@ -24,5 +26,11 @@ router.put('/documents/:type', validate(documentSchema), TechnicianController.up
 router.get('/promotions', TechnicianController.getPromotions);
 router.post('/promotions', validate(promotionSchema), TechnicianController.startPromotion);
 router.post('/promotions/:id/refresh', TechnicianController.refreshPromotion);
+// Maintenance plan visits (T10)
+router.get('/plan-visits', SubscriptionController.technicianOverview);
+router.get('/plan-visits/:id', SubscriptionController.visitDetail);
+router.patch('/plan-visits/:id/start', SubscriptionController.startVisit);
+router.patch('/plan-visits/:id/complete', validate(visitCompleteSchema), SubscriptionController.completeVisit);
+router.post('/plans/:subscriptionId/take', SubscriptionController.take);
 
 export default router;

@@ -71,6 +71,7 @@ model User {
   reviewsGiven      Review[]        @relation("CustomerReviews")
   messagesSent      Message[]
   favoriteTechnicians FavoriteTechnician[]
+  subscriptions     CustomerSubscription[]
 }
 
 model Technician {
@@ -96,6 +97,7 @@ model Technician {
   savedBy            FavoriteTechnician[]
   documents          TechnicianDocument[]
   promotions         Promotion[]
+  planSubscriptions  CustomerSubscription[]
 }
 
 enum DocumentType {
@@ -158,6 +160,90 @@ model Promotion {
   technician   Technician    @relation(fields: [technicianId], references: [id], onDelete: Cascade)
 
   @@index([technicianId])
+}
+
+enum PlanPeriod {
+  YEAR
+  MONTH
+}
+
+enum SubscriptionStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum PlanVisitStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+}
+
+// Maintenance plan, paid upfront (admin, AD10). [visits] per period; [categoryIds] are the services it covers
+model SubscriptionPlan {
+  id            String                 @id @default(uuid())
+  name          String                 @unique
+  description   String?
+  price         Float
+  period        PlanPeriod             @default(YEAR)
+  visits        Int
+  maxUnits      Int
+  categoryIds   String[]
+  active        Boolean                @default(true) // false = paused for new sign-ups
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @default(now()) @updatedAt
+
+  subscriptions CustomerSubscription[]
+}
+
+// A customer's plan: paid through Midtrans (PL- orders), served by one technician rated 4.7 or higher
+model CustomerSubscription {
+  id           String             @id @default(uuid())
+  customerId   String
+  planId       String
+  technicianId String?            // null until a top-rated technician is found or takes it
+  status       SubscriptionStatus @default(PENDING_PAYMENT)
+  price        Float              // what was paid (plans may change later)
+  visitsTotal  Int
+  units        Json               // [{ name, categoryId }]
+  address      String
+  latitude     Float?
+  longitude    Float?
+  firstVisitAt DateTime
+  orderId      String             @unique
+  redirectUrl  String?
+  method       String?
+  paidAt       DateTime?
+  startsAt     DateTime?
+  endsAt       DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @default(now()) @updatedAt
+
+  customer     User               @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  plan         SubscriptionPlan   @relation(fields: [planId], references: [id])
+  technician   Technician?        @relation(fields: [technicianId], references: [id], onDelete: SetNull)
+  visits       PlanVisit[]
+
+  @@index([customerId])
+  @@index([technicianId])
+}
+
+// One visit of a plan; the technician earns [payout] when it is completed
+model PlanVisit {
+  id             String               @id @default(uuid())
+  subscriptionId String
+  number         Int                  // 1-based, "visit 2 of 4"
+  scheduledAt    DateTime
+  status         PlanVisitStatus      @default(SCHEDULED)
+  payout         Float
+  note           String?              // left by the technician for the next visit
+  startedAt      DateTime?
+  completedAt    DateTime?
+
+  subscription   CustomerSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, number])
 }
 
 // A technician a customer saved with the heart. Saved technicians come first in matching.
