@@ -116,6 +116,7 @@ erDiagram
     Booking ||--o{ BookingEvent : "status history"
     Booking ||--o{ JobPhoto : "report photos"
     Booking ||--o{ ExtraCharge : "parts added during the job"
+    Booking ||--o| Payment : "demo payment"
     User ||--o{ FavoriteTechnician : "saves (customer)"
     Technician ||--o{ FavoriteTechnician : "saved by"
 
@@ -250,6 +251,9 @@ sequenceDiagram
     App->>API: PATCH /bookings/:id/complete
     Note over API: Booking = COMPLETED<br/>(counts toward earnings)
 
+    C->>App: Pays (demo): picks QRIS, e-wallet, transfer or cash
+    App->>API: POST /bookings/:id/pay
+    Note over API: Payment saved, Booking.paymentStatus = PAID
     C->>App: Rates the job (1–5 stars, optional comment)
     App->>API: POST /bookings/:id/review
     Note over API: Review saved<br/>Technician rating = average of their reviews
@@ -400,6 +404,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/cancel` | customer | Cancel while `PENDING_ACCEPTANCE` or `RESCHEDULE_PROPOSED`, with an optional `reason` (max 200). Reopens the request |
 | PATCH | `/bookings/:id/accept-proposal` | customer | Take the technician's proposed time |
 | PATCH | `/bookings/:id/reject-proposal` | customer | Keep the original time |
+| POST | `/bookings/:id/pay` | customer | Demo payment once the booking is `COMPLETED` or `STOPPED`: `method` = `QRIS`, `EWALLET`, `TRANSFER` or `CASH`. Paid right away for the current total (409 if already paid) |
 | PATCH | `/bookings/:id/extra-charges/:chargeId/approve` | customer | Approve a waiting extra charge; the total is rebuilt |
 | PATCH | `/bookings/:id/extra-charges/:chargeId/decline` | customer | Decline it. A required one stops the job at the check fee |
 | POST | `/bookings/:id/review` | customer | Review a `COMPLETED` booking once: `rating` 1–5, optional `comment` (max 500). Updates the technician's rating |
@@ -409,6 +414,8 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/on-the-way` | technician | `SCHEDULED` → `ON_THE_WAY`, with an optional first `latitude`/`longitude` |
 | PATCH | `/bookings/:id/location` | technician | Live location while `ON_THE_WAY` (`latitude`, `longitude`) |
 | GET | `/bookings/:id/location` | customer or technician of the booking | Status and the technician's last position |
+| GET | `/bookings/:id/messages` | customer or technician of the booking | Chat, oldest first (`?after=<ISO time>` for polling). Each message has `mine`; `canSend` is false once the job is over |
+| POST | `/bookings/:id/messages` | customer or technician of the booking | Send `content` (1–1000 chars) while the booking is `SCHEDULED`, `ON_THE_WAY` or `IN_PROGRESS` |
 | PATCH | `/bookings/:id/start` | technician | Start a `SCHEDULED` or `ON_THE_WAY` job. Clears the live location |
 | POST | `/bookings/:id/extra-charges` | technician | Add a part or extra work while `IN_PROGRESS`: `item` (2–80), `amount` (Rp 1.000–10.000.000), `required`, optional `note` (max 200). One may wait at a time |
 | PATCH | `/bookings/:id/close-check` | technician | Close a `STOPPED` job as a check visit |
@@ -531,6 +538,8 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | C9 | Request detail | `customer/RepairRequestDetailScreen.kt` | `repair_request_detail/{requestId}` |
 | C10–C11 | Notifications, profile | `customer/CustomerAccountScreens.kt` | `customer_notifications`, `customer_profile` |
 | C11 | Edit profile (name, phone, change password) | `customer/EditProfileScreen.kt` | `customer_edit_profile` |
+| C13 / T5 chat | Booking chat, shared by both roles | `chat/ChatScreen.kt` | `chat/{bookingId}?name=` |
+| C14 | Choose method sheet (on C9) and Success, incl. check fee | `customer/PaymentScreens.kt` | `payment_success/{requestId}` |
 | C16 | Saved technicians | `customer/SavedTechniciansScreen.kt` | `saved_technicians` |
 | T1 | Technician home | `technician/TechnicianHomeScreen.kt` | `tech_home` |
 | T2 | Request detail | `technician/RequestDetailScreen.kt` | `tech_request_detail/{id}` |
@@ -615,6 +624,7 @@ These are verified against the current code. Most are backend work that the new 
 - **Start/complete have no time checks.** A technician can start a job days early.
 - **Live location only flows while the technician's Job screen (T5) is open.** There is no background location service, so a phone in a pocket with the app closed stops updating the customer's map. The map shows how old the last position is.
 - **Uploaded photos come back as `/uploads/...`.** The app turns them into full URLs with `mediaUrl()` (`data/remote/ApiUrls.kt`), next to `API_BASE_URL`.
+- **Chat and payments are simple on purpose.** Chat polls every 5 seconds while the chat screen is open (no push, no WebSocket), so messages arrive only when someone has it open. Payments are a demo: `POST /pay` marks the booking PAID without any payment provider.
 - **The native date and time pickers stay light** in dark mode. They come from the XML theme (`Theme.Material.Light`), which follows neither the in-app Appearance choice nor Compose.
 - **The first screen color comes from XML.** `values-night/colors.xml` gives the window a dark canvas when the phone is dark; if the app is set to Light on a dark phone, the first frame before Compose draws is dark.
 - **Only technicians who declined are skipped in matching.** After a customer cancel, that technician can still be suggested again, on purpose: the customer may just want another time.

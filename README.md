@@ -46,6 +46,10 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 - **Filter & sort matches**: Sort by recommended, closest, lowest price or top rated, and filter by distance, price and rating.
 - **Edit profile**: Customers change their name, phone and password.
 
+### ✅ Payments & chat (Figma v2, part 5)
+- **Demo payment**: After the job (or a stopped check visit) the customer pays with QRIS, e-wallet, bank transfer or cash. It's marked "Demo payment" and no real money moves; a success screen shows the receipt.
+- **Chat**: Customer and technician message each other from the confirmed booking until the job ends, then the chat stays readable. New messages arrive every few seconds while it's open.
+
 ### ✅ Extra charges (Figma v2, part 4)
 - **Add extra charge**: During a job the technician adds a part or extra work with a price and says whether the job can finish without it.
 - **Customer approval**: The customer sees the new total (with the 5% fee) and approves or declines. The job can't be marked complete while a charge waits.
