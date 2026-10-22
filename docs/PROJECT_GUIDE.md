@@ -119,6 +119,8 @@ erDiagram
     Booking ||--o| Payment : "Midtrans payment"
     User ||--o{ FavoriteTechnician : "saves (customer)"
     Technician ||--o{ FavoriteTechnician : "saved by"
+    Technician ||--o{ TechnicianDocument : "ID card, certificate, selfie"
+    Technician ||--o{ Promotion : "paid boosts"
 
     User {
         uuid id
@@ -143,16 +145,40 @@ erDiagram
         bool isAvailable "online / offline"
         float latitude
         float longitude
+        bool isCertified "has an accepted certificate"
     }
     ServiceCategory {
         uuid id
         string name "unique"
-        float basePrice
+        float basePrice "standard price, set by admins"
     }
     TechnicianService {
         uuid technicianId
         uuid categoryId
-        float customPrice "optional"
+        float customPrice "unused since pricing rules"
+    }
+    TechnicianDocument {
+        uuid technicianId
+        DocumentType type "ID_CARD | CERTIFICATE | SELFIE (one each)"
+        string url
+        DocumentStatus status "PENDING | ACCEPTED | REUPLOAD"
+        string note "why a new upload is needed"
+    }
+    PricingSettings {
+        int id "always 1"
+        float certifiedPct "15"
+        float topRatedPct "10, from 4.8 stars and 20 reviews"
+        float newTechPct "-10, under 5 finished jobs"
+        float maxTotalPct "25"
+    }
+    Promotion {
+        uuid technicianId
+        string plan "WEEK | MONTH"
+        float price
+        PaymentStatus status
+        string orderId "Midtrans, PR-..."
+        datetime startsAt
+        datetime endsAt
     }
     RepairRequest {
         uuid id
@@ -190,7 +216,7 @@ Things worth knowing:
 
 - **A repair request can have several bookings.** Each booking is one attempt with one technician. If a technician declines or the customer cancels, the request reopens and the customer can book someone else, which creates a new booking. The app always looks at the **latest** booking (the API returns them newest first).
 - **`User` and `Technician` are separate tables.** Login data lives on `User`; work data (price, location, verification) lives on `Technician`. Registering as a technician creates both rows; the `Technician` row starts `PENDING` and offline, with no location.
-- **Reviews:** the customer can review a completed booking once (`Review.bookingId` is unique). Every new review recalculates the technician's `rating` (average) and `totalReviews` (count) from the `Review` table, so those two columns are a cache of the reviews, never typed in by hand. **`Message` and `paymentStatus` have no API.**
+- **Reviews:** the customer can review a completed booking once (`Review.bookingId` is unique). Every new review recalculates the technician's `rating` (average) and `totalReviews` (count) from the `Review` table, so those two columns are a cache of the reviews, never typed in by hand.
 - **All times are stored in UTC.** The app converts local time to UTC before sending (`Formatters.toIsoUtc`) and back when showing. 10:00 WIB is stored as 03:00 UTC.
 
 ---
@@ -271,14 +297,25 @@ sequenceDiagram
 1. Find technicians who offer the request's category.
 2. Keep only those who are `APPROVED`, `isAvailable` (online) and have a saved location, and drop anyone who already declined this request.
 3. Compute the distance from the request's location with the Haversine formula (`src/utils/haversine.ts`).
-4. Use the technician's `customPrice` for that category if set, otherwise their `basePrice`.
-5. Sort **saved technicians first** (the customer's hearts, `FavoriteTechnician`), then by **rating (highest first), then distance (closest first)**, and return the **top 3**. Each match carries `isFavorite`.
+4. Price each technician with the pricing rules (below): the category's standard price plus their adjustments. Each match carries `basePrice` (the result) and `pricing` (the breakdown).
+5. Sort **saved technicians first** (the customer's hearts, `FavoriteTechnician`), then by **rating (highest first)**, then **promoted before not promoted** (a boost only breaks ties), then **distance (closest first)**, and return the **top 3**. Each match carries `isFavorite`, `isCertified` and `isPromoted`.
 
 There is no maximum distance: a technician 40 km away can still appear if they are rated higher.
 
 ### How the price is computed
 
-`BookingService.create` uses the same service price the customer saw in the matches: the technician's `customPrice` for that category if set, otherwise their `basePrice`. Then `totalPrice = servicePrice × 1.05`; the 5% is the platform fee (`SERVICE_FEE_RATE`). `servicePrice` is stored on the booking so later totals can be rebuilt from it. The booking is rejected if the technician isn't `APPROVED` or doesn't offer that category. The app shows the same split in its price breakdown (`PriceSplit` in `ui/customer/CustomerUi.kt`).
+Prices come from rules, not from the technician (`PricingService`, `src/services/pricing.service.ts`). Admins set a **standard price** per category (`ServiceCategory.basePrice`, AD6) and the **adjustments** (`PricingSettings`, AD9):
+
+| Rule | Default | Applies when |
+|---|---|---|
+| Certified | +15% | the technician has an accepted certificate (`isCertified`) |
+| Top rated | +10% | rating ≥ 4.8 with at least 20 reviews |
+| New technician | −10% | fewer than 5 finished jobs |
+| Maximum total | +25% | the sum of the adjustments is capped here |
+
+The technician's price is `standard × (1 + total% / 100)`, rounded to the nearest Rp 1.000. Example: AC Rp 150.000, certified → Rp 172.500 → **Rp 173.000**. Changing a rule changes every price at once, including prices shown on T7, but not bookings already made (their `servicePrice` is stored).
+
+`BookingService.create` uses the same service price the customer saw in the matches (`PricingService.priceForTechnician`). Then `totalPrice = servicePrice × 1.05`; the 5% is the platform fee (`SERVICE_FEE_RATE`). `servicePrice` is stored on the booking so later totals can be rebuilt from it. The booking is rejected if the technician isn't `APPROVED` or doesn't offer that category. The app shows the same split in its price breakdown (`PriceSplit` in `ui/customer/CustomerUi.kt`).
 
 **Extra charges** (`ExtraCharge`). While a job is `IN_PROGRESS` the technician can add a part or extra work: `item`, `amount` (before the fee), an optional `note`, and `required` (the job can't finish without it). One charge waits at a time, and the job can't be completed while it waits.
 
@@ -411,7 +448,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/reject-proposal` | customer | Keep the original time |
 | POST | `/bookings/:id/pay` | customer | Once the booking is `COMPLETED` or `STOPPED`: creates a Midtrans Snap transaction for the current total and returns `{ orderId, redirectUrl, sandbox }`. A page that is still open is reused. 409 if already paid, 503 if the Midtrans keys are missing |
 | POST | `/bookings/:id/pay/refresh` | customer or technician of the booking | Asks Midtrans for the transaction status, saves it (PAID, still PENDING, or FAILED), and returns the booking |
-| POST | `/payments/midtrans/notification` | Midtrans (no login) | HTTP notification. The SHA-512 signature is checked, then the status is read back from Midtrans before anything is saved |
+| POST | `/payments/midtrans/notification` | Midtrans (no login) | HTTP notification. The SHA-512 signature is checked, then the status is read back from Midtrans before anything is saved. `PR-` orders are boosts, the rest are bookings |
 | PATCH | `/bookings/:id/extra-charges/:chargeId/approve` | customer | Approve a waiting extra charge; the total is rebuilt |
 | PATCH | `/bookings/:id/extra-charges/:chargeId/decline` | customer | Decline it. A required one stops the job at the check fee |
 | POST | `/bookings/:id/review` | customer | Review a `COMPLETED` booking once: `rating` 1–5, optional `comment` (max 500). Updates the technician's rating |
@@ -427,24 +464,32 @@ utils/         jwt, password hashing (bcrypt), haversine
 | POST | `/bookings/:id/extra-charges` | technician | Add a part or extra work while `IN_PROGRESS`: `item` (2–80), `amount` (Rp 1.000–10.000.000), `required`, optional `note` (max 200). One may wait at a time |
 | PATCH | `/bookings/:id/close-check` | technician | Close a `STOPPED` job as a check visit |
 | PATCH | `/bookings/:id/complete` | technician | Complete an `IN_PROGRESS` job (not while an extra charge waits) with an optional report: `work` (up to 10 items), `note` (max 500), `photos` (up to 6, `{ url, label: BEFORE \| AFTER }`) |
-| GET | `/technicians/:id` | logged in | Public profile of an approved technician (name only, no email or phone), with `isFavorite` for the viewer |
+| GET | `/technicians/:id` | logged in | Public profile of an approved technician (name only, no email or phone), with `isFavorite` for the viewer, `isCertified` and `isPromoted` |
 | GET | `/technicians/:id/reviews` | logged in | Reviews, newest first (`?page=1&limit=10`) |
 | GET | `/favorites` | customer | Saved technicians, newest first, with `completedWithYou` (finished jobs for this customer) |
 | PUT | `/favorites/:technicianId` | customer | Save an approved technician (saving twice is fine) |
 | DELETE | `/favorites/:technicianId` | customer | Remove a saved technician |
-| GET | `/technician/profile` | technician | Own profile with services |
-| PATCH | `/technician/profile` | technician | Update bio, service areas, base price, categories, and work location (`latitude` + `longitude`, sent together) |
+| GET | `/technician/profile` | technician | Own profile with services, `documents`, `isPromoted` / `promotedUntil`, and `pricing` (the adjustments that apply and each service's standard and own price) |
+| PATCH | `/technician/profile` | technician | Update bio, service areas, categories, and work location (`latitude` + `longitude`, sent together). Prices aren't set here |
+| GET | `/technician/documents` | technician | Own documents (ID card, certificate, selfie) with status and the admin's note |
+| PUT | `/technician/documents/:type` | technician | Upload or replace `ID_CARD`, `CERTIFICATE` or `SELFIE` (`url` from `/upload`). It goes back to review; a new certificate removes Certified until it is accepted |
+| GET | `/technician/promotions` | technician | Boost plans (`WEEK` 7 days Rp 49.000, `MONTH` 30 days Rp 149.000), the boost running now, a payment page still open, and `canBuy` (approved technicians only) |
+| POST | `/technician/promotions` | technician | Start a boost: `plan`. Returns the Midtrans page `{ promotionId, orderId, redirectUrl, sandbox }`; an open page for the same plan is reused |
+| POST | `/technician/promotions/:id/refresh` | technician | Ask Midtrans about the boost payment and return the overview. A paid boost starts now, or when the running one ends |
 | PATCH | `/technician/availability` | technician | Go online/offline |
 | GET | `/technician/bookings` | technician | All own bookings |
 | GET | `/technician/bookings/:id` | technician | One own booking |
 | GET | `/technician/earnings` | technician | Totals for all time and this month (without the 5% fee), plus completed jobs and check visits (`earned`, `checkVisit`, the customer's rating if any) |
-| GET | `/admin/technicians` | admin | All technicians with services, prices, location flag and jobs done |
+| GET | `/admin/technicians` | admin | All technicians with services, prices (from the rules), location flag, jobs done, documents, `isCertified` and `promotedUntil` |
 | PATCH | `/admin/technicians/:id/verification` | admin | Set `PENDING`, `APPROVED` or `REJECTED` (anything but approved also forces offline) |
 | GET | `/admin/bookings` | admin | All bookings, newest scheduled first |
 | PATCH | `/admin/bookings/:id/cancel` | admin | Cancel a `PENDING_ACCEPTANCE`, `RESCHEDULE_PROPOSED`, `SCHEDULED` or `ON_THE_WAY` booking (reopens the request) |
 | GET | `/admin/categories` | admin | Categories with the number of approved technicians offering each |
 | POST | `/admin/categories` | admin | Create a category (names are unique, case-insensitive → 409) |
-| PATCH | `/admin/categories/:id` | admin | Edit name, description, base price |
+| PATCH | `/admin/categories/:id` | admin | Edit name, description, standard price |
+| PATCH | `/admin/documents/:id` | admin | `status` `ACCEPTED` or `REUPLOAD` (with a `note`, max 200). Accepting a certificate makes the technician Certified |
+| GET | `/admin/pricing` | admin | The pricing rules |
+| PATCH | `/admin/pricing` | admin | Change any of `certifiedPct`, `topRatedPct`, `topRatedMinRating`, `topRatedMinReviews`, `newTechPct`, `newTechMaxJobs`, `maxTotalPct` |
 | GET | `/admin/platform` | admin | Counts of customers, approved technicians and categories |
 | GET | `/admin/users` | admin | All customers and technicians, with suspension state, booking/job count and (technicians) verification, rating and area |
 | GET | `/admin/users/:id` | admin | One user plus stats (customers: total spent, reviews written) and the latest 3 bookings |
@@ -558,15 +603,18 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | T4 | Jobs | `technician/ActiveJobsScreen.kt` | `tech_jobs` |
 | T5 | Job detail | `technician/JobDetailScreen.kt` | `tech_job_detail/{id}` |
 | T6 | Earnings | `technician/EarningsScreen.kt` | `tech_earnings` |
-| T7 | Profile | `technician/TechnicianProfileScreen.kt` | `tech_profile` |
+| T7 | Profile, with "Grow your business" and "Your prices" | `technician/TechnicianProfileScreen.kt` | `tech_profile` |
+| T8 | Verification documents | `technician/VerificationDocumentsScreen.kt` | `tech_documents` |
+| T9 | Boost your profile, Pay for promotion (Midtrans), Promotion active | `technician/BoostScreen.kt` | `tech_boost` |
 | AD1 | Admin dashboard | `admin/AdminHomeScreen.kt` | `admin_home` |
 | AD2 | Technicians | `admin/AdminTechniciansScreen.kt` | `admin_technicians` |
-| AD3 | Technician review | `admin/AdminTechnicianReviewScreen.kt` | `admin_technician/{id}` |
+| AD3 | Technician review, documents with preview (accept / ask to re-upload) | `admin/AdminTechnicianReviewScreen.kt` | `admin_technician/{id}` |
 | AD4 | Bookings | `admin/AdminBookingsScreen.kt` | `admin_bookings` |
 | AD5 | Booking detail | `admin/AdminBookingDetailScreen.kt` | `admin_booking/{id}` |
 | AD6 | Categories | `admin/AdminCategoriesScreen.kt` | `admin_categories` |
 | AD7 | Users, user detail, suspend sheet | `admin/AdminUsersScreen.kt` | `admin_users`, `admin_user/{id}` |
 | AD8 | More | `admin/AdminMoreScreen.kt` | `admin_more` |
+| AD9 | Pricing rules + edit sheets | `admin/AdminPricingScreen.kt` | `admin_pricing` |
 
 `booking/{requestId}/{matchJson}` (`BookingScreen.kt`) is the older full-screen booking form, kept as a fallback route. The current flow books from the sheet on C5.
 
@@ -623,8 +671,8 @@ These are verified against the current code. Most are backend work that the new 
 **Missing backend features**
 
 - **Admins can only be created by the seed.** The register validator allows `CUSTOMER` and `TECHNICIAN` only.
-- **No chat and no payments**, although the tables exist. The Chat button and the Help row show "Soon".
-- **No ID document upload** for technicians.
+- **Boost prices are examples** (Rp 49.000 a week, Rp 149.000 a month, in `PROMOTION_PLANS`) until the team decides. They are not editable in the app.
+- **Documents don't gate approval.** An admin can approve a technician whose documents are still in review; only the Certified badge depends on a document.
 - **No password reset email.** The admin user detail has no "Send password reset email" action yet (Figma AD7).
 - **Work location comes from the phone's GPS only.** There's no map picker, so a technician sets it while at their base.
 
@@ -637,6 +685,7 @@ These are verified against the current code. Most are backend work that the new 
 - **Uploaded photos come back as `/uploads/...`.** The app turns them into full URLs with `mediaUrl()` (`data/remote/ApiUrls.kt`), next to `API_BASE_URL`.
 - **Chat polls** every 5 seconds while the chat screen is open (no push, no WebSocket), so messages arrive only when someone has it open.
 - **Midtrans can't reach a laptop.** The notification webhook only works on a public URL (deploy, or a tunnel such as ngrok, set as "Payment Notification URL" in the dashboard). Locally the app still gets the result: `/pay/refresh` asks Midtrans directly when the customer comes back to the booking and every 5 s while the page is open.
+- **Payment checks can arrive together** (the app's resume check, its 5 s poll and the webhook). Payments and boosts are only marked paid while the row is still pending, so a payment is applied once.
 - **Sandbox is test money.** In sandbox, pay with Midtrans's test tools (the QRIS / e-wallet / VA simulator on docs.midtrans.com). Production needs an approved merchant account and `MIDTRANS_IS_PRODUCTION=true`.
 - **The native date and time pickers stay light** in dark mode. They come from the XML theme (`Theme.Material.Light`), which follows neither the in-app Appearance choice nor Compose.
 - **The first screen color comes from XML.** `values-night/colors.xml` gives the window a dark canvas when the phone is dark; if the app is set to Light on a dark phone, the first frame before Compose draws is dark.

@@ -46,6 +46,12 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 - **Filter & sort matches**: Sort by recommended, closest, lowest price or top rated, and filter by distance, price and rating.
 - **Edit profile**: Customers change their name, phone and password.
 
+### ✅ Verification, pricing & boost (Figma v2, part 6)
+- **Verification documents**: Technicians upload their ID card, skill certificate and a selfie with their ID. Admins open each photo, accept it or ask for a new one with a note.
+- **Certified badge**: An accepted certificate makes the technician Certified, shown on Matches, the technician profile and the admin review.
+- **Prices from rules**: Admins set a standard price per service. Each technician's price is the standard price plus adjustments (certified +15%, top rated +10%, new technician −10%, capped at +25%), rounded to Rp 1.000. Admins change the rules under More → Pricing rules; technicians see their prices on their profile, and customers see how a price is built on the technician profile.
+- **Boost**: Verified technicians buy 7 or 30 days of "Promoted" through Midtrans. Promoted technicians get a badge and come first only when ratings are tied, so better-rated technicians still lead.
+
 ### ✅ Payments & chat (Figma v2, part 5)
 - **Midtrans payment**: After the job (or a stopped check visit) the customer pays on Midtrans's page (QRIS, e-wallet, bank virtual account or card). The booking turns paid only when Midtrans confirms, and a success screen shows the receipt. Runs on the Midtrans Sandbox until the keys are switched to production.
 - **Chat**: Customer and technician message each other from the confirmed booking until the job ends, then the chat stays readable. New messages arrive every few seconds while it's open.
@@ -91,12 +97,8 @@ The whole Android app now follows the ServiceScout design system (`DESIGN.md` in
 - Customers rate a completed job (1–5 stars, optional comment) from the booking detail screen.
 - A technician's rating and review count are recalculated from real reviews; technicians see each job's rating under Earnings.
 
-### ⏳ Phase 6: Payments
-- Secure payment gateway integration.
-
-### ⏳ Backend gaps for the new UI
-- ID document upload.
-- In-app chat. The Chat button currently shows "Soon".
+### ⏳ Maintenance plans
+- Prepaid maintenance plans for customers, with plan visits for top-rated technicians (Figma C15, T10, AD10).
 
 ---
 
