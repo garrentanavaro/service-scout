@@ -18,6 +18,8 @@ data class RepairRequestDetailState(
     val isSubmittingReview: Boolean = false,
     /** Latest technician position while the booking is ON_THE_WAY (polled). */
     val liveLocation: LiveLocation? = null,
+    /** An Approve / Decline on an extra charge is on its way. */
+    val isAnswering: Boolean = false,
 )
 
 @HiltViewModel
@@ -51,6 +53,30 @@ class RepairRequestDetailViewModel @Inject constructor(
                 val refreshed = try { repository.getRepairRequest(requestId) } catch (e: Exception) { null }
                 if (refreshed != null) _state.value = _state.value.copy(request = refreshed)
             }
+        }
+    }
+
+    /** Reloads the request in place (no loading flash), e.g. to pick up a new extra charge while the job is on. */
+    fun refresh(requestId: String) {
+        viewModelScope.launch {
+            val refreshed = try { repository.getRepairRequest(requestId) } catch (e: Exception) { return@launch }
+            _state.value = _state.value.copy(request = refreshed)
+        }
+    }
+
+    /** Approves or declines an extra charge, then reloads; [onDone] gets false when the answer didn't go through. */
+    fun answerExtraCharge(bookingId: String, chargeId: String, approve: Boolean, requestId: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isAnswering = true)
+            val ok = try {
+                repository.answerExtraCharge(bookingId, chargeId, approve)
+                true
+            } catch (e: Exception) {
+                false
+            }
+            val refreshed = try { repository.getRepairRequest(requestId) } catch (e: Exception) { null }
+            _state.value = _state.value.copy(request = refreshed ?: _state.value.request, isAnswering = false)
+            onDone(ok)
         }
     }
 

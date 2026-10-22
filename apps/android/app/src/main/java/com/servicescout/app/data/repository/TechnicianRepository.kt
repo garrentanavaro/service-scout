@@ -33,4 +33,9 @@ class TechnicianRepository @Inject constructor(
     suspend fun completeJob(id: String, work: List<String>, note: String?, photos: List<JobPhotoRequest>): TechnicianBooking =
         api.completeJob(id, CompleteJobRequest(work, note, photos))
     suspend fun uploadPhoto(context: Context, uri: Uri): String = uploadApi.uploadImage(context, uri)
+
+    suspend fun addExtraCharge(id: String, item: String, amount: Long, required: Boolean, note: String?): TechnicianBooking =
+        api.addExtraCharge(id, ExtraChargeRequest(item, amount, required, note))
+
+    suspend fun closeCheckVisit(id: String): TechnicianBooking = api.closeCheckVisit(id)
 }

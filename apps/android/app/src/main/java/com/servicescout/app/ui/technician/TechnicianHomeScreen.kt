@@ -160,11 +160,11 @@ private fun TechnicianHomeContent(
     val online = profile.isAvailable
     val pending = bookings.filter { it.status == "PENDING_ACCEPTANCE" }
     val waiting = bookings.filter { it.status == "RESCHEDULE_PROPOSED" }
-    val active = bookings.filter { it.status in setOf("SCHEDULED", "ON_THE_WAY", "IN_PROGRESS") }
+    val active = bookings.filter { it.status in setOf("SCHEDULED", "ON_THE_WAY", "IN_PROGRESS") || it.awaitingCheckClose }
     val today = bookings.filter { Formatters.isToday(it.scheduledAt) && it.status in setOf("SCHEDULED", "ON_THE_WAY", "IN_PROGRESS", "COMPLETED") }
     val doneToday = today.count { it.status == "COMPLETED" }
     val nextJob = active.sortedWith(
-        compareBy<TechnicianBooking> { if (it.status == "IN_PROGRESS" || it.status == "ON_THE_WAY") 0 else 1 }
+        compareBy<TechnicianBooking> { if (it.status == "IN_PROGRESS" || it.status == "ON_THE_WAY" || it.awaitingCheckClose) 0 else 1 }
             .thenBy { Formatters.parseIso(it.scheduledAt)?.time ?: Long.MAX_VALUE }
     ).firstOrNull()
     var showBanner by remember { mutableStateOf(true) }

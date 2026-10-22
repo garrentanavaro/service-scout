@@ -37,8 +37,8 @@ class ActiveJobsViewModel @Inject constructor(
                 _state.value = ActiveJobsState(
                     profile = profile,
                     scheduled = all.filter { it.status == "SCHEDULED" },
-                    // On the way counts as started: the technician is already working on this visit
-                    inProgress = all.filter { it.status == "IN_PROGRESS" || it.status == "ON_THE_WAY" }
+                    // On the way counts as started; a stopped job stays here until it's closed as a check visit
+                    inProgress = all.filter { it.status == "IN_PROGRESS" || it.status == "ON_THE_WAY" || it.awaitingCheckClose }
                 )
             } catch (e: Exception) {
                 _state.value = ActiveJobsState(error = e.message)

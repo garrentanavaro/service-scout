@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,6 +50,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.data.model.ExtraCharge
 import com.servicescout.app.data.model.TechnicianBooking
 import com.servicescout.app.ui.components.AvatarSphere
 import com.servicescout.app.ui.components.BottomActionPanel
@@ -75,13 +78,19 @@ import com.servicescout.app.ui.components.JobReportCard
 import com.servicescout.app.ui.components.LoadingPattern
 import com.servicescout.app.ui.components.PillButton
 import com.servicescout.app.ui.components.PreviewData
+import com.servicescout.app.ui.components.SelectableOption
 import com.servicescout.app.ui.components.StatusChip
+import com.servicescout.app.ui.components.ToneChip
 import com.servicescout.app.ui.components.ToastHost
+import com.servicescout.app.ui.components.ToastTone
 import com.servicescout.app.ui.components.TopBar
 import com.servicescout.app.ui.components.bookingStatusOf
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.components.hasJobReport
 import com.servicescout.app.ui.components.rememberToastState
+import com.servicescout.app.ui.customer.CHECK_FEE
+import com.servicescout.app.ui.customer.PriceRow
+import com.servicescout.app.ui.customer.SERVICE_FEE_RATE
 import com.servicescout.app.ui.customer.firstName
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
@@ -95,6 +104,9 @@ import kotlinx.coroutines.isActive
 /** How often the technician's phone sends its location while on the way. */
 private const val LOCATION_SHARE_INTERVAL_MS = 15_000L
 
+/** How often T5 checks for the customer's answer to an extra charge. */
+private const val ANSWER_POLL_MS = 10_000L
+
 @Composable
 fun JobDetailScreen(
     jobId: String,
@@ -105,11 +117,23 @@ fun JobDetailScreen(
     val state by viewModel.state.collectAsState()
     val toastState = rememberToastState()
     var finishing by remember { mutableStateOf(false) }
+    var addingExtra by remember { mutableStateOf(false) }
     val booking = state.booking
     val customerFirst = booking?.let { firstName(it.customer.name) }.orEmpty()
     val locationOffText = stringResource(R.string.location_off_toast, customerFirst)
+    val extraSentText = stringResource(R.string.extra_sent_toast, customerFirst)
 
     LaunchedEffect(jobId) { viewModel.load(jobId) }
+
+    // While an extra charge waits for the customer, check for their answer
+    val pendingChargeId = booking?.pendingExtraCharge?.id
+    LaunchedEffect(pendingChargeId) {
+        if (pendingChargeId == null) return@LaunchedEffect
+        while (isActive) {
+            delay(ANSWER_POLL_MS)
+            viewModel.refresh(jobId)
+        }
+    }
 
     // "I'm on the way": ask for location once; without it the job still goes on, just without the live map
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -169,12 +193,52 @@ fun JobDetailScreen(
                             kind = ButtonKind.Text, size = ButtonSize.Small, enabled = !state.isActing)
                     }
                     "ON_THE_WAY" -> PillButton(stringResource(R.string.action_arrived), { viewModel.startJob(jobId) }, Modifier.fillMaxWidth(), loading = state.isActing)
-                    "IN_PROGRESS" -> PillButton(stringResource(R.string.mark_complete), { finishing = true }, Modifier.fillMaxWidth(), loading = state.isActing)
+                    "IN_PROGRESS" -> {
+                        val waiting = booking.pendingExtraCharge != null
+                        if (waiting) {
+                            Text(
+                                stringResource(R.string.extra_waiting_note, customerFirst),
+                                style = AppType.Label,
+                                color = AppColors.InkSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        // Can't finish while the customer still has to answer an extra charge
+                        PillButton(stringResource(R.string.mark_complete), { finishing = true }, Modifier.fillMaxWidth(), loading = state.isActing, enabled = !waiting)
+                        PillButton(stringResource(R.string.add_extra_charge), { addingExtra = true }, Modifier.fillMaxWidth(),
+                            kind = ButtonKind.Text, size = ButtonSize.Small, enabled = !waiting && !state.isActing)
+                    }
+                    "STOPPED" ->
+                        if (booking.awaitingCheckClose) {
+                            PillButton(stringResource(R.string.close_check_visit), { viewModel.closeCheckVisit(jobId) }, Modifier.fillMaxWidth(), loading = state.isActing)
+                        } else {
+                            PillButton(stringResource(R.string.back_to_jobs), onBack, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
+                        }
                     "COMPLETED" -> PillButton(stringResource(R.string.back_to_jobs), onBack, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
                 }
             }
         }
         ToastHost(toastState, Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp))
+    }
+
+    if (addingExtra && booking != null) {
+        AddExtraChargeSheet(
+            customerFirstName = customerFirst,
+            categoryName = booking.repairRequest.category.name,
+            submitting = state.isActing,
+            onSubmit = { item, amount, required, note, onFailed ->
+                viewModel.addExtraCharge(jobId, item, amount, required, note) { ok ->
+                    if (ok) {
+                        addingExtra = false
+                        toastState.show(extraSentText, ToastTone.Primary)
+                    } else {
+                        onFailed()
+                    }
+                }
+            },
+            onDismiss = { addingExtra = false },
+        )
     }
 
     if (finishing && booking != null) {
@@ -251,11 +315,47 @@ private fun JobDetailContent(
                                 else stringResource(R.string.line_job_on_the_way_hidden, customerFirst)
                             "IN_PROGRESS" -> job.eventAt("STARTED")?.let { stringResource(R.string.started_at, Formatters.time(it)) }
                                 ?: stringResource(R.string.line_job_in_progress)
-                            "COMPLETED" -> stringResource(R.string.earnings_added, Formatters.rupiah(job.totalPrice))
+                            // The technician keeps the total without the 5% fee
+                            "COMPLETED" -> stringResource(R.string.earnings_added, Formatters.rupiah(job.totalPrice / (1 + SERVICE_FEE_RATE)))
+                            "STOPPED" ->
+                                if (job.awaitingCheckClose) stringResource(R.string.line_job_waiting_close)
+                                else stringResource(R.string.line_job_check_closed, Formatters.rupiah(CHECK_FEE))
                             else -> stringResource(R.string.line_job_scheduled, customerFirst)
                         },
                         style = AppType.BodyMuted,
                     )
+                }
+            }
+        }
+        // T5 Customer declined: the job ends as a check visit
+        if (job.status == "STOPPED") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(AppShapes.CardXL)
+                    .background(AppColors.Ember[0].copy(alpha = 0.12f))
+                    .padding(AppSpacing.HeroPadding),
+            ) {
+                Text(
+                    stringResource(R.string.customer_declined_title, customerFirst, job.stoppingCharge?.item.orEmpty()),
+                    style = AppType.RowTitle.copy(fontSize = 17.sp),
+                    color = AppColors.InkPrimary,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.customer_declined_body), style = AppType.BodyMuted)
+                Spacer(Modifier.height(14.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PriceRow(stringResource(R.string.check_fee), Formatters.rupiah(CHECK_FEE))
+                    PriceRow(stringResource(R.string.you_earn), Formatters.rupiah(CHECK_FEE), bold = true)
+                }
+            }
+        }
+        // Extra charges sent during the job and the customer's answers
+        if (job.extraCharges.isNotEmpty() && job.status != "STOPPED") {
+            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.extra_charges), horizontalAlignment = Alignment.Start) {
+                job.extraCharges.forEachIndexed { index, charge ->
+                    if (index > 0) Spacer(Modifier.height(12.dp))
+                    ExtraChargeRow(charge)
                 }
             }
         }
@@ -311,6 +411,102 @@ private fun JobDetailContent(
             }
         }
         Spacer(Modifier.height(170.dp))
+    }
+}
+
+@Composable
+private fun ExtraChargeRow(charge: ExtraCharge) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(charge.item, style = AppType.RowTitle, color = AppColors.InkPrimary)
+            Text(
+                listOf(
+                    Formatters.rupiah(charge.amount),
+                    stringResource(if (charge.required) R.string.extra_required else R.string.extra_optional),
+                ).joinToString(" · "),
+                style = AppType.Micro.copy(fontSize = 12.sp),
+                color = AppColors.InkSecondary,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        when (charge.status) {
+            "APPROVED" -> ToneChip(stringResource(R.string.extra_approved), AppColors.Mint[1])
+            "DECLINED" -> ToneChip(stringResource(R.string.extra_declined), AppColors.Ember[0])
+            else -> ToneChip(stringResource(R.string.extra_waiting), AppColors.Accent)
+        }
+    }
+}
+
+/** Longest part / work name the API accepts. */
+private const val EXTRA_ITEM_MAX = 80
+private const val EXTRA_NOTE_MAX = 200
+
+/**
+ * T5 Add extra charge: what it's for, the cost, why, and whether the job can finish without it.
+ * The customer approves first; declining a required charge stops the job at the check fee.
+ */
+@Composable
+private fun AddExtraChargeSheet(
+    customerFirstName: String,
+    categoryName: String,
+    submitting: Boolean,
+    onSubmit: (item: String, amount: Long, required: Boolean, note: String, onFailed: () -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var item by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var required by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    val amountValue = amount.toLongOrNull() ?: 0L
+    ConfirmSheet(
+        title = stringResource(R.string.add_extra_title),
+        body = stringResource(R.string.add_extra_body),
+        confirmText = stringResource(R.string.send_for_approval, customerFirstName),
+        confirmEnabled = item.trim().length >= 2 && amountValue >= 1_000,
+        loading = submitting,
+        onConfirm = { failed = false; onSubmit(item, amountValue, required, note) { failed = true } },
+        onDismiss = onDismiss,
+    ) {
+        InputField(
+            item,
+            { item = it.take(EXTRA_ITEM_MAX) },
+            label = stringResource(R.string.extra_item_label),
+            placeholder = stringResource(R.string.extra_item_placeholder),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+        Spacer(Modifier.height(12.dp))
+        InputField(
+            amount,
+            { input -> amount = input.filter { it.isDigit() }.take(8) },
+            label = stringResource(R.string.extra_amount_label),
+            placeholder = "85000",
+            hint = amountValue.takeIf { it > 0 }?.let { Formatters.rupiah(it.toDouble()) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        Spacer(Modifier.height(12.dp))
+        InputField(
+            note,
+            { note = it.take(EXTRA_NOTE_MAX) },
+            label = stringResource(R.string.extra_note_label),
+            placeholder = stringResource(R.string.extra_note_placeholder),
+            singleLine = false,
+            minLines = 2,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.extra_needed_label), style = AppType.Label, color = AppColors.InkSecondary)
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SelectableOption(stringResource(R.string.extra_required), stringResource(R.string.extra_required_hint, categoryName), required, { required = true })
+            SelectableOption(stringResource(R.string.extra_optional_title), stringResource(R.string.extra_optional_hint), !required, { required = false })
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.extra_approval_note, customerFirstName, Formatters.rupiah(CHECK_FEE)), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
+        if (failed) {
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.extra_add_failed), style = AppType.Label, color = AppColors.Ember[0])
+        }
     }
 }
 

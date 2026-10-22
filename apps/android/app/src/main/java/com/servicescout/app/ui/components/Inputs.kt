@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -197,6 +201,46 @@ fun FilterPill(
                 color = if (selected) AppColors.OnHeroInk.copy(alpha = 0.7f) else AppColors.InkSecondary,
             )
         }
+    }
+}
+
+/**
+ * Tappable option card for a short list of choices (Appearance, Required / Optional).
+ * Selected = PrimarySoft with a filled radio; the rest sit on SurfaceSunken.
+ */
+@Composable
+fun SelectableOption(
+    title: String,
+    hint: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(AppShapes.Inner)
+            .background(if (selected) AppColors.PrimarySoft else AppColors.SurfaceSunken)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = if (selected) AppColors.Primary else AppColors.InkPrimary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(14.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = AppType.RowTitle, color = AppColors.InkPrimary)
+            if (hint != null) Text(hint, style = AppType.BodyMuted)
+        }
+        Spacer(Modifier.width(10.dp))
+        Icon(
+            if (selected) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (selected) AppColors.Primary else AppColors.InkTertiary,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
 

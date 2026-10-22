@@ -1,7 +1,6 @@
 package com.servicescout.app.ui.settings
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,15 +10,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.rounded.RadioButtonChecked
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,10 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,8 +37,8 @@ import com.servicescout.app.R
 import com.servicescout.app.data.repository.AppearanceMode
 import com.servicescout.app.data.repository.AppearanceRepository
 import com.servicescout.app.ui.components.ConfirmSheet
+import com.servicescout.app.ui.components.SelectableOption
 import com.servicescout.app.ui.theme.AppColors
-import com.servicescout.app.ui.theme.AppShapes
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -134,26 +128,5 @@ fun AppearanceSheet(
 
 @Composable
 private fun AppearanceOption(icon: ImageVector, @StringRes label: Int, @StringRes hint: Int, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(AppShapes.Inner)
-            .background(if (selected) AppColors.PrimarySoft else AppColors.SurfaceSunken)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = if (selected) AppColors.Primary else AppColors.InkPrimary, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(label), style = AppType.RowTitle, color = AppColors.InkPrimary)
-            Text(stringResource(hint), style = AppType.BodyMuted)
-        }
-        Icon(
-            if (selected) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (selected) AppColors.Primary else AppColors.InkTertiary,
-            modifier = Modifier.size(22.dp),
-        )
-    }
+    SelectableOption(stringResource(label), stringResource(hint), selected, onClick, icon = icon)
 }

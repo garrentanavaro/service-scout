@@ -46,6 +46,9 @@ class CustomerRepository @Inject constructor(
 
     suspend fun getLiveLocation(bookingId: String): LiveLocation = bookingApi.getLocation(bookingId)
 
+    suspend fun answerExtraCharge(bookingId: String, chargeId: String, approve: Boolean): Booking =
+        if (approve) bookingApi.approveExtraCharge(bookingId, chargeId) else bookingApi.declineExtraCharge(bookingId, chargeId)
+
     suspend fun createReview(bookingId: String, rating: Int, comment: String?): BookingReview =
         bookingApi.createReview(bookingId, ReviewRequest(rating, comment))
 

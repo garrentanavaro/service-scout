@@ -38,6 +38,8 @@ enum class DisplayStatus(@StringRes val label: Int, private val tone: () -> Colo
     // Still step 3 of the ring: the visit is confirmed and the technician is driving over
     OnTheWay(R.string.status_on_the_way, { AppColors.Ice[1] }, 3),
     InProgress(R.string.status_in_progress, { AppColors.Mint[1] }, 4),
+    // The customer declined a required extra charge: the visit ended as a paid check
+    JobStopped(R.string.status_stopped, { AppColors.Ember[0] }, 4),
     Completed(R.string.status_completed, { AppColors.Primary }, 5),
     DeclinedByTechnician(R.string.status_declined_by_technician, { AppColors.Ember[0] }, 1),
     BookingCancelled(R.string.status_booking_cancelled, { AppColors.Ember[0] }, null),
@@ -61,6 +63,7 @@ fun bookingStatusOf(status: String): DisplayStatus = when (status) {
     "SCHEDULED" -> DisplayStatus.Scheduled
     "ON_THE_WAY" -> DisplayStatus.OnTheWay
     "IN_PROGRESS" -> DisplayStatus.InProgress
+    "STOPPED" -> DisplayStatus.JobStopped
     "COMPLETED" -> DisplayStatus.Completed
     "CANCELLED" -> DisplayStatus.BookingCancelled
     else -> DisplayStatus.AwaitingConfirmation

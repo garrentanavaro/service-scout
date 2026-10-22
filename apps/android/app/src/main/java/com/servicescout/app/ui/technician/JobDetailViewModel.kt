@@ -73,6 +73,32 @@ class JobDetailViewModel @Inject constructor(
         }
     }
 
+    /** Reloads the job in place, e.g. to see the customer's answer to an extra charge. */
+    fun refresh(id: String) {
+        viewModelScope.launch {
+            val booking = runCatching { repository.getBookingById(id) }.getOrNull() ?: return@launch
+            _state.value = _state.value.copy(booking = booking)
+        }
+    }
+
+    /** Sends a part or extra work to the customer for approval. Calls back false (and keeps the sheet open) on failure. */
+    fun addExtraCharge(id: String, item: String, amount: Long, required: Boolean, note: String?, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isActing = true, actionError = null)
+            try {
+                val updated = repository.addExtraCharge(id, item.trim(), amount, required, note?.trim()?.ifBlank { null })
+                _state.value = _state.value.copy(booking = updated, isActing = false)
+                onDone(true)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(isActing = false)
+                onDone(false)
+            }
+        }
+    }
+
+    /** The customer declined a required charge: close the visit as a paid check. */
+    fun closeCheckVisit(id: String) = act { repository.closeCheckVisit(id) }
+
     private fun act(block: suspend () -> TechnicianBooking) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isActing = true, actionError = null)

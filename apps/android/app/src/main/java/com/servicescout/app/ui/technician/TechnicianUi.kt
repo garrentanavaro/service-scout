@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.servicescout.app.R
+import com.servicescout.app.data.model.ExtraCharge
 import com.servicescout.app.data.model.MAX_TIME_PROPOSALS
 import com.servicescout.app.data.model.TechnicianBooking
 import com.servicescout.app.data.model.TechnicianProfile
@@ -41,6 +42,16 @@ import com.servicescout.app.ui.util.distanceKmOrNull
 import java.util.Calendar
 
 /** Distance from the technician's work location to the request, when both are known. */
+/** Stopped at the check (a required extra charge was declined) and not yet closed by the technician. */
+val TechnicianBooking.awaitingCheckClose: Boolean
+    get() = status == "STOPPED" && events.none { it.type == "CHECK_CLOSED" }
+
+/** The extra charge waiting for the customer's answer, if any. */
+val TechnicianBooking.pendingExtraCharge: ExtraCharge? get() = extraCharges.firstOrNull { it.status == "PENDING" }
+
+/** The required charge the customer declined, which stopped the job. */
+val TechnicianBooking.stoppingCharge: ExtraCharge? get() = extraCharges.lastOrNull { it.status == "DECLINED" && it.required }
+
 fun TechnicianBooking.distanceFrom(profile: TechnicianProfile?): Double? =
     distanceKmOrNull(profile?.latitude, profile?.longitude, repairRequest.latitude, repairRequest.longitude)
 

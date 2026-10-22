@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.data.model.Booking
+import com.servicescout.app.data.model.ExtraCharge
 import com.servicescout.app.data.model.LiveLocation
 import com.servicescout.app.data.remote.mediaUrl
 import com.servicescout.app.ui.components.JobReportCard
@@ -57,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import com.servicescout.app.data.model.MAX_TIME_PROPOSALS
 import com.servicescout.app.data.model.RepairRequest
+import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.ui.components.AvatarSphere
 import com.servicescout.app.ui.components.ButtonKind
 import com.servicescout.app.ui.components.ButtonSize
@@ -73,6 +77,7 @@ import com.servicescout.app.ui.components.InfoTone
 import com.servicescout.app.ui.components.InputField
 import com.servicescout.app.ui.components.LoadingPattern
 import com.servicescout.app.ui.components.PillButton
+import com.servicescout.app.ui.components.ToneChip
 import com.servicescout.app.ui.components.PreviewData
 import com.servicescout.app.ui.components.PrimaryCta
 import com.servicescout.app.ui.components.RatingStars
@@ -94,13 +99,14 @@ import com.servicescout.app.ui.theme.AppType
 import com.servicescout.app.ui.theme.floatingShadow
 import com.servicescout.app.ui.util.Formatters
 
-private enum class PendingConfirm { CancelBooking, CancelRequest }
+private enum class PendingConfirm { CancelBooking, CancelRequest, DeclineExtra }
 
 @Composable
 fun RepairRequestDetailScreen(
     requestId: String,
     onBack: () -> Unit,
     onFindTechnician: (String) -> Unit,
+    onBookAgain: (ServiceCategory) -> Unit = {},
 ) {
     val viewModel: RepairRequestDetailViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
@@ -108,8 +114,31 @@ fun RepairRequestDetailScreen(
     var reviewing by remember { mutableStateOf(false) }
     val toastState = rememberToastState()
     val thanksText = stringResource(R.string.review_thanks)
+    val first = firstName(state.request?.technicianName)
+    val approvedText = stringResource(R.string.extra_approved_toast, first)
+    val declinedText = stringResource(R.string.extra_declined_toast, first)
+    val answerFailedText = stringResource(R.string.extra_answer_failed)
 
     LaunchedEffect(requestId) { viewModel.load(requestId) }
+
+    // While the job is on, check for extra charges the technician sends (one poll every LIVE_POLL_MS)
+    val inProgressBookingId = state.request?.latestBooking?.takeIf { it.status == "IN_PROGRESS" }?.id
+    LaunchedEffect(inProgressBookingId) {
+        if (inProgressBookingId == null) return@LaunchedEffect
+        while (isActive) {
+            delay(LIVE_POLL_MS)
+            viewModel.refresh(requestId)
+        }
+    }
+    fun answer(approve: Boolean, charge: ExtraCharge, bookingId: String) {
+        viewModel.answerExtraCharge(bookingId, charge.id, approve, requestId) { ok ->
+            when {
+                !ok -> toastState.show(answerFailedText)
+                approve -> toastState.show(approvedText, ToastTone.Primary)
+                !charge.required -> toastState.show(declinedText)
+            }
+        }
+    }
 
     // Live map: poll the technician's position while they are on the way
     val onTheWayBookingId = state.request?.latestBooking?.takeIf { it.status == "ON_THE_WAY" }?.id
@@ -135,6 +164,11 @@ fun RepairRequestDetailScreen(
                     onCancelBooking = { confirm = PendingConfirm.CancelBooking },
                     onCancelRequest = { confirm = PendingConfirm.CancelRequest },
                     liveLocation = state.liveLocation,
+                    answering = state.isAnswering,
+                    onApproveExtra = { charge, bookingId -> answer(true, charge, bookingId) },
+                    // A required charge stops the job, so it asks first; an optional one just drops off
+                    onDeclineExtra = { charge, bookingId -> if (charge.required) confirm = PendingConfirm.DeclineExtra else answer(false, charge, bookingId) },
+                    onBookAgain = { onBookAgain(request.category) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -177,6 +211,21 @@ fun RepairRequestDetailScreen(
                 onConfirm = { viewModel.cancelRequest(request.id); confirm = null },
                 onDismiss = { confirm = null },
             )
+        }
+        PendingConfirm.DeclineExtra -> {
+            val charge = booking?.pendingExtraCharge
+            if (request != null && charge != null) {
+                DeclineExtraSheet(
+                    charge = charge,
+                    technicianFirstName = first,
+                    categoryName = request.category.name,
+                    totalIfApproved = booking.totalPrice + charge.amount * (1 + SERVICE_FEE_RATE),
+                    answering = state.isAnswering,
+                    onApprove = { answer(true, charge, booking.id); confirm = null },
+                    onDecline = { answer(false, charge, booking.id); confirm = null },
+                    onDismiss = { confirm = null },
+                )
+            }
         }
         null -> Unit
     }
@@ -275,6 +324,115 @@ private fun ReviewSheet(
 
 private const val REVIEW_MAX_CHARS = 500
 
+/** C9 Decline extra charge: declining a required part stops the job, and the customer pays the check fee instead. */
+@Composable
+private fun DeclineExtraSheet(
+    charge: ExtraCharge,
+    technicianFirstName: String,
+    categoryName: String,
+    totalIfApproved: Double,
+    answering: Boolean,
+    onApprove: () -> Unit,
+    onDecline: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val checkTotal = CHECK_FEE * (1 + SERVICE_FEE_RATE)
+    ConfirmSheet(
+        title = stringResource(R.string.decline_extra_title, charge.item),
+        body = stringResource(R.string.decline_extra_body, technicianFirstName, categoryName),
+        confirmText = stringResource(R.string.approve_instead),
+        onConfirm = onApprove,
+        onDismiss = onDismiss,
+        dismissText = stringResource(R.string.decline_and_stop),
+        dismissKind = ButtonKind.DangerText,
+        onSecondary = onDecline,
+        loading = answering,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PriceRow(stringResource(R.string.check_fee), Formatters.rupiah(CHECK_FEE))
+            PriceRow(stringResource(R.string.price_fee), Formatters.rupiah(checkTotal - CHECK_FEE))
+            HorizontalDivider(color = AppColors.Hairline)
+            PriceRow(stringResource(R.string.you_pay), Formatters.rupiah(checkTotal), bold = true)
+            Text(
+                stringResource(R.string.instead_of, Formatters.rupiah(totalIfApproved)),
+                style = AppType.Micro.copy(fontSize = 12.sp),
+                color = AppColors.InkSecondary,
+                modifier = Modifier.align(Alignment.End),
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.decline_extra_note, categoryName), style = AppType.BodyMuted)
+    }
+}
+
+/**
+ * C9 Extra charge request: what the technician wants to add, why, and the new total.
+ * Approve is the Primary action; a required charge spells out what declining means.
+ */
+@Composable
+private fun ExtraChargeRequestCard(
+    charge: ExtraCharge,
+    booking: Booking,
+    technicianFirstName: String,
+    categoryName: String,
+    answering: Boolean,
+    onApprove: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    val fee = charge.amount * SERVICE_FEE_RATE
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(AppShapes.CardXL)
+            .background(AppColors.Accent.copy(alpha = 0.14f))
+            .padding(AppSpacing.HeroPadding),
+    ) {
+        Text(stringResource(R.string.extra_request_title, technicianFirstName), style = AppType.RowTitle.copy(fontSize = 17.sp), color = AppColors.InkPrimary)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ToneChip(
+                stringResource(if (charge.required) R.string.extra_required else R.string.extra_optional),
+                if (charge.required) AppColors.Heat else AppColors.Mint[1],
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(sentAgo(charge.createdAt), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(charge.item, style = AppType.Title, color = AppColors.InkPrimary)
+        if (!charge.note.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text("“${charge.note}”", style = AppType.Body, color = AppColors.InkSecondary)
+        }
+        Spacer(Modifier.height(16.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PriceRow(stringResource(R.string.extra_original_total), Formatters.rupiah(booking.totalPrice))
+            PriceRow(stringResource(R.string.extra_line, charge.item), "+ " + Formatters.rupiah(charge.amount))
+            PriceRow(stringResource(R.string.price_fee), "+ " + Formatters.rupiah(fee))
+            HorizontalDivider(color = AppColors.Hairline)
+            PriceRow(stringResource(R.string.extra_new_total), Formatters.rupiah(booking.totalPrice + charge.amount + fee), bold = true)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            if (charge.required) stringResource(R.string.extra_required_info, categoryName, technicianFirstName, Formatters.rupiah(CHECK_FEE))
+            else stringResource(R.string.extra_optional_info, technicianFirstName),
+            style = AppType.Micro.copy(fontSize = 12.sp),
+            color = AppColors.InkSecondary,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(stringResource(R.string.approve), onApprove, Modifier.weight(1f), loading = answering)
+            PillButton(stringResource(R.string.action_decline), onDecline, Modifier.weight(1f), kind = ButtonKind.Secondary, enabled = !answering)
+        }
+    }
+}
+
+@Composable
+private fun sentAgo(iso: String): String {
+    val at = Formatters.parseIso(iso) ?: return stringResource(R.string.extra_sent_now)
+    val minutes = ((System.currentTimeMillis() - at.time) / 60_000).toInt()
+    return if (minutes < 1) stringResource(R.string.extra_sent_now) else stringResource(R.string.extra_sent_ago, minutes)
+}
+
 /** C9 Booking detail. One layout; chip, ring, cards and actions change with the combined status. */
 @Composable
 private fun BookingDetailContent(
@@ -285,6 +443,10 @@ private fun BookingDetailContent(
     onCancelRequest: () -> Unit,
     modifier: Modifier = Modifier,
     liveLocation: LiveLocation? = null,
+    answering: Boolean = false,
+    onApproveExtra: (ExtraCharge, String) -> Unit = { _, _ -> },
+    onDeclineExtra: (ExtraCharge, String) -> Unit = { _, _ -> },
+    onBookAgain: () -> Unit = {},
 ) {
     val status = requestStatusOf(request)
     val booking = request.latestBooking
@@ -352,6 +514,8 @@ private fun BookingDetailContent(
                             DisplayStatus.Scheduled -> stringResource(R.string.line_scheduled, first)
                             DisplayStatus.OnTheWay -> stringResource(R.string.line_on_the_way_no_distance, first)
                             DisplayStatus.InProgress -> stringResource(R.string.line_in_progress, first)
+                            DisplayStatus.JobStopped -> booking.stoppingCharge?.let { stringResource(R.string.line_stopped, it.item, first) }
+                                ?: stringResource(R.string.line_stopped_plain)
                             DisplayStatus.Completed -> stringResource(R.string.line_completed)
                             DisplayStatus.BookingCancelled -> stringResource(
                                 when {
@@ -395,6 +559,34 @@ private fun BookingDetailContent(
             }
         }
 
+        // The technician wants to add a part or extra work (C9 Extra charge request)
+        val pending = booking?.takeIf { status == DisplayStatus.InProgress }?.pendingExtraCharge
+        if (booking != null && pending != null) {
+            ExtraChargeRequestCard(
+                charge = pending,
+                booking = booking,
+                technicianFirstName = first,
+                categoryName = request.category.name,
+                answering = answering,
+                onApprove = { onApproveExtra(pending, booking.id) },
+                onDecline = { onDeclineExtra(pending, booking.id) },
+            )
+        }
+
+        // Stopped at the check: offer to book the repair again (C9 Job stopped)
+        if (status == DisplayStatus.JobStopped) {
+            FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, horizontalAlignment = Alignment.Start) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.fixed_later_title), style = AppType.RowTitle, color = AppColors.InkPrimary)
+                        Text(stringResource(R.string.fixed_later_body), style = AppType.BodyMuted)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    PillButton(stringResource(R.string.book_again), onBookAgain, kind = ButtonKind.Secondary, size = ButtonSize.Small)
+                }
+            }
+        }
+
         // Live map while the technician drives over (C9 On the way)
         if (status == DisplayStatus.OnTheWay) {
             FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, horizontalAlignment = Alignment.Start) {
@@ -417,7 +609,7 @@ private fun BookingDetailContent(
         }
 
         // Technician card once the job is on (chat arrives in Phase 5)
-        if (techName != null && status in setOf(DisplayStatus.Scheduled, DisplayStatus.OnTheWay, DisplayStatus.InProgress, DisplayStatus.Completed)) {
+        if (techName != null && status in setOf(DisplayStatus.Scheduled, DisplayStatus.OnTheWay, DisplayStatus.InProgress, DisplayStatus.JobStopped, DisplayStatus.Completed)) {
             FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, horizontalAlignment = Alignment.Start) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AvatarSphere(techName, size = 48.dp)
@@ -446,8 +638,13 @@ private fun BookingDetailContent(
 
         if (booking != null && status != DisplayStatus.DeclinedByTechnician) {
             FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, title = stringResource(R.string.cost), horizontalAlignment = Alignment.Start) {
-                PriceBreakdown(priceFromTotal(booking.totalPrice))
+                BookingCost(booking)
                 Spacer(Modifier.height(10.dp))
+                val approvedAt = booking.extraCharges.lastOrNull { it.status == "APPROVED" }?.decidedAt
+                if (approvedAt != null && status != DisplayStatus.JobStopped) {
+                    Text(stringResource(R.string.extra_approved_at, Formatters.time(approvedAt)), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
+                    Spacer(Modifier.height(4.dp))
+                }
                 Text(stringResource(R.string.payment_soon), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
             }
         }
@@ -577,7 +774,7 @@ private fun TimelineCard(request: RepairRequest, status: DisplayStatus, first: S
         DisplayStatus.Scheduled -> 3
         DisplayStatus.OnTheWay -> 4
         DisplayStatus.InProgress -> 5
-        DisplayStatus.Completed -> 7
+        DisplayStatus.Completed, DisplayStatus.JobStopped -> 7
         else -> 2
     }
     fun stateOf(index: Int): TimelineState = when {
@@ -609,7 +806,11 @@ private fun TimelineCard(request: RepairRequest, status: DisplayStatus, first: S
         )
         TimelineStep(stateOf(4), stringResource(R.string.step_on_the_way), subtitle = eventAt("ON_THE_WAY")?.let { Formatters.dateTime(it) })
         TimelineStep(stateOf(5), stringResource(R.string.step_in_progress), subtitle = eventAt("STARTED")?.let { Formatters.dateTime(it) })
-        TimelineStep(stateOf(6), stringResource(R.string.step_done), subtitle = doneAt(6, eventAt("COMPLETED")), isLast = true)
+        if (status == DisplayStatus.JobStopped) {
+            TimelineStep(stateOf(6), stringResource(R.string.step_stopped), subtitle = doneAt(6, eventAt("STOPPED")), isLast = true)
+        } else {
+            TimelineStep(stateOf(6), stringResource(R.string.step_done), subtitle = doneAt(6, eventAt("COMPLETED")), isLast = true)
+        }
     }
 }
 

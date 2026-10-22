@@ -175,7 +175,12 @@ fun ServiceScoutNavGraph() {
             RepairRequestDetailScreen(
                 requestId = requestId,
                 onBack = { navController.popBackStack() },
-                onFindTechnician = { id -> navController.navigate("matching/$id") }
+                onFindTechnician = { id -> navController.navigate("matching/$id") },
+                // Job stopped → a new request in the same category
+                onBookAgain = { category ->
+                    val catJson = java.net.URLEncoder.encode(json.encodeToString(ServiceCategory.serializer(), category), "UTF-8")
+                    navController.navigate("repair_request/$catJson")
+                },
             )
         }
 

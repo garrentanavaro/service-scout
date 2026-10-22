@@ -9,11 +9,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.servicescout.app.R
 import com.servicescout.app.data.model.Booking
+import com.servicescout.app.data.model.ExtraCharge
 import com.servicescout.app.data.model.RepairRequest
 import com.servicescout.app.ui.components.DisplayStatus
 import com.servicescout.app.ui.components.requestStatusOf
@@ -23,6 +25,38 @@ import com.servicescout.app.ui.util.Formatters
 
 /** Service fee rate shown to customers; mirrors SERVICE_FEE_RATE in services/api booking.service.ts. */
 const val SERVICE_FEE_RATE = 0.05
+
+/** Visit & check fee when a required extra charge is declined; mirrors CHECK_FEE in booking.service.ts. */
+const val CHECK_FEE = 50_000.0
+
+/** The extra charge waiting for the customer's answer, if any (one at a time). */
+val Booking.pendingExtraCharge: ExtraCharge? get() = extraCharges.firstOrNull { it.status == "PENDING" }
+
+/** The required charge the customer declined, which stopped the job. */
+val Booking.stoppingCharge: ExtraCharge? get() = extraCharges.lastOrNull { it.status == "DECLINED" && it.required }
+
+/**
+ * C9 Cost: service price, approved extras, the 5% fee and the total from the backend.
+ * A stopped job shows the visit & check fee and the declined part instead.
+ */
+@Composable
+fun BookingCost(booking: Booking, modifier: Modifier = Modifier) {
+    val stopped = booking.status == "STOPPED"
+    val approved = booking.extraCharges.filter { it.status == "APPROVED" }
+    val beforeFee = if (stopped) CHECK_FEE else booking.servicePrice + approved.sumOf { it.amount }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (stopped) {
+            PriceRow(stringResource(R.string.check_fee), Formatters.rupiah(CHECK_FEE))
+            booking.stoppingCharge?.let { PriceRow(it.item, stringResource(R.string.extra_declined), valueColor = AppColors.InkSecondary) }
+        } else {
+            PriceRow(stringResource(R.string.price_service), Formatters.rupiah(booking.servicePrice))
+            approved.forEach { PriceRow(stringResource(R.string.extra_approved_line, it.item), Formatters.rupiah(it.amount)) }
+        }
+        PriceRow(stringResource(R.string.price_fee), Formatters.rupiah(booking.totalPrice - beforeFee))
+        HorizontalDivider(color = AppColors.Hairline)
+        PriceRow(stringResource(R.string.price_total), Formatters.rupiah(booking.totalPrice), bold = true)
+    }
+}
 
 fun firstName(name: String?): String = name?.trim()?.split(" ")?.firstOrNull().orEmpty()
 
@@ -73,18 +107,20 @@ fun PriceBreakdown(price: PriceSplit, modifier: Modifier = Modifier, divider: Bo
     }
 }
 
+/** Label on the left, amount on the right; [bold] for totals. */
 @Composable
-private fun PriceRow(label: String, value: String, bold: Boolean = false) {
+fun PriceRow(label: String, value: String, bold: Boolean = false, valueColor: Color = AppColors.InkPrimary) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
             label,
             style = if (bold) AppType.RowTitle else AppType.Body,
             color = if (bold) AppColors.InkPrimary else AppColors.InkSecondary,
+            modifier = Modifier.weight(1f, fill = false),
         )
         Text(
             value,
             style = if (bold) AppType.RowTitle.copy(fontWeight = FontWeight.Bold) else AppType.Body,
-            color = AppColors.InkPrimary,
+            color = valueColor,
             modifier = Modifier.padding(start = 12.dp),
         )
     }

@@ -120,11 +120,11 @@ private fun EarningsContent(summary: EarningsSummary) {
                     if (index > 0) HorizontalDivider(color = AppColors.Hairline)
                     ListRow(
                         title = entry.customerName,
-                        subtitle = "${entry.categoryName} · ${Formatters.date(entry.completedAt)}",
+                        subtitle = listOfNotNull(entry.categoryName, stringResource(R.string.check_visit).takeIf { entry.checkVisit }, Formatters.date(entry.completedAt)).joinToString(" · "),
                         meta = entry.rating?.let { stars -> { RatingStars(stars, size = 14.dp) } },
                         trailing = {
                             Text(
-                                "+" + Formatters.rupiah(entry.totalPrice),
+                                "+" + Formatters.rupiah(entry.earned),
                                 style = AppType.RowTitle.copy(fontWeight = FontWeight.Bold),
                                 color = AppColors.Primary,
                             )

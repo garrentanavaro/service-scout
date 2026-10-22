@@ -216,8 +216,12 @@ data class Booking(
     val completionWork: List<String> = emptyList(),
     val completionNote: String? = null,
     val photos: List<JobPhoto> = emptyList(),
-    /** Status history, oldest first (BOOKED, ACCEPTED, ON_THE_WAY, STARTED, COMPLETED, ...). */
+    /** Status history, oldest first (BOOKED, ACCEPTED, ON_THE_WAY, STARTED, EXTRA_REQUESTED, STOPPED, COMPLETED, ...). */
     val events: List<BookingEvent> = emptyList(),
+    /** The service itself, before extras and the 5% fee. */
+    val servicePrice: Double = 0.0,
+    /** Parts or work added during the job, oldest first. */
+    val extraCharges: List<ExtraCharge> = emptyList(),
 )
 
 @Serializable
@@ -262,9 +266,29 @@ data class TechnicianBooking(
     val completionWork: List<String> = emptyList(),
     val completionNote: String? = null,
     val photos: List<JobPhoto> = emptyList(),
-    /** Status history, oldest first (BOOKED, ACCEPTED, ON_THE_WAY, STARTED, COMPLETED, ...). */
+    /** Status history, oldest first (BOOKED, ACCEPTED, ON_THE_WAY, STARTED, EXTRA_REQUESTED, STOPPED, COMPLETED, ...). */
     val events: List<BookingEvent> = emptyList(),
+    /** The service itself, before extras and the 5% fee. */
+    val servicePrice: Double = 0.0,
+    /** Parts or work added during the job, oldest first. */
+    val extraCharges: List<ExtraCharge> = emptyList(),
 )
+
+/** A part or extra work added during the job; [status] is PENDING, APPROVED or DECLINED. */
+@Serializable
+data class ExtraCharge(
+    val id: String,
+    val item: String,
+    val note: String? = null,
+    val amount: Double,
+    val required: Boolean = false,
+    val status: String,
+    val createdAt: String,
+    val decidedAt: String? = null,
+)
+
+@Serializable
+data class ExtraChargeRequest(val item: String, val amount: Long, val required: Boolean, val note: String? = null)
 
 /** One status change in a booking's history. */
 @Serializable
@@ -307,7 +331,11 @@ data class EarningEntry(
     val totalPrice: Double,
     val customerName: String,
     val categoryName: String,
-    val rating: Int? = null // the customer's review, if they left one
+    val rating: Int? = null, // the customer's review, if they left one
+    /** What the technician keeps: the total without the 5% fee. */
+    val earned: Double = totalPrice,
+    /** Stopped job paid as a visit & check fee. */
+    val checkVisit: Boolean = false,
 )
 
 @Serializable
