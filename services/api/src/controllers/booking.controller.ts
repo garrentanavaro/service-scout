@@ -109,4 +109,32 @@ export class BookingController {
       res.json(result);
     } catch (error) { next(error); }
   }
+
+  static async addExtraCharge(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.addExtraCharge(req.user.id, req.params.id, req.body);
+      res.status(201).json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async approveExtraCharge(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.approveExtraCharge(req.user.id, req.params.id, req.params.chargeId);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async declineExtraCharge(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.declineExtraCharge(req.user.id, req.params.id, req.params.chargeId);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  static async closeCheckVisit(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.closeCheckVisit(req.user.id, req.params.id);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
 }

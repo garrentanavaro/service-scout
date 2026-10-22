@@ -32,8 +32,15 @@ enum BookingStatus {
   RESCHEDULE_PROPOSED
   ON_THE_WAY  // technician is driving to the customer
   IN_PROGRESS
+  STOPPED     // customer declined a required extra charge: the visit ends as a paid check
   COMPLETED
   CANCELLED
+}
+
+enum ExtraChargeStatus {
+  PENDING
+  APPROVED
+  DECLINED
 }
 
 enum PaymentStatus {
@@ -152,7 +159,8 @@ model Booking {
   cancelledBy     Role?         // Who cancelled: CUSTOMER (cancel) or TECHNICIAN (decline)
   cancelReason    String?       // Optional reason the customer gave when cancelling
   status          BookingStatus @default(PENDING_ACCEPTANCE)
-  totalPrice      Float
+  servicePrice    Float         @default(0) // the service itself, before extras and the 5% fee
+  totalPrice      Float         // (servicePrice + approved extras) × 1.05, or the check fee × 1.05 when STOPPED
   paymentStatus   PaymentStatus @default(PENDING)
   techLatitude    Float?        // live location while ON_THE_WAY
   techLongitude   Float?
@@ -169,6 +177,24 @@ model Booking {
   review          Review?
   events          BookingEvent[]
   photos          JobPhoto[]
+  extraCharges    ExtraCharge[]
+}
+
+// Parts or work added during the job. The customer approves or declines each one.
+model ExtraCharge {
+  id        String            @id @default(uuid())
+  bookingId String
+  item      String            // "Replace capacitor (35 µF)"
+  note      String?           // why it's needed, shown to the customer
+  amount    Float             // before the 5% fee
+  required  Boolean           @default(false) // the job can't finish without it
+  status    ExtraChargeStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  decidedAt DateTime?
+
+  booking   Booking           @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId])
 }
 
 // One row per status change (BOOKED, ACCEPTED, ON_THE_WAY, STARTED, COMPLETED, ...)

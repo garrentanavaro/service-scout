@@ -1,7 +1,9 @@
 import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
-const SERVICE_FEE_RATE = 0.05; // 5%
+export const SERVICE_FEE_RATE = 0.05; // 5%, also charged on approved extras
+// What the customer pays (before the fee) when they decline a required extra charge and the job stops
+export const CHECK_FEE = 50_000;
 // A technician can suggest a new time at most this many times per booking, so the back-and-forth ends
 export const MAX_TIME_PROPOSALS = 3;
 
@@ -12,7 +14,11 @@ export const bookingInclude = {
   review: true,
   events: { orderBy: { createdAt: 'asc' as const } },
   photos: { orderBy: { createdAt: 'asc' as const } },
+  extraCharges: { orderBy: { createdAt: 'asc' as const } },
 };
+
+/** Customer total: the service plus approved extras, with the 5% fee on top. Rounded to whole rupiah. */
+const totalWithFee = (beforeFee: number) => Math.round(beforeFee * (1 + SERVICE_FEE_RATE));
 
 /** Nested write that records a status change in the booking's history. */
 const logEvent = (type: string, actorRole: 'CUSTOMER' | 'TECHNICIAN' | 'ADMIN') => ({ create: { type, actorRole } });
@@ -52,6 +58,7 @@ export class BookingService {
             technicianId,
             scheduledAt: new Date(scheduledAt),
             status: 'PENDING_ACCEPTANCE',
+            servicePrice,
             totalPrice,
             paymentStatus: 'PENDING',
             events: logEvent('BOOKED', 'CUSTOMER'),
@@ -238,6 +245,8 @@ export class BookingService {
   ) {
     const booking = await this.techBooking(userId, bookingId);
     if (booking.status !== 'IN_PROGRESS') throw { code: 'BAD_REQUEST', message: 'Booking is not in progress' };
+    const waiting = await prisma.extraCharge.count({ where: { bookingId, status: 'PENDING' } });
+    if (waiting > 0) throw { code: 'BAD_REQUEST', message: 'Wait for the customer to answer the extra charge first' };
 
     return prisma.booking.update({
       where: { id: bookingId },
@@ -252,7 +261,104 @@ export class BookingService {
     });
   }
 
+  /**
+   * Technician adds a part or extra work while the job is in progress. One request waits at a time,
+   * and the job can't be completed until the customer answers it.
+   */
+  static async addExtraCharge(
+    userId: string,
+    bookingId: string,
+    data: { item: string; amount: number; required: boolean; note?: string | null },
+  ) {
+    const booking = await this.techBooking(userId, bookingId);
+    if (booking.status !== 'IN_PROGRESS') throw { code: 'BAD_REQUEST', message: 'Extra charges can only be added while the job is in progress' };
+    const waiting = await prisma.extraCharge.count({ where: { bookingId, status: 'PENDING' } });
+    if (waiting > 0) throw { code: 'BAD_REQUEST', message: 'The customer still has an extra charge to answer' };
+
+    return prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        extraCharges: {
+          create: { item: data.item.trim(), amount: data.amount, required: data.required, note: data.note?.trim() || null },
+        },
+        events: logEvent('EXTRA_REQUESTED', 'TECHNICIAN'),
+      },
+      include: bookingInclude,
+    });
+  }
+
+  /** Technician closes a stopped job as a check visit; it then leaves their active jobs. */
+  static async closeCheckVisit(userId: string, bookingId: string) {
+    const booking = await this.techBooking(userId, bookingId);
+    if (booking.status !== 'STOPPED') throw { code: 'BAD_REQUEST', message: 'Only a stopped job can be closed as a check visit' };
+    const closed = await prisma.bookingEvent.count({ where: { bookingId, type: 'CHECK_CLOSED' } });
+    if (closed > 0) throw { code: 'BAD_REQUEST', message: 'This check visit is already closed' };
+
+    return prisma.booking.update({
+      where: { id: bookingId },
+      data: { events: logEvent('CHECK_CLOSED', 'TECHNICIAN') },
+      include: bookingInclude,
+    });
+  }
+
   // CUSTOMER ACTIONS
+  private static async pendingCharge(customerId: string, bookingId: string, chargeId: string) {
+    const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { extraCharges: true } });
+    if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };
+    if (booking.customerId !== customerId) throw { code: 'FORBIDDEN', message: 'Not your booking' };
+    if (booking.status !== 'IN_PROGRESS') throw { code: 'BAD_REQUEST', message: 'Booking is not in progress' };
+    const charge = booking.extraCharges.find(c => c.id === chargeId);
+    if (!charge) throw { code: 'NOT_FOUND', message: 'Extra charge not found' };
+    if (charge.status !== 'PENDING') throw { code: 'BAD_REQUEST', message: 'This extra charge was already answered' };
+    return { booking, charge };
+  }
+
+  /** Customer approves: the total becomes (service + approved extras) × 1.05. */
+  static async approveExtraCharge(customerId: string, bookingId: string, chargeId: string) {
+    const { booking, charge } = await this.pendingCharge(customerId, bookingId, chargeId);
+    const approvedBefore = booking.extraCharges.filter(c => c.status === 'APPROVED').reduce((sum, c) => sum + c.amount, 0);
+
+    return prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        totalPrice: totalWithFee(booking.servicePrice + approvedBefore + charge.amount),
+        extraCharges: { update: { where: { id: chargeId }, data: { status: 'APPROVED', decidedAt: new Date() } } },
+        events: logEvent('EXTRA_APPROVED', 'CUSTOMER'),
+      },
+      include: bookingInclude,
+    });
+  }
+
+  /**
+   * Customer declines. An optional charge just drops off. A required one stops the job:
+   * the booking becomes STOPPED and the customer only pays the check fee × 1.05.
+   */
+  static async declineExtraCharge(customerId: string, bookingId: string, chargeId: string) {
+    const { charge } = await this.pendingCharge(customerId, bookingId, chargeId);
+    const decided = { status: 'DECLINED' as const, decidedAt: new Date() };
+
+    if (!charge.required) {
+      return prisma.booking.update({
+        where: { id: bookingId },
+        data: {
+          extraCharges: { update: { where: { id: chargeId }, data: decided } },
+          events: logEvent('EXTRA_DECLINED', 'CUSTOMER'),
+        },
+        include: bookingInclude,
+      });
+    }
+    return prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        status: 'STOPPED',
+        totalPrice: totalWithFee(CHECK_FEE),
+        extraCharges: { update: { where: { id: chargeId }, data: decided } },
+        events: { create: [{ type: 'EXTRA_DECLINED', actorRole: 'CUSTOMER' }, { type: 'STOPPED', actorRole: 'CUSTOMER' }] },
+      },
+      include: bookingInclude,
+    });
+  }
+
   static async createReview(customerId: string, bookingId: string, data: { rating: number; comment?: string | null }) {
     const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { review: true } });
     if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };

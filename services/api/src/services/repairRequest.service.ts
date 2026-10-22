@@ -31,6 +31,7 @@ export class RepairRequestService {
             review: true,
             events: { orderBy: { createdAt: 'asc' } },
             photos: { orderBy: { createdAt: 'asc' } },
+            extraCharges: { orderBy: { createdAt: 'asc' } },
           },
           orderBy: { createdAt: 'desc' }
         }
@@ -50,6 +51,7 @@ export class RepairRequestService {
             review: true,
             events: { orderBy: { createdAt: 'asc' } },
             photos: { orderBy: { createdAt: 'asc' } },
+            extraCharges: { orderBy: { createdAt: 'asc' } },
           },
           orderBy: { createdAt: 'desc' }
         },

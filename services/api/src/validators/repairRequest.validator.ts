@@ -56,6 +56,15 @@ export const completeSchema = z.object({
   }).optional()
 });
 
+export const extraChargeSchema = z.object({
+  body: z.object({
+    item: z.string().trim().min(2).max(80),
+    amount: z.number().int().min(1_000).max(10_000_000),
+    required: z.boolean(),
+    note: z.string().trim().max(200).nullable().optional(),
+  })
+});
+
 export const proposeTimeSchema = z.object({
   body: z.object({
     proposedAt: z.string().datetime().refine(val => new Date(val) > new Date(), {

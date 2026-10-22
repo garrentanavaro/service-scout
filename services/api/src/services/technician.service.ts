@@ -1,5 +1,9 @@
 import { PrismaClient } from '@prisma/client';
 import { FavoriteService } from './favorite.service';
+import { SERVICE_FEE_RATE } from './booking.service';
+
+/** What the technician keeps: the customer total without the platform's 5% fee. */
+const technicianShare = (totalPrice: number) => Math.round(totalPrice / (1 + SERVICE_FEE_RATE));
 const prisma = new PrismaClient();
 
 export class TechnicianService {
@@ -119,6 +123,7 @@ export class TechnicianService {
         review: true,
         events: { orderBy: { createdAt: 'asc' } },
         photos: { orderBy: { createdAt: 'asc' } },
+        extraCharges: { orderBy: { createdAt: 'asc' } },
       }
     });
   }
@@ -134,6 +139,7 @@ export class TechnicianService {
         review: true,
         events: { orderBy: { createdAt: 'asc' } },
         photos: { orderBy: { createdAt: 'asc' } },
+        extraCharges: { orderBy: { createdAt: 'asc' } },
       }
     });
 
@@ -146,8 +152,9 @@ export class TechnicianService {
   static async getEarnings(userId: string) {
     const tech = await this.findOrCreateByUser(userId);
 
+    // Finished jobs, plus stopped ones that pay the check fee
     const completedBookings = await prisma.booking.findMany({
-      where: { technicianId: tech.id, status: 'COMPLETED' },
+      where: { technicianId: tech.id, status: { in: ['COMPLETED', 'STOPPED'] } },
       include: {
         customer: { select: { name: true } },
         repairRequest: { include: { category: true } },
@@ -156,18 +163,20 @@ export class TechnicianService {
       orderBy: { updatedAt: 'desc' }
     });
 
-    const total = completedBookings.reduce((sum, b) => sum + b.totalPrice, 0);
+    const total = completedBookings.reduce((sum, b) => sum + technicianShare(b.totalPrice), 0);
     
     const now = new Date();
     const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     
     const thisMonthBookings = completedBookings.filter(b => new Date(b.updatedAt) >= firstDayOfMonth);
-    const thisMonth = thisMonthBookings.reduce((sum, b) => sum + b.totalPrice, 0);
+    const thisMonth = thisMonthBookings.reduce((sum, b) => sum + technicianShare(b.totalPrice), 0);
 
     const bookingsList = completedBookings.map(b => ({
       id: b.id,
       completedAt: b.updatedAt.toISOString(),
       totalPrice: b.totalPrice,
+      earned: technicianShare(b.totalPrice),
+      checkVisit: b.status === 'STOPPED',
       customerName: b.customer.name,
       categoryName: b.repairRequest.category.name,
       rating: b.review?.rating ?? null

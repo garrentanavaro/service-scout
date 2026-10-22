@@ -205,7 +205,7 @@ export class AdminService {
           technician: { include: { user: { select: { name: true } } } },
         },
       }),
-      prisma.booking.aggregate({ where: { customerId: id, status: 'COMPLETED' }, _sum: { totalPrice: true } }),
+      prisma.booking.aggregate({ where: { customerId: id, status: { in: ['COMPLETED', 'STOPPED'] } }, _sum: { totalPrice: true } }),
       prisma.review.count({ where: { customerId: id } }),
     ]);
 
