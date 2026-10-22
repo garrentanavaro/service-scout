@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -86,6 +87,7 @@ fun CustomerProfileScreen(
     onLogout: () -> Unit,
     onEditProfile: () -> Unit = {},
     onSavedTechnicians: () -> Unit = {},
+    onMaintenancePlan: () -> Unit = {},
 ) {
     val authViewModel: AuthViewModel = hiltViewModel()
     var user by remember { mutableStateOf<UserDto?>(null) }
@@ -99,6 +101,7 @@ fun CustomerProfileScreen(
             onEditProfile = onEditProfile,
             onMyRequests = { onNavigateTab(CustomerRoutes.REQUESTS) },
             onSavedTechnicians = onSavedTechnicians,
+            onMaintenancePlan = onMaintenancePlan,
             appearanceRow = { AppearanceRow() },
             onLogout = { confirmLogout = true },
         )
@@ -115,7 +118,7 @@ fun CustomerProfileScreen(
     }
 }
 
-/** C11 Profile: account card, Edit profile, My requests, Saved technicians, Appearance, Help (soon), Log out. */
+/** C11 Profile: account card, Edit profile, My requests, Saved technicians, Maintenance plan, Appearance, Help (soon), Log out. */
 @Composable
 private fun ProfileContent(
     user: UserDto?,
@@ -123,6 +126,7 @@ private fun ProfileContent(
     onMyRequests: () -> Unit,
     onLogout: () -> Unit,
     onSavedTechnicians: () -> Unit = {},
+    onMaintenancePlan: () -> Unit = {},
     /** Slot so previews can leave out the Hilt-backed row. */
     appearanceRow: @Composable () -> Unit = {},
 ) {
@@ -151,6 +155,8 @@ private fun ProfileContent(
             MenuRow(Icons.AutoMirrored.Outlined.ListAlt, stringResource(R.string.home_my_requests), trailing = "›", onClick = onMyRequests)
             HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.Outlined.FavoriteBorder, stringResource(R.string.saved_title), trailing = "›", onClick = onSavedTechnicians)
+            HorizontalDivider(color = AppColors.Hairline)
+            MenuRow(Icons.Outlined.EventRepeat, stringResource(R.string.maintenance_plan), trailing = "›", onClick = onMaintenancePlan)
             HorizontalDivider(color = AppColors.Hairline)
             appearanceRow()
             HorizontalDivider(color = AppColors.Hairline)

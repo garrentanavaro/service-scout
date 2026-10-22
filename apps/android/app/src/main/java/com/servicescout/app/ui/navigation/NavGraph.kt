@@ -140,11 +140,35 @@ fun ServiceScoutNavGraph() {
                 onLogout = { logoutToLogin(authViewModel) },
                 onEditProfile = { navController.navigate(CustomerRoutes.EDIT_PROFILE) },
                 onSavedTechnicians = { navController.navigate(CustomerRoutes.SAVED_TECHNICIANS) },
+                onMaintenancePlan = { navController.navigate(CustomerRoutes.PLANS) },
             )
         }
 
         composable(CustomerRoutes.EDIT_PROFILE) {
             EditProfileScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(CustomerRoutes.PLANS) {
+            MaintenancePlansScreen(
+                onBack = { navController.popBackStack() },
+                onCheckout = { planId -> navController.navigate("${CustomerRoutes.PLAN_CHECKOUT}/$planId") },
+            )
+        }
+
+        composable("${CustomerRoutes.PLAN_CHECKOUT}/{planId}", arguments = listOf(navArgument("planId") { type = NavType.StringType })) { backStackEntry ->
+            PlanCheckoutScreen(
+                planId = backStackEntry.arguments?.getString("planId") ?: "",
+                onBack = { navController.popBackStack() },
+                onSubscribed = {
+                    navController.navigate(CustomerRoutes.PLAN_SUBSCRIBED) { popUpTo(CustomerRoutes.PLANS) { inclusive = true } }
+                },
+            )
+        }
+
+        composable(CustomerRoutes.PLAN_SUBSCRIBED) {
+            PlanSubscribedScreen(onGoToPlan = {
+                navController.navigate(CustomerRoutes.PLANS) { popUpTo(CustomerRoutes.PLAN_SUBSCRIBED) { inclusive = true } }
+            })
         }
 
         composable(CustomerRoutes.SAVED_TECHNICIANS) {
@@ -294,7 +318,8 @@ fun ServiceScoutNavGraph() {
         composable("tech_jobs") {
             ActiveJobsScreen(
                 onNavigate = navigateTechnicianTab,
-                onJobSelected = { jobId -> navController.navigate("tech_job_detail/$jobId") }
+                onJobSelected = { jobId -> navController.navigate("tech_job_detail/$jobId") },
+                onPlanVisitSelected = { id -> navController.navigate("tech_plan_visit/$id") },
             )
         }
 
@@ -309,6 +334,13 @@ fun ServiceScoutNavGraph() {
                 onLogout = { logoutToLogin(authViewModel) },
                 onOpenDocuments = { navController.navigate("tech_documents") },
                 onOpenBoost = { navController.navigate("tech_boost") },
+            )
+        }
+
+        composable("tech_plan_visit/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStackEntry ->
+            PlanVisitDetailScreen(
+                visitId = backStackEntry.arguments?.getString("id") ?: "",
+                onBack = { navController.popBackStack() },
             )
         }
 
@@ -402,8 +434,13 @@ fun ServiceScoutNavGraph() {
                 onOpenCategories = { navController.navigate(AdminRoutes.CATEGORIES) },
                 onOpenUsers = { navController.navigate(AdminRoutes.USERS) },
                 onOpenPricing = { navController.navigate(AdminRoutes.PRICING) },
+                onOpenPlans = { navController.navigate(AdminRoutes.PLANS) },
                 onLogout = { logoutToLogin(authViewModel) },
             )
+        }
+
+        composable(AdminRoutes.PLANS) {
+            AdminPlansScreen(onBack = { navController.popBackStack() })
         }
 
         composable(AdminRoutes.PRICING) {

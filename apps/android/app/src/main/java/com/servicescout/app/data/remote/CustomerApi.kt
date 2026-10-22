@@ -65,6 +65,21 @@ interface BookingApi {
 }
 
 /** Booking chat, used by both the customer and the technician of a booking. */
+/** Maintenance plans (C15): the plans, and the customer's own plan. */
+interface PlanApi {
+    @GET("plans")
+    suspend fun getPlans(): List<MaintenancePlan>
+
+    @GET("subscriptions/me")
+    suspend fun getMine(): MySubscription
+
+    @POST("subscriptions")
+    suspend fun subscribe(@Body body: SubscribeRequest): SubscriptionSession
+
+    @POST("subscriptions/{id}/refresh")
+    suspend fun refresh(@Path("id") id: String): CustomerSubscription
+}
+
 interface ChatApi {
     @GET("bookings/{id}/messages")
     suspend fun getMessages(@Path("id") bookingId: String, @Query("after") after: String? = null): ChatThread
@@ -123,6 +138,21 @@ interface TechnicianDashboardApi {
 
     @POST("technician/promotions/{id}/refresh")
     suspend fun refreshPromotion(@Path("id") id: String): PromotionOverview
+
+    @GET("technician/plan-visits")
+    suspend fun getPlanVisits(): PlanVisitsOverview
+
+    @GET("technician/plan-visits/{id}")
+    suspend fun getPlanVisit(@Path("id") id: String): PlanVisitDetail
+
+    @PATCH("technician/plan-visits/{id}/start")
+    suspend fun startPlanVisit(@Path("id") id: String): PlanVisitDetail
+
+    @PATCH("technician/plan-visits/{id}/complete")
+    suspend fun completePlanVisit(@Path("id") id: String, @Body body: CompleteVisitRequest): PlanVisitDetail
+
+    @POST("technician/plans/{subscriptionId}/take")
+    suspend fun takePlan(@Path("subscriptionId") subscriptionId: String): PlanVisitsOverview
 
     @PATCH("bookings/{id}/accept")
     suspend fun acceptBooking(@Path("id") id: String): TechnicianBooking

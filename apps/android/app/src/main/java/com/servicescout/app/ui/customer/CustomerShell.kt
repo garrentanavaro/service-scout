@@ -27,6 +27,9 @@ object CustomerRoutes {
     const val PROFILE = "customer_profile"
     const val EDIT_PROFILE = "customer_edit_profile"
     const val SAVED_TECHNICIANS = "saved_technicians"
+    const val PLANS = "maintenance_plans"
+    const val PLAN_CHECKOUT = "plan_checkout" // + "/{planId}"
+    const val PLAN_SUBSCRIBED = "plan_subscribed"
     /** requestId in "technician_detail/…" when the profile is opened without a repair request (from Saved technicians). */
     const val NO_REQUEST = "none"
 }

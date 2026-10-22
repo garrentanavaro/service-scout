@@ -1,6 +1,7 @@
 package com.servicescout.app.data.remote
 
 import com.servicescout.app.data.model.Booking
+import com.servicescout.app.data.model.MaintenancePlan
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.model.TechnicianDocument
 import kotlinx.serialization.Serializable
@@ -47,6 +48,22 @@ data class PricingSettings(
     val newTechPct: Double = -10.0,
     val newTechMaxJobs: Int = 5,
     val maxTotalPct: Double = 25.0,
+)
+
+/** AD10: every plan with its subscriber count, plus totals. [revenue] = all plans paid so far. */
+@Serializable
+data class AdminPlansDto(val plans: List<MaintenancePlan> = emptyList(), val activeSubscribers: Int = 0, val revenue: Double = 0.0)
+
+@Serializable
+data class PlanRequest(
+    val name: String,
+    val description: String?,
+    val price: Double,
+    val period: String,
+    val visits: Int,
+    val maxUnits: Int,
+    val categoryIds: List<String>,
+    val active: Boolean,
 )
 
 /** [note] is required with REUPLOAD: it tells the technician what to fix. */
@@ -185,6 +202,15 @@ interface AdminApi {
 
     @GET("admin/pricing")
     suspend fun getPricing(): PricingSettings
+
+    @GET("admin/plans")
+    suspend fun getPlans(): AdminPlansDto
+
+    @POST("admin/plans")
+    suspend fun createPlan(@Body body: PlanRequest): MaintenancePlan
+
+    @PATCH("admin/plans/{id}")
+    suspend fun updatePlan(@Path("id") id: String, @Body body: PlanRequest): MaintenancePlan
 
     @PATCH("admin/pricing")
     suspend fun updatePricing(@Body body: PricingSettings): PricingSettings

@@ -53,7 +53,8 @@ import com.servicescout.app.ui.util.Formatters
 @Composable
 fun ActiveJobsScreen(
     onNavigate: (String) -> Unit,
-    onJobSelected: (String) -> Unit
+    onJobSelected: (String) -> Unit,
+    onPlanVisitSelected: (String) -> Unit = {},
 ) {
     val viewModel: ActiveJobsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
@@ -68,11 +69,12 @@ fun ActiveJobsScreen(
             error = state.error,
             onRetry = { viewModel.load() },
             onJobSelected = onJobSelected,
+            plansTab = { modifier -> PlanVisitsTab(onPlanVisitSelected, modifier) },
         )
     }
 }
 
-/** T4 Jobs: Scheduled / In progress, one card per job. */
+/** T4 Jobs: Scheduled / In progress, one card per job, and Plans (T10 maintenance-plan visits). */
 @Composable
 private fun JobsContent(
     scheduled: List<TechnicianBooking>,
@@ -82,6 +84,8 @@ private fun JobsContent(
     error: String?,
     onRetry: () -> Unit,
     onJobSelected: (String) -> Unit,
+    /** Slot so previews can leave out the Hilt-backed Plans tab. */
+    plansTab: @Composable (Modifier) -> Unit = {},
 ) {
     var tab by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = AppSpacing.ScreenMargin)) {
@@ -92,7 +96,7 @@ private fun JobsContent(
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp),
         )
         SegmentedControl(
-            listOf(stringResource(R.string.tab_scheduled), stringResource(R.string.tab_in_progress)),
+            listOf(stringResource(R.string.tab_scheduled), stringResource(R.string.tab_in_progress), stringResource(R.string.tab_plans)),
             selected = tab,
             onSelect = { tab = it },
             fillWidth = true,
@@ -100,6 +104,7 @@ private fun JobsContent(
         Spacer(Modifier.height(16.dp))
         val jobs = if (tab == 0) scheduled else inProgress
         when {
+            tab == 2 -> plansTab(Modifier.weight(1f))
             loading -> LoadingPattern()
             error != null -> CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = onRetry) }
             jobs.isEmpty() -> CenteredState(Modifier.weight(1f).padding(bottom = AppSpacing.NavSafeSpace)) {

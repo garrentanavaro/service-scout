@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Sell
+import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -58,6 +59,7 @@ fun AdminMoreScreen(
     onLogout: () -> Unit,
     onOpenUsers: () -> Unit = {},
     onOpenPricing: () -> Unit = {},
+    onOpenPlans: () -> Unit = {},
 ) {
     val viewModel: AdminViewModel = hiltViewModel()
     val authViewModel: AuthViewModel = hiltViewModel()
@@ -70,7 +72,7 @@ fun AdminMoreScreen(
         AdminRoutes.MORE, onNavigateTab, state.pending.size,
         onReviewNext = { state.pending.firstOrNull()?.let { onReviewNext(it.id) } },
     ) {
-        MoreContent(user, onOpenCategories, onOpenUsers, onOpenPricing, onLogout = { confirmLogout = true }, appearanceRow = { AppearanceRow() })
+        MoreContent(user, onOpenCategories, onOpenUsers, onOpenPricing, onOpenPlans, onLogout = { confirmLogout = true }, appearanceRow = { AppearanceRow() })
     }
 
     if (confirmLogout) {
@@ -85,13 +87,14 @@ fun AdminMoreScreen(
     }
 }
 
-/** AD8 More: account, Categories, Pricing rules, Users, Appearance, Log out. */
+/** AD8 More: account, Categories, Pricing rules, Subscription plans, Users, Appearance, Log out. */
 @Composable
 private fun MoreContent(
     user: UserDto?,
     onOpenCategories: () -> Unit,
     onOpenUsers: () -> Unit,
     onOpenPricing: () -> Unit,
+    onOpenPlans: () -> Unit,
     onLogout: () -> Unit,
     /** Slot so previews can leave out the Hilt-backed row. */
     appearanceRow: @Composable () -> Unit = {},
@@ -124,6 +127,8 @@ private fun MoreContent(
             HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.Outlined.Sell, stringResource(R.string.pricing_rules), "›", onClick = onOpenPricing)
             HorizontalDivider(color = AppColors.Hairline)
+            MenuRow(Icons.Outlined.EventRepeat, stringResource(R.string.subscription_plans), "›", onClick = onOpenPlans)
+            HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.Outlined.Group, stringResource(R.string.users), "›", onClick = onOpenUsers)
             HorizontalDivider(color = AppColors.Hairline)
             appearanceRow()
@@ -153,6 +158,6 @@ private fun MenuRow(icon: ImageVector, label: String, trailing: String?, tint: C
 @Composable
 private fun MorePreview() {
     AdminShell(AdminRoutes.MORE, {}, 4, {}) {
-        MoreContent(UserDto("a1", "ops@servicescout.id", "Admin Ops", "ADMIN"), {}, {}, {}, {})
+        MoreContent(UserDto("a1", "ops@servicescout.id", "Admin Ops", "ADMIN"), {}, {}, {}, {}, {})
     }
 }

@@ -47,4 +47,10 @@ class TechnicianRepository @Inject constructor(
     suspend fun getPromotions(): PromotionOverview = api.getPromotions()
     suspend fun startPromotion(plan: String): PromotionSession = api.startPromotion(PromotionRequest(plan))
     suspend fun refreshPromotion(id: String): PromotionOverview = api.refreshPromotion(id)
+
+    suspend fun getPlanVisits(): PlanVisitsOverview = api.getPlanVisits()
+    suspend fun getPlanVisit(id: String): PlanVisitDetail = api.getPlanVisit(id)
+    suspend fun startPlanVisit(id: String): PlanVisitDetail = api.startPlanVisit(id)
+    suspend fun completePlanVisit(id: String, note: String?): PlanVisitDetail = api.completePlanVisit(id, CompleteVisitRequest(note))
+    suspend fun takePlan(subscriptionId: String): PlanVisitsOverview = api.takePlan(subscriptionId)
 }

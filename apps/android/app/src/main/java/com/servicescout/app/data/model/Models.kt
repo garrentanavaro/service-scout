@@ -448,7 +448,154 @@ data class EarningEntry(
     val earned: Double = totalPrice,
     /** Stopped job paid as a visit & check fee. */
     val checkVisit: Boolean = false,
+    /** A finished maintenance-plan visit ([categoryName] then reads "Family plan · visit 1 of 4"). */
+    val planVisit: Boolean = false,
 )
+
+/** A maintenance plan (C15, AD10). [price] is per [period] (YEAR or MONTH); [visits] per period too. */
+@Serializable
+data class MaintenancePlan(
+    val id: String,
+    val name: String,
+    val description: String? = null,
+    val price: Double,
+    val period: String,
+    val visits: Int,
+    val maxUnits: Int,
+    val categoryIds: List<String> = emptyList(),
+    val active: Boolean = true,
+    val categories: List<ServiceCategory> = emptyList(),
+    /** Admin list only: active subscribers. */
+    val subscribers: Int = 0,
+)
+
+/** An appliance the plan covers, e.g. "Living room AC" (AC). */
+@Serializable
+data class PlanUnit(val name: String, val categoryId: String)
+
+/** One visit of a plan: SCHEDULED, IN_PROGRESS or COMPLETED. */
+@Serializable
+data class PlanVisit(
+    val id: String,
+    val number: Int,
+    val scheduledAt: String,
+    val status: String,
+    val payout: Double = 0.0,
+    val note: String? = null,
+    val completedAt: String? = null,
+)
+
+@Serializable
+data class PlanTechnician(val id: String, val name: String, val rating: Double, val totalReviews: Int = 0)
+
+/** The customer's plan: PENDING_PAYMENT until Midtrans confirms, then ACTIVE until [endsAt]. */
+@Serializable
+data class CustomerSubscription(
+    val id: String,
+    val planId: String,
+    val status: String,
+    val price: Double,
+    val visitsTotal: Int,
+    val units: List<PlanUnit> = emptyList(),
+    val address: String,
+    val firstVisitAt: String,
+    val orderId: String = "",
+    val redirectUrl: String? = null,
+    val method: String? = null,
+    val paidAt: String? = null,
+    val startsAt: String? = null,
+    val endsAt: String? = null,
+    val plan: MaintenancePlan,
+    /** Null while ServiceScout is finding a top-rated technician. */
+    val technician: PlanTechnician? = null,
+    val visits: List<PlanVisit> = emptyList(),
+    val sandbox: Boolean = true,
+)
+
+@Serializable
+data class MySubscription(val subscription: CustomerSubscription? = null)
+
+@Serializable
+data class SubscribeRequest(
+    val planId: String,
+    val units: List<PlanUnit>,
+    val address: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val firstVisitAt: String,
+)
+
+/** POST /subscriptions: the Midtrans page to open. */
+@Serializable
+data class SubscriptionSession(val subscriptionId: String, val orderId: String, val redirectUrl: String? = null, val sandbox: Boolean = true)
+
+/** T10: one of the technician's upcoming plan visits. */
+@Serializable
+data class PlanVisitRow(
+    val id: String,
+    val number: Int,
+    val visitsTotal: Int,
+    val scheduledAt: String,
+    val status: String,
+    val payout: Double,
+    val planName: String,
+    val customerName: String,
+    val units: Int,
+)
+
+/** T10: a paid plan that still needs a technician; the first top-rated technician to take it gets it. */
+@Serializable
+data class OpenPlan(
+    val subscriptionId: String,
+    val customerName: String,
+    val planName: String,
+    val address: String,
+    val units: Int,
+    val visitsTotal: Int,
+    val nextVisitAt: String? = null,
+    val payout: Double,
+)
+
+@Serializable
+data class PlanVisitsOverview(
+    val eligible: Boolean = false,
+    val minRating: Double = 4.7,
+    val visits: List<PlanVisitRow> = emptyList(),
+    val open: List<OpenPlan> = emptyList(),
+)
+
+@Serializable
+data class PlanVisitUnit(val name: String, val categoryId: String, val categoryName: String = "")
+
+@Serializable
+data class PlanVisitCustomer(val id: String, val name: String, val phone: String? = null)
+
+@Serializable
+data class LastPlanVisit(val number: Int, val completedAt: String? = null, val note: String? = null)
+
+/** T10 Plan visit detail. */
+@Serializable
+data class PlanVisitDetail(
+    val id: String,
+    val number: Int,
+    val visitsTotal: Int,
+    val scheduledAt: String,
+    val status: String,
+    val payout: Double,
+    val planName: String,
+    val note: String? = null,
+    val completedAt: String? = null,
+    val customer: PlanVisitCustomer,
+    val address: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val distanceKm: Double? = null,
+    val unitList: List<PlanVisitUnit> = emptyList(),
+    val lastVisit: LastPlanVisit? = null,
+)
+
+@Serializable
+data class CompleteVisitRequest(val note: String? = null)
 
 @Serializable
 data class UploadResponse(val url: String)

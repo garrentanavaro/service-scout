@@ -6,6 +6,9 @@ import com.servicescout.app.data.model.BookingTechnician
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.model.TechnicianDocument
 import com.servicescout.app.data.remote.PricingSettings
+import com.servicescout.app.data.remote.AdminPlansDto
+import com.servicescout.app.data.remote.PlanRequest
+import com.servicescout.app.data.model.MaintenancePlan
 import com.servicescout.app.data.model.TechnicianUser
 import com.servicescout.app.data.remote.AdminUser
 import com.servicescout.app.data.remote.AdminUserBooking
@@ -69,6 +72,9 @@ interface AdminRepository {
     suspend fun reviewDocument(documentId: String, status: String, note: String?): TechnicianDocument
     suspend fun pricing(): PricingSettings
     suspend fun savePricing(settings: PricingSettings): PricingSettings
+    suspend fun plans(): AdminPlansDto
+    /** [id] null creates a plan. */
+    suspend fun savePlan(id: String?, plan: PlanRequest): MaintenancePlan
 }
 
 /** In-memory sample data that matches the Figma demo content (previews, demos). Changes last until the app process ends. */
@@ -260,6 +266,25 @@ class FakeAdminRepository @Inject constructor() : AdminRepository {
             isCertified = if (doc.type == "CERTIFICATE") status == "ACCEPTED" else tech.isCertified,
         )
         return doc
+    }
+
+    private val planList = mutableListOf(
+        MaintenancePlan("plan-home", "Home", null, 540000.0, "YEAR", 4, 1, listOf(ac.id), categories = listOf(ac), subscribers = 18),
+        MaintenancePlan("plan-family", "Family", null, 1290000.0, "YEAR", 4, 3, listOf(ac.id, heater.id), categories = listOf(ac, heater), subscribers = 21),
+        MaintenancePlan("plan-business", "Business", null, 450000.0, "MONTH", 1, 10, listOf(ac.id, washer.id, fridge.id, heater.id),
+            categories = listOf(ac, washer, fridge, heater), subscribers = 3),
+    )
+    override suspend fun plans(): AdminPlansDto =
+        AdminPlansDto(planList.toList(), planList.sumOf { it.subscribers }, 38_700_000.0)
+    override suspend fun savePlan(id: String?, plan: PlanRequest): MaintenancePlan {
+        val all = listOf(ac, washer, fridge, heater)
+        val saved = MaintenancePlan(
+            id ?: "plan-${System.currentTimeMillis()}", plan.name, plan.description, plan.price, plan.period, plan.visits, plan.maxUnits,
+            plan.categoryIds, plan.active, all.filter { it.id in plan.categoryIds }, planList.firstOrNull { it.id == id }?.subscribers ?: 0,
+        )
+        val index = planList.indexOfFirst { it.id == id }
+        if (index >= 0) planList[index] = saved else planList.add(saved)
+        return saved
     }
 
     private var pricingSettings = PricingSettings()

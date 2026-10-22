@@ -6,6 +6,9 @@ import com.servicescout.app.data.model.TechnicianDocument
 import com.servicescout.app.data.remote.AdminApi
 import com.servicescout.app.data.remote.DocumentReviewRequest
 import com.servicescout.app.data.remote.PricingSettings
+import com.servicescout.app.data.remote.AdminPlansDto
+import com.servicescout.app.data.remote.PlanRequest
+import com.servicescout.app.data.model.MaintenancePlan
 import com.servicescout.app.data.remote.AdminCategoryDto
 import com.servicescout.app.data.remote.AdminTechnicianDto
 import com.servicescout.app.data.remote.AdminUser
@@ -54,6 +57,11 @@ class ApiAdminRepository @Inject constructor(
     override suspend fun pricing(): PricingSettings = api.getPricing()
 
     override suspend fun savePricing(settings: PricingSettings): PricingSettings = api.updatePricing(settings)
+
+    override suspend fun plans(): AdminPlansDto = api.getPlans()
+
+    override suspend fun savePlan(id: String?, plan: PlanRequest): MaintenancePlan =
+        if (id == null) api.createPlan(plan) else api.updatePlan(id, plan)
 
     override suspend fun platform(): AdminPlatform =
         api.getPlatform().let { AdminPlatform(it.customers, it.technicians, it.categories) }
