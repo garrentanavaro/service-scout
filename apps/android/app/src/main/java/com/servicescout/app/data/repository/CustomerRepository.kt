@@ -46,6 +46,9 @@ class CustomerRepository @Inject constructor(
 
     suspend fun getLiveLocation(bookingId: String): LiveLocation = bookingApi.getLocation(bookingId)
 
+    /** Demo payment: the booking is PAID right away. */
+    suspend fun pay(bookingId: String, method: String): Booking = bookingApi.pay(bookingId, PayRequest(method))
+
     suspend fun answerExtraCharge(bookingId: String, chargeId: String, approve: Boolean): Booking =
         if (approve) bookingApi.approveExtraCharge(bookingId, chargeId) else bookingApi.declineExtraCharge(bookingId, chargeId)
 

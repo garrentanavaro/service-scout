@@ -668,4 +668,39 @@
     <string name="line_job_waiting_close">Waiting for you to close the job</string>
     <string name="line_job_check_closed">Closed as a check visit. %1$s added to your earnings.</string>
     <string name="check_visit">Check visit</string>
+
+    <!-- Demo payment (C14) -->
+    <string name="pay_amount">Pay %1$s</string>
+    <string name="pay_title">Choose how to pay</string>
+    <string name="pay_body">This is a demo payment. No real money moves.</string>
+    <string name="demo_payment">Demo payment</string>
+    <string name="method_qris">QRIS</string>
+    <string name="method_qris_hint">Scan with any banking or e-wallet app</string>
+    <string name="method_ewallet">E-wallet</string>
+    <string name="method_ewallet_hint">GoPay, OVO, DANA or ShopeePay</string>
+    <string name="method_transfer">Bank transfer</string>
+    <string name="method_transfer_hint">Virtual account at any bank</string>
+    <string name="method_cash">Cash</string>
+    <string name="method_cash_hint">Pay the technician in person</string>
+    <string name="pay_failed">Payment didn’t go through. Try again.</string>
+    <string name="paid_title">Payment received</string>
+    <string name="paid_body">Thanks! Your payment to %1$s is done. You can rate the job from the booking.</string>
+    <string name="paid_check_body">You paid the visit &amp; check fee. Book again whenever you’re ready to fix it.</string>
+    <string name="paid_to">Paid to</string>
+    <string name="paid_method">Method</string>
+    <string name="paid_on">Paid on</string>
+    <string name="check_fee_total">Check fee total</string>
+    <string name="paid_with">Paid with %1$s · %2$s</string>
+    <string name="pay_after_job">You pay in the app once the job is done (demo payment).</string>
+    <string name="back_to_booking">Back to booking</string>
+    <string name="job_paid">Paid · %1$s</string>
+    <string name="job_unpaid">Not paid yet</string>
+
+    <!-- Chat (C13, T5) -->
+    <string name="chat_placeholder">Write a message</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_empty_title">Say hello</string>
+    <string name="chat_empty_body">Messages stay with this booking. Share gate codes, parking tips or questions.</string>
+    <string name="chat_closed">This job is over, so the chat is read-only.</string>
+    <string name="chat_send_failed">Couldn’t send. Tap send to try again.</string>
 </resources>

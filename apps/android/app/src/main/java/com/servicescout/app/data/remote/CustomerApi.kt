@@ -51,11 +51,23 @@ interface BookingApi {
     @GET("bookings/{id}/location")
     suspend fun getLocation(@Path("id") id: String): LiveLocation
 
+    @POST("bookings/{id}/pay")
+    suspend fun pay(@Path("id") id: String, @Body body: PayRequest): Booking
+
     @PATCH("bookings/{id}/extra-charges/{chargeId}/approve")
     suspend fun approveExtraCharge(@Path("id") id: String, @Path("chargeId") chargeId: String): Booking
 
     @PATCH("bookings/{id}/extra-charges/{chargeId}/decline")
     suspend fun declineExtraCharge(@Path("id") id: String, @Path("chargeId") chargeId: String): Booking
+}
+
+/** Booking chat, used by both the customer and the technician of a booking. */
+interface ChatApi {
+    @GET("bookings/{id}/messages")
+    suspend fun getMessages(@Path("id") bookingId: String, @Query("after") after: String? = null): ChatThread
+
+    @POST("bookings/{id}/messages")
+    suspend fun sendMessage(@Path("id") bookingId: String, @Body body: SendMessageRequest): ChatMessage
 }
 
 interface TechnicianApi {

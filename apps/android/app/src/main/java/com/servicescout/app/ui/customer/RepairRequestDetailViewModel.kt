@@ -20,6 +20,8 @@ data class RepairRequestDetailState(
     val liveLocation: LiveLocation? = null,
     /** An Approve / Decline on an extra charge is on its way. */
     val isAnswering: Boolean = false,
+    val isPaying: Boolean = false,
+    val payFailed: Boolean = false,
 )
 
 @HiltViewModel
@@ -78,6 +80,25 @@ class RepairRequestDetailViewModel @Inject constructor(
             _state.value = _state.value.copy(request = refreshed ?: _state.value.request, isAnswering = false)
             onDone(ok)
         }
+    }
+
+    /** Demo payment; [onPaid] runs once the booking is PAID so the screen can show Success. */
+    fun pay(bookingId: String, method: String, requestId: String, onPaid: () -> Unit) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isPaying = true, payFailed = false)
+            try {
+                repository.pay(bookingId, method)
+                val refreshed = runCatching { repository.getRepairRequest(requestId) }.getOrNull()
+                _state.value = _state.value.copy(request = refreshed ?: _state.value.request, isPaying = false)
+                onPaid()
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(isPaying = false, payFailed = true)
+            }
+        }
+    }
+
+    fun clearPayError() {
+        _state.value = _state.value.copy(payFailed = false)
     }
 
     fun acceptProposal(bookingId: String, requestId: String) {

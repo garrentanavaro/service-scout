@@ -92,6 +92,7 @@ import com.servicescout.app.ui.customer.CHECK_FEE
 import com.servicescout.app.ui.customer.PriceRow
 import com.servicescout.app.ui.customer.SERVICE_FEE_RATE
 import com.servicescout.app.ui.customer.firstName
+import com.servicescout.app.ui.customer.payMethodLabel
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
 import com.servicescout.app.ui.theme.AppSpacing
@@ -104,13 +105,17 @@ import kotlinx.coroutines.isActive
 /** How often the technician's phone sends its location while on the way. */
 private const val LOCATION_SHARE_INTERVAL_MS = 15_000L
 
+/** Booking statuses where the chat button works (writing stops once the job is over). */
+private val ChatStatuses = setOf("SCHEDULED", "ON_THE_WAY", "IN_PROGRESS", "STOPPED", "COMPLETED")
+
 /** How often T5 checks for the customer's answer to an extra charge. */
 private const val ANSWER_POLL_MS = 10_000L
 
 @Composable
 fun JobDetailScreen(
     jobId: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenChat: (bookingId: String, otherName: String) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val viewModel: JobDetailViewModel = hiltViewModel()
@@ -170,6 +175,7 @@ fun JobDetailScreen(
                     distanceKm = booking.distanceFrom(state.profile),
                     onCall = { phone -> openDialer(context, phone) },
                     onOpenMaps = { openMaps(context, booking) },
+                    onChat = { onOpenChat(booking.id, booking.customer.name) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -286,6 +292,7 @@ private fun JobDetailContent(
     onCall: (String) -> Unit,
     onOpenMaps: () -> Unit,
     modifier: Modifier = Modifier,
+    onChat: () -> Unit = {},
 ) {
     val status = bookingStatusOf(job.status)
     val customerFirst = firstName(job.customer.name)
@@ -375,8 +382,8 @@ private fun JobDetailContent(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            // Chat arrives in Phase 5
-            PillButton(stringResource(R.string.chat), {}, kind = ButtonKind.Secondary, size = ButtonSize.Small, enabled = false)
+            // Open from the confirmed visit on; read-only once the job is over
+            PillButton(stringResource(R.string.chat), onChat, kind = ButtonKind.Secondary, size = ButtonSize.Small, enabled = job.status in ChatStatuses)
         }
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -384,7 +391,13 @@ private fun JobDetailContent(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(job.repairRequest.category.name, style = AppType.RowTitle, color = AppColors.InkPrimary)
-                    Text(stringResource(R.string.total_amount, Formatters.rupiah(job.totalPrice)), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
+                    val paid = job.payment?.let { stringResource(R.string.job_paid, stringResource(payMethodLabel(it.method))) }
+                        ?: stringResource(R.string.job_unpaid).takeIf { job.status == "COMPLETED" || job.status == "STOPPED" }
+                    Text(
+                        listOfNotNull(stringResource(R.string.total_amount, Formatters.rupiah(job.totalPrice)), paid).joinToString(" · "),
+                        style = AppType.Micro.copy(fontSize = 12.sp),
+                        color = AppColors.InkSecondary,
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))

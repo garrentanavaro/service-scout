@@ -107,11 +107,14 @@ fun RepairRequestDetailScreen(
     onBack: () -> Unit,
     onFindTechnician: (String) -> Unit,
     onBookAgain: (ServiceCategory) -> Unit = {},
+    onOpenChat: (bookingId: String, otherName: String) -> Unit = { _, _ -> },
+    onPaid: (requestId: String) -> Unit = {},
 ) {
     val viewModel: RepairRequestDetailViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     var confirm by remember { mutableStateOf<PendingConfirm?>(null) }
     var reviewing by remember { mutableStateOf(false) }
+    var paying by remember { mutableStateOf(false) }
     val toastState = rememberToastState()
     val thanksText = stringResource(R.string.review_thanks)
     val first = firstName(state.request?.technicianName)
@@ -169,6 +172,7 @@ fun RepairRequestDetailScreen(
                     // A required charge stops the job, so it asks first; an optional one just drops off
                     onDeclineExtra = { charge, bookingId -> if (charge.required) confirm = PendingConfirm.DeclineExtra else answer(false, charge, bookingId) },
                     onBookAgain = { onBookAgain(request.category) },
+                    onChat = { bookingId -> onOpenChat(bookingId, request.technicianName.orEmpty()) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -179,6 +183,13 @@ fun RepairRequestDetailScreen(
                 PrimaryCta(
                     stringResource(if (status == DisplayStatus.ChooseTechnician) R.string.find_a_technician else R.string.find_another_technician),
                     onClick = { onFindTechnician(request.id) },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            } else if (status in setOf(DisplayStatus.Completed, DisplayStatus.JobStopped) && request.latestBooking?.paymentStatus != "PAID") {
+                // Done (or stopped at the check): pay first, then rate
+                PrimaryCta(
+                    stringResource(R.string.pay_amount, Formatters.rupiah(request.latestBooking?.totalPrice ?: 0.0)),
+                    onClick = { viewModel.clearPayError(); paying = true },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             } else if (status == DisplayStatus.Completed && request.latestBooking?.review == null) {
@@ -228,6 +239,16 @@ fun RepairRequestDetailScreen(
             }
         }
         null -> Unit
+    }
+
+    if (paying && request != null && booking != null) {
+        PaymentMethodSheet(
+            amount = booking.totalPrice,
+            paying = state.isPaying,
+            failed = state.payFailed,
+            onPay = { method -> viewModel.pay(booking.id, method.name, request.id) { paying = false; onPaid(request.id) } },
+            onDismiss = { if (!state.isPaying) paying = false },
+        )
     }
 
     if (reviewing && request != null && booking != null) {
@@ -447,6 +468,7 @@ private fun BookingDetailContent(
     onApproveExtra: (ExtraCharge, String) -> Unit = { _, _ -> },
     onDeclineExtra: (ExtraCharge, String) -> Unit = { _, _ -> },
     onBookAgain: () -> Unit = {},
+    onChat: (bookingId: String) -> Unit = {},
 ) {
     val status = requestStatusOf(request)
     val booking = request.latestBooking
@@ -608,7 +630,7 @@ private fun BookingDetailContent(
             JobReportCard(stringResource(R.string.what_tech_did, first), booking.completionWork, booking.completionNote, booking.photos, contentPadding = AppSpacing.CardPaddingRoomy)
         }
 
-        // Technician card once the job is on (chat arrives in Phase 5)
+        // Technician card once the job is on, with chat (read-only once the job is over)
         if (techName != null && status in setOf(DisplayStatus.Scheduled, DisplayStatus.OnTheWay, DisplayStatus.InProgress, DisplayStatus.JobStopped, DisplayStatus.Completed)) {
             FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, horizontalAlignment = Alignment.Start) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -618,7 +640,7 @@ private fun BookingDetailContent(
                         Text(techName, style = AppType.RowTitle, color = AppColors.InkPrimary)
                         booking?.technician?.user?.phone?.let { Text(it, style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary) }
                     }
-                    PillButton(stringResource(R.string.chat), {}, kind = ButtonKind.Secondary, size = ButtonSize.Small, enabled = false)
+                    PillButton(stringResource(R.string.chat), { booking?.let { onChat(it.id) } }, kind = ButtonKind.Secondary, size = ButtonSize.Small, enabled = booking != null)
                 }
             }
         }
@@ -645,7 +667,13 @@ private fun BookingDetailContent(
                     Text(stringResource(R.string.extra_approved_at, Formatters.time(approvedAt)), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
                     Spacer(Modifier.height(4.dp))
                 }
-                Text(stringResource(R.string.payment_soon), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
+                val payment = booking.payment
+                Text(
+                    if (payment != null) stringResource(R.string.paid_with, stringResource(payMethodLabel(payment.method)), Formatters.dateTime(payment.paidAt))
+                    else stringResource(R.string.pay_after_job),
+                    style = AppType.Micro.copy(fontSize = 12.sp),
+                    color = if (payment != null) AppColors.Mint[0] else AppColors.InkSecondary,
+                )
             }
         }
         Spacer(Modifier.height(140.dp))

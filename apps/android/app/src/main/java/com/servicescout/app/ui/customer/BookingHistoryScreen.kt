@@ -87,7 +87,7 @@ fun BookingHistoryScreen(
     }
 }
 
-private val pastStatuses = setOf(DisplayStatus.Completed, DisplayStatus.BookingCancelled, DisplayStatus.RequestCancelled)
+private val pastStatuses = setOf(DisplayStatus.Completed, DisplayStatus.JobStopped, DisplayStatus.BookingCancelled, DisplayStatus.RequestCancelled)
 
 /** C8 My requests: Active / Past, stacked cards; the open card can answer a new-time proposal. */
 @Composable

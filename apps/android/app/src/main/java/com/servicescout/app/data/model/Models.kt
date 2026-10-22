@@ -222,6 +222,8 @@ data class Booking(
     val servicePrice: Double = 0.0,
     /** Parts or work added during the job, oldest first. */
     val extraCharges: List<ExtraCharge> = emptyList(),
+    /** The demo payment, once the customer has paid. */
+    val payment: Payment? = null,
 )
 
 @Serializable
@@ -272,6 +274,8 @@ data class TechnicianBooking(
     val servicePrice: Double = 0.0,
     /** Parts or work added during the job, oldest first. */
     val extraCharges: List<ExtraCharge> = emptyList(),
+    /** The demo payment, once the customer has paid. */
+    val payment: Payment? = null,
 )
 
 /** A part or extra work added during the job; [status] is PENDING, APPROVED or DECLINED. */
@@ -286,6 +290,24 @@ data class ExtraCharge(
     val createdAt: String,
     val decidedAt: String? = null,
 )
+
+/** Demo payment for a finished or stopped booking; [method] is QRIS, EWALLET, TRANSFER or CASH. */
+@Serializable
+data class Payment(val id: String, val method: String, val amount: Double, val status: String, val paidAt: String)
+
+@Serializable
+data class PayRequest(val method: String)
+
+/** One chat message; [mine] is true when the signed-in user sent it. */
+@Serializable
+data class ChatMessage(val id: String, val senderId: String, val content: String, val createdAt: String, val mine: Boolean)
+
+/** GET /bookings/:id/messages: the messages, and whether the chat is still open for writing. */
+@Serializable
+data class ChatThread(val canSend: Boolean, val messages: List<ChatMessage>)
+
+@Serializable
+data class SendMessageRequest(val content: String)
 
 @Serializable
 data class ExtraChargeRequest(val item: String, val amount: Long, val required: Boolean, val note: String? = null)

@@ -12,6 +12,7 @@ import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.model.TechnicianMatch
 import com.servicescout.app.ui.admin.*
 import com.servicescout.app.ui.auth.*
+import com.servicescout.app.ui.chat.ChatScreen
 import com.servicescout.app.ui.customer.*
 import com.servicescout.app.ui.technician.*
 import kotlinx.serialization.json.Json
@@ -30,6 +31,9 @@ fun ServiceScoutNavGraph() {
         }
     }
     val openNewRequest: () -> Unit = { navController.navigate("repair_request_new") }
+    val openChat: (String, String) -> Unit = { bookingId, name ->
+        navController.navigate("chat/$bookingId?name=${android.net.Uri.encode(name)}")
+    }
     // Admin bottom-nav tabs and the technician review screen (FAB "Review next", queue rows)
     val navigateAdminTab: (String) -> Unit = { route ->
         navController.navigate(route) {
@@ -181,6 +185,35 @@ fun ServiceScoutNavGraph() {
                     val catJson = java.net.URLEncoder.encode(json.encodeToString(ServiceCategory.serializer(), category), "UTF-8")
                     navController.navigate("repair_request/$catJson")
                 },
+                onOpenChat = openChat,
+                onPaid = { id -> navController.navigate("payment_success/$id") },
+            )
+        }
+
+        composable("payment_success/{requestId}", arguments = listOf(navArgument("requestId") { type = NavType.StringType })) { backStackEntry ->
+            val requestId = backStackEntry.arguments?.getString("requestId") ?: ""
+            PaymentSuccessScreen(
+                requestId = requestId,
+                onBackToBooking = { navController.popBackStack() },
+                onBookAgain = { category ->
+                    val catJson = java.net.URLEncoder.encode(json.encodeToString(ServiceCategory.serializer(), category), "UTF-8")
+                    navController.navigate("repair_request/$catJson") { popUpTo("customer_home") }
+                },
+            )
+        }
+
+        // C13 / T5 chat, shared by both roles
+        composable(
+            "chat/{bookingId}?name={name}",
+            arguments = listOf(
+                navArgument("bookingId") { type = NavType.StringType },
+                navArgument("name") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) { backStackEntry ->
+            ChatScreen(
+                bookingId = backStackEntry.arguments?.getString("bookingId") ?: "",
+                otherName = backStackEntry.arguments?.getString("name").orEmpty(),
+                onBack = { navController.popBackStack() },
             )
         }
 
@@ -296,7 +329,8 @@ fun ServiceScoutNavGraph() {
             val id = backStackEntry.arguments?.getString("id") ?: ""
             com.servicescout.app.ui.technician.JobDetailScreen(
                 jobId = id,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onOpenChat = openChat,
             )
         }
 
