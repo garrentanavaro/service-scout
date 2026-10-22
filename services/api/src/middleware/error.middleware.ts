@@ -21,6 +21,12 @@ export const errorHandler = (err: any, req: Request, res: Response, next: NextFu
     return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Unauthorized access' } });
   }
   
+  if (err.code === 'ACCOUNT_SUSPENDED') {
+    return res.status(403).json({
+      error: { code: err.code, message: err.message, suspendedUntil: err.suspendedUntil, indefinite: err.indefinite }
+    });
+  }
+
   if (err.code === 'FORBIDDEN') {
     return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Forbidden access' } });
   }

@@ -44,6 +44,30 @@ export class AdminController {
     } catch (error) { next(error); }
   }
 
+  static async getUsers(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.getUsers());
+    } catch (error) { next(error); }
+  }
+
+  static async getUser(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.getUser(req.params.id));
+    } catch (error) { next(error); }
+  }
+
+  static async suspendUser(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.suspendUser(req.params.id, req.body));
+    } catch (error) { next(error); }
+  }
+
+  static async liftSuspension(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.liftSuspension(req.params.id));
+    } catch (error) { next(error); }
+  }
+
   static async getPlatform(req: Request, res: Response, next: NextFunction) {
     try {
       res.json(await AdminService.getPlatform());

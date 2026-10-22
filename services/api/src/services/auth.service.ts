@@ -1,6 +1,7 @@
 import { PrismaClient, Role } from '@prisma/client';
 import { hashPassword, comparePassword } from '../utils/password';
 import { generateToken } from '../utils/jwt';
+import { isSuspended, suspendedError } from '../utils/suspension';
 
 const prisma = new PrismaClient();
 
@@ -72,6 +73,7 @@ export class AuthService {
 
     const isMatch = await comparePassword(password, user.passwordHash);
     if (!isMatch) throw { code: 'INVALID_CREDENTIALS', message: 'Invalid email/phone or password' };
+    if (isSuspended(user)) throw suspendedError(user);
 
     const token = generateToken({ userId: user.id, role: user.role });
 

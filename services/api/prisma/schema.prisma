@@ -49,6 +49,11 @@ model User {
   passwordHash String
   name         String
   role         Role
+  // Suspension: active while suspendedIndefinitely, or until suspendedUntil passes (no job needed to lift it)
+  suspendedAt           DateTime?
+  suspendedUntil        DateTime?
+  suspendedIndefinitely Boolean   @default(false)
+  suspensionReason      String?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 

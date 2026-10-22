@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyToken } from '../utils/jwt';
 import { PrismaClient } from '@prisma/client';
+import { isSuspended, suspendedError } from '../utils/suspension';
 
 const prisma = new PrismaClient();
 
@@ -25,14 +26,17 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
-      select: { id: true, email: true, phone: true, name: true, role: true }
+      select: { id: true, email: true, phone: true, name: true, role: true, suspendedUntil: true, suspendedIndefinitely: true }
     });
 
     if (!user) {
       throw { code: 'UNAUTHORIZED' };
     }
+    // A suspended account is locked out of every endpoint, not just login
+    if (isSuspended(user)) throw suspendedError(user);
 
-    req.user = user;
+    const { suspendedUntil, suspendedIndefinitely, ...publicUser } = user;
+    req.user = publicUser;
     next();
   } catch (error) {
     next(error);

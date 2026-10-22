@@ -1,5 +1,6 @@
 import { PrismaClient, VerificationStatus } from '@prisma/client';
 import { bookingInclude } from './booking.service';
+import { isSuspended } from '../utils/suspension';
 const prisma = new PrismaClient();
 
 const technicianInclude = {
@@ -38,6 +39,41 @@ function toAdminCategory(c: any) {
     description: c.description,
     basePrice: c.basePrice,
     technicianCount: c._count.technicians,
+  };
+}
+
+const userInclude = {
+  technicianProfile: {
+    select: {
+      id: true, verificationStatus: true, rating: true, totalReviews: true, serviceAreas: true,
+      _count: { select: { bookings: { where: { status: 'COMPLETED' as const } } } },
+    },
+  },
+  _count: { select: { bookingsAsCustomer: true } },
+};
+
+// A customer or technician as the admin's Users screen shows them
+function toAdminUser(u: any) {
+  const tech = u.technicianProfile;
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    phone: u.phone,
+    role: u.role,
+    joinedAt: u.createdAt,
+    isSuspended: isSuspended(u),
+    suspendedAt: u.suspendedAt,
+    suspendedUntil: u.suspendedUntil,
+    suspendedIndefinitely: u.suspendedIndefinitely,
+    suspensionReason: u.suspensionReason,
+    // Customers: bookings made. Technicians: jobs completed.
+    bookingCount: tech ? tech._count.bookings : u._count.bookingsAsCustomer,
+    technicianId: tech?.id ?? null,
+    verificationStatus: tech?.verificationStatus ?? null,
+    rating: tech?.rating ?? null,
+    totalReviews: tech?.totalReviews ?? null,
+    serviceArea: tech?.serviceAreas?.[0] ?? null,
   };
 }
 
@@ -136,6 +172,88 @@ export class AdminService {
       include: categoryInclude,
     });
     return toAdminCategory(updated);
+  }
+
+  // USERS
+  static async getUsers() {
+    const users = await prisma.user.findMany({
+      where: { role: { in: ['CUSTOMER', 'TECHNICIAN'] } },
+      include: userInclude,
+      orderBy: { createdAt: 'desc' },
+    });
+    return users.map(toAdminUser);
+  }
+
+  static async getUser(id: string) {
+    const user = await prisma.user.findUnique({ where: { id }, include: userInclude });
+    if (!user || user.role === 'ADMIN') throw { code: 'NOT_FOUND', message: 'User not found' };
+
+    const tech = user.technicianProfile;
+    const where = tech ? { technicianId: tech.id } : { customerId: id };
+    const [recent, spent, reviewsGiven] = await prisma.$transaction([
+      prisma.booking.findMany({
+        where,
+        orderBy: { scheduledAt: 'desc' },
+        take: 3,
+        include: {
+          repairRequest: { include: { category: true } },
+          customer: { select: { name: true } },
+          technician: { include: { user: { select: { name: true } } } },
+        },
+      }),
+      prisma.booking.aggregate({ where: { customerId: id, status: 'COMPLETED' }, _sum: { totalPrice: true } }),
+      prisma.review.count({ where: { customerId: id } }),
+    ]);
+
+    return {
+      ...toAdminUser(user),
+      // Customers: completed jobs they paid for and reviews they wrote. Technicians use rating/totalReviews.
+      totalSpent: tech ? null : spent._sum.totalPrice ?? 0,
+      reviewsGiven: tech ? null : reviewsGiven,
+      recentBookings: recent.map(b => ({
+        id: b.id,
+        categoryName: b.repairRequest.category.name,
+        // The other side of the booking: the technician for a customer, the customer for a technician
+        counterpartName: tech ? b.customer.name : b.technician.user.name,
+        scheduledAt: b.scheduledAt,
+        totalPrice: b.totalPrice,
+        status: b.status,
+        cancelledBy: b.cancelledBy,
+      })),
+    };
+  }
+
+  static async suspendUser(id: string, data: { reason?: string | null; durationMinutes?: number; indefinite?: boolean }) {
+    const user = await prisma.user.findUnique({ where: { id }, include: { technicianProfile: true } });
+    if (!user || user.role === 'ADMIN') throw { code: 'NOT_FOUND', message: 'User not found' };
+
+    const now = new Date();
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id },
+        data: {
+          suspendedAt: now,
+          suspendedIndefinitely: !!data.indefinite,
+          suspendedUntil: data.indefinite ? null : new Date(now.getTime() + data.durationMinutes! * 60_000),
+          suspensionReason: data.reason?.trim() || null,
+        },
+      }),
+      // A suspended technician goes offline, so customers can't be matched with them
+      ...(user.technicianProfile
+        ? [prisma.technician.update({ where: { id: user.technicianProfile.id }, data: { isAvailable: false } })]
+        : []),
+    ]);
+    return this.getUser(id);
+  }
+
+  static async liftSuspension(id: string) {
+    const user = await prisma.user.findUnique({ where: { id } });
+    if (!user || user.role === 'ADMIN') throw { code: 'NOT_FOUND', message: 'User not found' };
+    await prisma.user.update({
+      where: { id },
+      data: { suspendedAt: null, suspendedUntil: null, suspendedIndefinitely: false, suspensionReason: null },
+    });
+    return this.getUser(id);
   }
 
   // PLATFORM
