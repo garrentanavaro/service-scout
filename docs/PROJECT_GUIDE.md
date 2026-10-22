@@ -121,6 +121,10 @@ erDiagram
     Technician ||--o{ FavoriteTechnician : "saved by"
     Technician ||--o{ TechnicianDocument : "ID card, certificate, selfie"
     Technician ||--o{ Promotion : "paid boosts"
+    SubscriptionPlan ||--o{ CustomerSubscription : "bought as"
+    User ||--o{ CustomerSubscription : "subscribes (customer)"
+    Technician ||--o{ CustomerSubscription : "serves (rated 4.7+)"
+    CustomerSubscription ||--o{ PlanVisit : "visits"
 
     User {
         uuid id
@@ -170,6 +174,35 @@ erDiagram
         float topRatedPct "10, from 4.8 stars and 20 reviews"
         float newTechPct "-10, under 5 finished jobs"
         float maxTotalPct "25"
+    }
+    SubscriptionPlan {
+        uuid id
+        string name "unique"
+        float price "per period"
+        PlanPeriod period "YEAR | MONTH"
+        int visits "per period"
+        int maxUnits
+        string[] categoryIds "services covered"
+        bool active "false = paused for sign-ups"
+    }
+    CustomerSubscription {
+        uuid customerId
+        uuid planId
+        uuid technicianId "null until assigned or taken"
+        SubscriptionStatus status "PENDING_PAYMENT | ACTIVE | EXPIRED | CANCELLED"
+        float price "what was paid"
+        json units "name + categoryId each"
+        string address
+        string orderId "Midtrans, PL-..."
+        datetime endsAt
+    }
+    PlanVisit {
+        uuid subscriptionId
+        int number "visit 2 of 4"
+        datetime scheduledAt
+        PlanVisitStatus status "SCHEDULED | IN_PROGRESS | COMPLETED"
+        float payout "technician share"
+        string note "for the next visit"
     }
     Promotion {
         uuid technicianId
@@ -325,7 +358,19 @@ The technician's price is `standard × (1 + total% / 100)`, rounded to the neare
 | Decline an optional charge | Nothing changes; the job goes on |
 | Decline a required charge | Booking becomes `STOPPED` and `totalPrice = CHECK_FEE × 1.05` = Rp 52.500. The technician then taps "Close as check visit" (`PATCH /bookings/:id/close-check`, a `CHECK_CLOSED` event) and the job leaves their active list |
 
-**Technician earnings** are the total without the 5% fee: `totalPrice / 1.05` for `COMPLETED` and `STOPPED` bookings (Rp 50.000 for a check visit).
+**Technician earnings** are the total without the 5% fee: `totalPrice / 1.05` for `COMPLETED` and `STOPPED` bookings (Rp 50.000 for a check visit), plus finished plan visits.
+
+### Maintenance plans
+
+`SubscriptionService` (`src/services/subscription.service.ts`):
+
+1. **Subscribe** (`POST /subscriptions`): the customer sends the plan, units (up to `maxUnits`, each a service the plan covers), address, optional location and the first visit. The plan is saved as `PENDING_PAYMENT` with a Midtrans page (`PL-` order). One active plan per customer.
+2. **Paid** (refresh or webhook): the plan becomes `ACTIVE` for a year (or a month), and its visits are laid out evenly from the first visit (4 a year = every ~3 months). Only a row still pending is updated, so it activates once.
+3. **Technician**: the closest approved technician rated **4.7★ or higher** (`PLAN_MIN_RATING`) who offers one of the plan's services is assigned. With nobody eligible, the plan stays open and eligible technicians see it in T10 with "Take plan" (first come, first served).
+4. **Visits**: the technician starts visits in order and finishes them with an optional note, which the next visit shows. Each visit pays `price / visits / 1.05`, rounded to Rp 1.000 (Family Rp 1.290.000 / 4 → Rp 307.000).
+5. **Expiry**: an `ACTIVE` plan past `endsAt` turns `EXPIRED` when read (no scheduled job).
+
+The checkout also shows what booking each visit would cost (standard prices × visits + 5% fee) and the plan discount against it.
 
 ---
 
@@ -448,7 +493,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/reject-proposal` | customer | Keep the original time |
 | POST | `/bookings/:id/pay` | customer | Once the booking is `COMPLETED` or `STOPPED`: creates a Midtrans Snap transaction for the current total and returns `{ orderId, redirectUrl, sandbox }`. A page that is still open is reused. 409 if already paid, 503 if the Midtrans keys are missing |
 | POST | `/bookings/:id/pay/refresh` | customer or technician of the booking | Asks Midtrans for the transaction status, saves it (PAID, still PENDING, or FAILED), and returns the booking |
-| POST | `/payments/midtrans/notification` | Midtrans (no login) | HTTP notification. The SHA-512 signature is checked, then the status is read back from Midtrans before anything is saved. `PR-` orders are boosts, the rest are bookings |
+| POST | `/payments/midtrans/notification` | Midtrans (no login) | HTTP notification. The SHA-512 signature is checked, then the status is read back from Midtrans before anything is saved. `PR-` orders are boosts, `PL-` orders are maintenance plans, the rest are bookings |
 | PATCH | `/bookings/:id/extra-charges/:chargeId/approve` | customer | Approve a waiting extra charge; the total is rebuilt |
 | PATCH | `/bookings/:id/extra-charges/:chargeId/decline` | customer | Decline it. A required one stops the job at the check fee |
 | POST | `/bookings/:id/review` | customer | Review a `COMPLETED` booking once: `rating` 1–5, optional `comment` (max 500). Updates the technician's rating |
@@ -466,11 +511,20 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/complete` | technician | Complete an `IN_PROGRESS` job (not while an extra charge waits) with an optional report: `work` (up to 10 items), `note` (max 500), `photos` (up to 6, `{ url, label: BEFORE \| AFTER }`) |
 | GET | `/technicians/:id` | logged in | Public profile of an approved technician (name only, no email or phone), with `isFavorite` for the viewer, `isCertified` and `isPromoted` |
 | GET | `/technicians/:id/reviews` | logged in | Reviews, newest first (`?page=1&limit=10`) |
+| GET | `/plans` | logged in | Plans open for sign-up, yearly first, with the services they cover |
+| GET | `/subscriptions/me` | customer | `{ subscription }`: the active plan (or one waiting for payment) with plan, technician and visits, or null |
+| POST | `/subscriptions` | customer | Start a plan: `planId`, `units` [{ name, categoryId }], `address`, optional `latitude`/`longitude`, `firstVisitAt` (future). Returns the Midtrans page. 409 with an active plan |
+| POST | `/subscriptions/:id/refresh` | customer | Ask Midtrans about the plan payment and return the plan |
 | GET | `/favorites` | customer | Saved technicians, newest first, with `completedWithYou` (finished jobs for this customer) |
 | PUT | `/favorites/:technicianId` | customer | Save an approved technician (saving twice is fine) |
 | DELETE | `/favorites/:technicianId` | customer | Remove a saved technician |
 | GET | `/technician/profile` | technician | Own profile with services, `documents`, `isPromoted` / `promotedUntil`, and `pricing` (the adjustments that apply and each service's standard and own price) |
 | PATCH | `/technician/profile` | technician | Update bio, service areas, categories, and work location (`latitude` + `longitude`, sent together). Prices aren't set here |
+| GET | `/technician/plan-visits` | technician | `eligible` (approved and rated 4.7+), each plan's next visit, and plans still looking for a technician |
+| GET | `/technician/plan-visits/:id` | technician | Visit detail: customer, address, distance, units checklist, last visit's note |
+| PATCH | `/technician/plan-visits/:id/start` | technician | Start a scheduled visit (earlier visits must be finished) |
+| PATCH | `/technician/plan-visits/:id/complete` | technician | Finish it with an optional `note` (max 300) for the next visit |
+| POST | `/technician/plans/:subscriptionId/take` | technician (4.7+) | Take an open plan; 409 if someone else was first |
 | GET | `/technician/documents` | technician | Own documents (ID card, certificate, selfie) with status and the admin's note |
 | PUT | `/technician/documents/:type` | technician | Upload or replace `ID_CARD`, `CERTIFICATE` or `SELFIE` (`url` from `/upload`). It goes back to review; a new certificate removes Certified until it is accepted |
 | GET | `/technician/promotions` | technician | Boost plans (`WEEK` 7 days Rp 49.000, `MONTH` 30 days Rp 149.000), the boost running now, a payment page still open, and `canBuy` (approved technicians only) |
@@ -488,6 +542,9 @@ utils/         jwt, password hashing (bcrypt), haversine
 | POST | `/admin/categories` | admin | Create a category (names are unique, case-insensitive → 409) |
 | PATCH | `/admin/categories/:id` | admin | Edit name, description, standard price |
 | PATCH | `/admin/documents/:id` | admin | `status` `ACCEPTED` or `REUPLOAD` (with a `note`, max 200). Accepting a certificate makes the technician Certified |
+| GET | `/admin/plans` | admin | All plans with active subscribers, plus `activeSubscribers` and `revenue` (all plans paid) |
+| POST | `/admin/plans` | admin | Create a plan: `name`, `price`, `period` (YEAR / MONTH), `visits`, `maxUnits`, `categoryIds`, optional `active`. Names are unique → 409 |
+| PATCH | `/admin/plans/:id` | admin | Edit a plan or pause sign-ups (`active: false`). Existing subscribers keep what they paid |
 | GET | `/admin/pricing` | admin | The pricing rules |
 | PATCH | `/admin/pricing` | admin | Change any of `certifiedPct`, `topRatedPct`, `topRatedMinRating`, `topRatedMinReviews`, `newTechPct`, `newTechMaxJobs`, `maxTotalPct` |
 | GET | `/admin/platform` | admin | Counts of customers, approved technicians and categories |
@@ -596,11 +653,13 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | C11 | Edit profile (name, phone, change password) | `customer/EditProfileScreen.kt` | `customer_edit_profile` |
 | C13 / T5 chat | Booking chat, shared by both roles | `chat/ChatScreen.kt` | `chat/{bookingId}?name=` |
 | C14 | Pay sheet and "Finish paying" card (on C9), Midtrans page in a Custom Tab, Success incl. check fee | `customer/PaymentScreens.kt` | `payment_success/{requestId}` |
+| C15 | Maintenance plans / My plan (active), Plan checkout, Subscribed | `customer/MaintenancePlanScreens.kt` | `maintenance_plans`, `plan_checkout/{planId}`, `plan_subscribed` |
 | C16 | Saved technicians | `customer/SavedTechniciansScreen.kt` | `saved_technicians` |
 | T1 | Technician home | `technician/TechnicianHomeScreen.kt` | `tech_home` |
 | T2 | Request detail | `technician/RequestDetailScreen.kt` | `tech_request_detail/{id}` |
 | T3 | All new requests | `technician/RequestListScreen.kt` | `tech_request_list` |
-| T4 | Jobs | `technician/ActiveJobsScreen.kt` | `tech_jobs` |
+| T4 | Jobs (Scheduled, In progress, Plans) | `technician/ActiveJobsScreen.kt` | `tech_jobs` |
+| T10 | Plans tab and Plan visit detail | `technician/PlanVisitScreens.kt` | `tech_plan_visit/{id}` |
 | T5 | Job detail | `technician/JobDetailScreen.kt` | `tech_job_detail/{id}` |
 | T6 | Earnings | `technician/EarningsScreen.kt` | `tech_earnings` |
 | T7 | Profile, with "Grow your business" and "Your prices" | `technician/TechnicianProfileScreen.kt` | `tech_profile` |
@@ -615,6 +674,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | AD7 | Users, user detail, suspend sheet | `admin/AdminUsersScreen.kt` | `admin_users`, `admin_user/{id}` |
 | AD8 | More | `admin/AdminMoreScreen.kt` | `admin_more` |
 | AD9 | Pricing rules + edit sheets | `admin/AdminPricingScreen.kt` | `admin_pricing` |
+| AD10 | Subscription plans + add / edit sheet | `admin/AdminPlansScreen.kt` | `admin_plans` |
 
 `booking/{requestId}/{matchJson}` (`BookingScreen.kt`) is the older full-screen booking form, kept as a fallback route. The current flow books from the sheet on C5.
 
@@ -672,6 +732,8 @@ These are verified against the current code. Most are backend work that the new 
 
 - **Admins can only be created by the seed.** The register validator allows `CUSTOMER` and `TECHNICIAN` only.
 - **Boost prices are examples** (Rp 49.000 a week, Rp 149.000 a month, in `PROMOTION_PLANS`) until the team decides. They are not editable in the app.
+- **Plan prices are examples** (Home Rp 540.000/year, Family Rp 1.290.000/year, Business Rp 450.000/month, seeded by the migration) until the team decides.
+- **No plan renewal, reschedule or cancel yet.** A plan simply expires; visit times can't be moved from the app, and the C15 "Reschedule" / "Chat" buttons from Figma aren't built.
 - **Documents don't gate approval.** An admin can approve a technician whose documents are still in review; only the Certified badge depends on a document.
 - **No password reset email.** The admin user detail has no "Send password reset email" action yet (Figma AD7).
 - **Work location comes from the phone's GPS only.** There's no map picker, so a technician sets it while at their base.

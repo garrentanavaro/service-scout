@@ -46,6 +46,12 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 - **Filter & sort matches**: Sort by recommended, closest, lowest price or top rated, and filter by distance, price and rating.
 - **Edit profile**: Customers change their name, phone and password.
 
+### ✅ Maintenance plans (Figma v2, part 7)
+- **Plans for customers**: Profile → Maintenance plan lists the plans (for example Home, Family, Business). The customer picks the units to cover, the first visit and the address, sees the saving against booking each visit, and pays once upfront through Midtrans.
+- **Top-rated technician**: Once paid, the visits are laid out over the year (4 a year = every 3 months) and the closest technician rated 4.7★ or higher is assigned. If nobody qualifies yet, the plan waits in the Plans tab of top-rated technicians, and the first to take it gets it.
+- **Plan visits for technicians**: Jobs → Plans shows each plan's next visit. The technician starts and finishes it with a checklist and a note for the next visit, and earns a share of the plan per finished visit (shown in Earnings).
+- **Admin plans**: More → Subscription plans shows subscribers and revenue, and lets admins add or edit plans and pause new sign-ups.
+
 ### ✅ Verification, pricing & boost (Figma v2, part 6)
 - **Verification documents**: Technicians upload their ID card, skill certificate and a selfie with their ID. Admins open each photo, accept it or ask for a new one with a note.
 - **Certified badge**: An accepted certificate makes the technician Certified, shown on Matches, the technician profile and the admin review.
@@ -97,8 +103,8 @@ The whole Android app now follows the ServiceScout design system (`DESIGN.md` in
 - Customers rate a completed job (1–5 stars, optional comment) from the booking detail screen.
 - A technician's rating and review count are recalculated from real reviews; technicians see each job's rating under Earnings.
 
-### ⏳ Maintenance plans
-- Prepaid maintenance plans for customers, with plan visits for top-rated technicians (Figma C15, T10, AD10).
+### ⏳ Forgot password, map picker, polish
+- Password reset with a 6-digit code, picking the repair location on a map, and the remaining Figma polish.
 
 ---
 
