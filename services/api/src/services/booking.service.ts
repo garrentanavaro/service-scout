@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { PricingService } from './pricing.service';
 const prisma = new PrismaClient();
 
 export const SERVICE_FEE_RATE = 0.05; // 5%, also charged on approved extras
@@ -40,12 +41,12 @@ export class BookingService {
     if (!technician) throw { code: 'NOT_FOUND', message: 'Technician not found' };
     if (technician.verificationStatus !== 'APPROVED') throw { code: 'BAD_REQUEST', message: 'Technician is not verified' };
 
-    // Same price the customer saw in the matches: the category's custom price, else the base price
+    // Same price the customer saw in the matches: the category's standard price plus this technician's adjustments
     const techService = await prisma.technicianService.findUnique({
       where: { technicianId_categoryId: { technicianId, categoryId: repairRequest.categoryId } },
     });
     if (!techService) throw { code: 'BAD_REQUEST', message: 'Technician does not offer this service' };
-    const servicePrice = techService.customPrice ?? technician.basePrice;
+    const servicePrice = (await PricingService.priceForTechnician(technicianId, repairRequest.categoryId)).finalPrice;
 
     const serviceFee = servicePrice * SERVICE_FEE_RATE;
     const totalPrice = servicePrice + serviceFee;

@@ -1,16 +1,22 @@
 import { PrismaClient, VerificationStatus } from '@prisma/client';
 import { bookingInclude } from './booking.service';
 import { isSuspended } from '../utils/suspension';
+import { PricingService } from './pricing.service';
+import { DocumentService } from './document.service';
 const prisma = new PrismaClient();
 
 const technicianInclude = {
   user: { select: { id: true, name: true, email: true, phone: true } },
   services: { include: { category: true } },
+  documents: { orderBy: { type: 'asc' as const } },
+  promotions: { where: { status: 'PAID' as const }, orderBy: { endsAt: 'desc' as const }, take: 1 },
   _count: { select: { bookings: { where: { status: 'COMPLETED' as const } } } },
 };
 
 // Flattens a technician row into what the admin screens show
-function toAdminTechnician(t: any) {
+function toAdminTechnician(t: any, settings: Awaited<ReturnType<typeof PricingService.settings>>) {
+  const facts = { ...t, completedJobs: t._count.bookings };
+  const promotedUntil = t.promotions[0]?.endsAt;
   return {
     id: t.id,
     userId: t.userId,
@@ -28,7 +34,13 @@ function toAdminTechnician(t: any) {
     longitude: t.longitude,
     joinedAt: t.createdAt,
     jobsDone: t._count.bookings,
-    services: t.services.map((s: any) => ({ category: s.category, price: s.customPrice ?? t.basePrice })),
+    isCertified: t.isCertified,
+    promotedUntil: promotedUntil && promotedUntil > new Date() ? promotedUntil : null,
+    documents: t.documents,
+    services: t.services.map((s: any) => ({
+      category: s.category,
+      price: PricingService.priceFor(s.category.basePrice, facts, settings).finalPrice,
+    })),
   };
 }
 
@@ -89,7 +101,8 @@ export class AdminService {
       include: technicianInclude,
       orderBy: { createdAt: 'desc' },
     });
-    return technicians.map(toAdminTechnician);
+    const settings = await PricingService.settings();
+    return technicians.map(t => toAdminTechnician(t, settings));
   }
 
   static async setVerification(technicianId: string, status: VerificationStatus) {
@@ -102,7 +115,21 @@ export class AdminService {
       data: { verificationStatus: status, ...(status !== 'APPROVED' && { isAvailable: false }) },
       include: technicianInclude,
     });
-    return toAdminTechnician(updated);
+    return toAdminTechnician(updated, await PricingService.settings());
+  }
+
+  // DOCUMENTS (AD3)
+  static async reviewDocument(documentId: string, status: 'ACCEPTED' | 'REUPLOAD', note?: string | null) {
+    return DocumentService.review(documentId, status, note);
+  }
+
+  // PRICING RULES (AD9)
+  static async getPricing() {
+    return PricingService.settings();
+  }
+
+  static async updatePricing(data: any) {
+    return PricingService.updateSettings(data);
   }
 
   // BOOKINGS

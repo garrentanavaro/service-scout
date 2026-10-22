@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { AdminService } from '../services/admin.service';
+import { pricingSchema } from '../validators/admin.validator';
 
 export class AdminController {
   static async getTechnicians(req: Request, res: Response, next: NextFunction) {
@@ -71,6 +72,25 @@ export class AdminController {
   static async getPlatform(req: Request, res: Response, next: NextFunction) {
     try {
       res.json(await AdminService.getPlatform());
+    } catch (error) { next(error); }
+  }
+
+  static async reviewDocument(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.reviewDocument(req.params.id, req.body.status, req.body.note));
+    } catch (error) { next(error); }
+  }
+
+  static async getPricing(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await AdminService.getPricing());
+    } catch (error) { next(error); }
+  }
+
+  static async updatePricing(req: Request, res: Response, next: NextFunction) {
+    try {
+      // Only the known fields reach the database
+      res.json(await AdminService.updatePricing(pricingSchema.parse({ body: req.body }).body));
     } catch (error) { next(error); }
   }
 }

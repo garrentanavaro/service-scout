@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { AdminController } from '../controllers/admin.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
-import { verificationSchema, categorySchema, suspendSchema } from '../validators/admin.validator';
+import { verificationSchema, categorySchema, suspendSchema, documentReviewSchema, pricingSchema } from '../validators/admin.validator';
 
 const router = Router();
 const validate = (schema: any) => (req: any, res: any, next: any) => {
@@ -25,5 +25,8 @@ router.get('/users/:id', AdminController.getUser);
 router.patch('/users/:id/suspend', validate(suspendSchema), AdminController.suspendUser);
 router.patch('/users/:id/lift-suspension', AdminController.liftSuspension);
 router.get('/platform', AdminController.getPlatform);
+router.patch('/documents/:id', validate(documentReviewSchema), AdminController.reviewDocument);
+router.get('/pricing', AdminController.getPricing);
+router.patch('/pricing', validate(pricingSchema), AdminController.updatePricing);
 
 export default router;

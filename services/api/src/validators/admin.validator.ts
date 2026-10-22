@@ -18,6 +18,26 @@ export const suspendSchema = z.object({
   })
 });
 
+export const documentReviewSchema = z.object({
+  body: z.object({
+    status: z.enum(['ACCEPTED', 'REUPLOAD']),
+    note: z.string().trim().max(200).nullable().optional(),
+  })
+});
+
+// Percentages are in whole points (15 = +15%); every field is optional
+export const pricingSchema = z.object({
+  body: z.object({
+    certifiedPct: z.number().min(-50).max(100).optional(),
+    topRatedPct: z.number().min(-50).max(100).optional(),
+    topRatedMinRating: z.number().min(1).max(5).optional(),
+    topRatedMinReviews: z.number().int().min(0).max(10_000).optional(),
+    newTechPct: z.number().min(-50).max(100).optional(),
+    newTechMaxJobs: z.number().int().min(0).max(1_000).optional(),
+    maxTotalPct: z.number().min(0).max(200).optional(),
+  })
+});
+
 export const categorySchema = z.object({
   body: z.object({
     name: z.string().trim().min(2, 'Name must be at least 2 characters'),

@@ -1,6 +1,7 @@
 import { PrismaClient, Payment } from '@prisma/client';
 import { bookingInclude } from './booking.service';
 import { createSnapTransaction, getStatus, isConfigured, isProduction, isValidSignature, methodOf, resultOf } from '../utils/midtrans';
+import { PromotionService } from './promotion.service';
 const prisma = new PrismaClient();
 
 // A Snap payment page stays valid for 24 hours; reuse it a little less than that
@@ -73,29 +74,39 @@ export class PaymentService {
    */
   static async handleNotification(body: any) {
     if (!isValidSignature(body)) throw { code: 'FORBIDDEN', message: 'Invalid signature' };
+    // Profile boosts use their own order ids
+    if (String(body.order_id).startsWith('PR-')) {
+      await PromotionService.handleOrder(body.order_id);
+      return { ok: true };
+    }
     const payment = await prisma.payment.findUnique({ where: { orderId: body.order_id } });
     if (!payment) return { ok: true }; // not ours (e.g. a Midtrans dashboard test)
     await this.apply(payment, await getStatus(payment.orderId));
     return { ok: true };
   }
 
-  /** Saves a Midtrans status. PAID is final; a failed or expired page can be retried with a new order. */
+  /**
+   * Saves a Midtrans status. PAID is final; a failed or expired page can be retried with a new order.
+   * A refresh and a webhook can arrive together, so only the call that moves the row off PENDING
+   * marks the booking paid (one PAID event).
+   */
   private static async apply(payment: Payment, status: any) {
     if (payment.status === 'PAID' || status?.order_id !== payment.orderId) return;
     const result = resultOf(status);
     if (result === 'PAID') {
-      await prisma.$transaction([
-        prisma.payment.update({
-          where: { id: payment.id },
+      await prisma.$transaction(async tx => {
+        const { count } = await tx.payment.updateMany({
+          where: { id: payment.id, orderId: payment.orderId, status: { not: 'PAID' } },
           data: { status: 'PAID', method: methodOf(status.payment_type), paidAt: new Date() },
-        }),
-        prisma.booking.update({
+        });
+        if (count === 0) return;
+        await tx.booking.update({
           where: { id: payment.bookingId },
           data: { paymentStatus: 'PAID', events: { create: { type: 'PAID', actorRole: 'CUSTOMER' } } },
-        }),
-      ]);
+        });
+      });
     } else if (result === 'FAILED') {
-      await prisma.payment.update({ where: { id: payment.id }, data: { status: 'FAILED' } });
+      await prisma.payment.updateMany({ where: { id: payment.id, orderId: payment.orderId, status: 'PENDING' }, data: { status: 'FAILED' } });
     }
   }
 }

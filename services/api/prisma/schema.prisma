@@ -83,6 +83,7 @@ model Technician {
   rating             Float              @default(0)
   totalReviews       Int                @default(0)
   isAvailable        Boolean            @default(false)
+  isCertified        Boolean            @default(false) // certificate accepted by an admin (+price adjustment, badge)
   latitude           Float?             // GPS coordinates for distance matching
   longitude          Float?
   createdAt          DateTime           @default(now())
@@ -93,6 +94,70 @@ model Technician {
   bookings           Booking[]          @relation("TechnicianBookings")
   reviewsReceived    Review[]           @relation("TechnicianReviews")
   savedBy            FavoriteTechnician[]
+  documents          TechnicianDocument[]
+  promotions         Promotion[]
+}
+
+enum DocumentType {
+  ID_CARD
+  CERTIFICATE
+  SELFIE
+}
+
+enum DocumentStatus {
+  PENDING   // waiting for an admin
+  ACCEPTED
+  REUPLOAD  // admin asked for a new one (see note)
+}
+
+// Verification document; one of each type per technician, a new upload replaces the old one
+model TechnicianDocument {
+  id           String         @id @default(uuid())
+  technicianId String
+  type         DocumentType
+  url          String
+  status       DocumentStatus @default(PENDING)
+  note         String?        // why a re-upload is needed
+  createdAt    DateTime       @default(now())
+  reviewedAt   DateTime?
+
+  technician   Technician     @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+
+  @@unique([technicianId, type])
+}
+
+// Price adjustments on top of each category's standard price (ServiceCategory.basePrice). One row, id 1.
+model PricingSettings {
+  id                 Int      @id @default(1)
+  certifiedPct       Float    @default(15)
+  topRatedPct        Float    @default(10)
+  topRatedMinRating  Float    @default(4.8)
+  topRatedMinReviews Int      @default(20)
+  newTechPct         Float    @default(-10)
+  newTechMaxJobs     Int      @default(5) // "new" = fewer finished jobs than this
+  maxTotalPct        Float    @default(25)
+  updatedAt          DateTime @default(now()) @updatedAt
+}
+
+// Paid profile boost through Midtrans; Promoted while startsAt <= now < endsAt
+model Promotion {
+  id           String        @id @default(uuid())
+  technicianId String
+  plan         String        // WEEK or MONTH
+  days         Int
+  price        Float
+  status       PaymentStatus @default(PENDING)
+  orderId      String        @unique
+  redirectUrl  String?
+  method       String?
+  startsAt     DateTime?
+  endsAt       DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @default(now()) @updatedAt
+
+  technician   Technician    @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+
+  @@index([technicianId])
 }
 
 // A technician a customer saved with the heart. Saved technicians come first in matching.
@@ -112,7 +177,7 @@ model ServiceCategory {
   id          String              @id @default(uuid())
   name        String              @unique
   description String?
-  basePrice   Float
+  basePrice   Float               // the standard price; each technician's price adds the pricing adjustments
   
   technicians TechnicianService[]
   requests    RepairRequest[]

@@ -1,5 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { TechnicianService } from '../services/technician.service';
+import { DocumentService } from '../services/document.service';
+import { PromotionService } from '../services/promotion.service';
+
+const DOCUMENT_TYPES = ['ID_CARD', 'CERTIFICATE', 'SELFIE'] as const;
 
 export class TechnicianController {
   // PUBLIC (customer-facing)
@@ -59,6 +63,40 @@ export class TechnicianController {
     try {
       const result = await TechnicianService.getEarnings(req.user.id);
       res.json(result);
+    } catch (error) { next(error); }
+  }
+
+  // VERIFICATION DOCUMENTS (T8)
+  static async getDocuments(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await DocumentService.list(req.user.id));
+    } catch (error) { next(error); }
+  }
+
+  static async uploadDocument(req: Request, res: Response, next: NextFunction) {
+    try {
+      const type = req.params.type as (typeof DOCUMENT_TYPES)[number];
+      if (!DOCUMENT_TYPES.includes(type)) throw { code: 'BAD_REQUEST', message: 'Unknown document type' };
+      res.json(await DocumentService.upload(req.user.id, type, req.body.url));
+    } catch (error) { next(error); }
+  }
+
+  // BOOST (T9)
+  static async getPromotions(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await PromotionService.overview(req.user.id));
+    } catch (error) { next(error); }
+  }
+
+  static async startPromotion(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await PromotionService.start(req.user.id, req.body.plan));
+    } catch (error) { next(error); }
+  }
+
+  static async refreshPromotion(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await PromotionService.refresh(req.user.id, req.params.id));
     } catch (error) { next(error); }
   }
 }

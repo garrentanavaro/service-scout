@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { PricingService } from './pricing.service';
 const prisma = new PrismaClient();
 
 export class FavoriteService {
@@ -17,6 +18,15 @@ export class FavoriteService {
         },
       },
     });
+    const [settings, jobs] = await Promise.all([
+      PricingService.settings(),
+      PricingService.completedJobs(favorites.map(f => f.technicianId)),
+    ]);
+    const fromPrice = (t: (typeof favorites)[number]['technician']) => {
+      const facts = { ...t, completedJobs: jobs.get(t.id) ?? 0 };
+      const prices = t.services.map(s => PricingService.priceFor(s.category.basePrice, facts, settings).finalPrice);
+      return prices.length ? Math.min(...prices) : t.basePrice;
+    };
     return favorites.map(({ technician: t, createdAt }) => ({
       id: t.id,
       userId: t.userId,
@@ -24,7 +34,8 @@ export class FavoriteService {
       bio: t.bio,
       rating: t.rating,
       totalReviews: t.totalReviews,
-      basePrice: t.basePrice,
+      basePrice: fromPrice(t),
+      isCertified: t.isCertified,
       isAvailable: t.isAvailable,
       serviceCategories: t.services.map(s => s.category.name),
       completedWithYou: t.bookings.length,

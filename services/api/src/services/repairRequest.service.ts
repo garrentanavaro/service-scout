@@ -1,6 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import { haversineDistance } from '../utils/haversine';
 import { FavoriteService } from './favorite.service';
+import { PricingService } from './pricing.service';
+import { PromotionService } from './promotion.service';
 const prisma = new PrismaClient();
 
 export class RepairRequestService {
@@ -110,6 +112,13 @@ export class RepairRequestService {
     // Remove duplicates (technician may appear multiple times)
     const unique = Array.from(new Map(eligible.map(t => [t.id, t])).values());
 
+    const ids = unique.map(t => t.id);
+    const [settings, jobs, promoted] = await Promise.all([
+      PricingService.settings(),
+      PricingService.completedJobs(ids),
+      PromotionService.promotedIds(ids),
+    ]);
+
     // Calculate distance and build result
     const results = unique.map(t => {
       const distance = haversineDistance(
@@ -117,9 +126,8 @@ export class RepairRequestService {
         t.latitude!, t.longitude!
       );
 
-      // Use custom price if available for this category
-      const techService = t.services.find(s => s.categoryId === request.categoryId);
-      const price = techService?.customPrice ?? t.basePrice;
+      // The category's standard price with this technician's adjustments (certified, top rated, new)
+      const pricing = PricingService.priceFor(request.category.basePrice, { ...t, completedJobs: jobs.get(t.id) ?? 0 }, settings);
 
       return {
         id: t.id,
@@ -128,16 +136,20 @@ export class RepairRequestService {
         bio: t.bio,
         rating: t.rating,
         totalReviews: t.totalReviews,
-        basePrice: price,
+        basePrice: pricing.finalPrice,
+        pricing,
+        isCertified: t.isCertified,
+        isPromoted: promoted.has(t.id),
         distanceKm: distance,
         serviceCategories: t.services.map(s => s.category.name),
         isFavorite: favorites.has(t.id),
       };
     });
 
-    // Saved technicians first, then rating desc, then distance asc, limit 3
+    // Saved technicians first, then rating desc; a running boost only breaks ties, then distance asc. Top 3.
     return results
-      .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || b.rating - a.rating || a.distanceKm - b.distanceKm)
+      .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || b.rating - a.rating
+        || Number(b.isPromoted) - Number(a.isPromoted) || a.distanceKm - b.distanceKm)
       .slice(0, 3);
   }
 }

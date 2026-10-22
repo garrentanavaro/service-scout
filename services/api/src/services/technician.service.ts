@@ -1,6 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import { FavoriteService } from './favorite.service';
 import { SERVICE_FEE_RATE } from './booking.service';
+import { PricingService } from './pricing.service';
+import { PromotionService } from './promotion.service';
 
 /** What the technician keeps: the customer total without the platform's 5% fee. */
 const technicianShare = (totalPrice: number) => Math.round(totalPrice / (1 + SERVICE_FEE_RATE));
@@ -33,7 +35,8 @@ export class TechnicianService {
       throw { code: 'NOT_FOUND', message: 'Technician not found' };
     }
     const isFavorite = viewerId ? await FavoriteService.isFavorite(viewerId, id) : false;
-    return { ...tech, isFavorite };
+    const isPromoted = (await PromotionService.promotedIds([id])).has(id);
+    return { ...tech, isFavorite, isPromoted };
   }
 
   static async getReviews(technicianId: string, page = 1, limit = 10) {
@@ -59,17 +62,42 @@ export class TechnicianService {
       where: { userId },
       include: {
         user: { select: { id: true, name: true, email: true, phone: true } },
-        services: { include: { category: true } }
+        services: { include: { category: true } },
+        documents: true,
       }
     });
     if (!tech) throw { code: 'NOT_FOUND', message: 'Technician profile not found' };
-    return tech;
+    // Prices are set by the rules, not by the technician: show what they come out to per service
+    const [settings, jobs, promoted, promotion] = await Promise.all([
+      PricingService.settings(),
+      PricingService.completedJobs([tech.id]),
+      PromotionService.promotedIds([tech.id]),
+      prisma.promotion.findFirst({ where: { technicianId: tech.id, status: 'PAID', endsAt: { gt: new Date() } }, orderBy: { endsAt: 'desc' } }),
+    ]);
+    const facts = { ...tech, completedJobs: jobs.get(tech.id) ?? 0 };
+    const { adjustments, totalPercent } = PricingService.adjustmentsFor(facts, settings);
+    return {
+      ...tech,
+      isPromoted: promoted.has(tech.id),
+      promotedUntil: promotion?.endsAt ?? null,
+      pricing: {
+        adjustments,
+        totalPercent,
+        prices: tech.services.map(s => ({
+          categoryId: s.categoryId,
+          categoryName: s.category.name,
+          standardPrice: s.category.basePrice,
+          price: PricingService.priceFor(s.category.basePrice, facts, settings).finalPrice,
+        })),
+      },
+    };
   }
 
   static async updateProfile(userId: string, data: any) {
     const tech = await this.findOrCreateByUser(userId);
 
-    const { bio, serviceAreas, basePrice, categoryIds, latitude, longitude } = data;
+    // basePrice is no longer set here: prices come from the category standard price and the pricing rules
+    const { bio, serviceAreas, categoryIds, latitude, longitude } = data;
 
     // Update base fields
     const updated = await prisma.technician.update({
@@ -77,7 +105,6 @@ export class TechnicianService {
       data: {
         ...(bio !== undefined && { bio }),
         ...(serviceAreas !== undefined && { serviceAreas }),
-        ...(basePrice !== undefined && { basePrice }),
         ...(latitude !== undefined && longitude !== undefined && { latitude, longitude })
       }
     });
