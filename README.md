@@ -47,7 +47,7 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 - **Edit profile**: Customers change their name, phone and password.
 
 ### ✅ Payments & chat (Figma v2, part 5)
-- **Demo payment**: After the job (or a stopped check visit) the customer pays with QRIS, e-wallet, bank transfer or cash. It's marked "Demo payment" and no real money moves; a success screen shows the receipt.
+- **Midtrans payment**: After the job (or a stopped check visit) the customer pays on Midtrans's page (QRIS, e-wallet, bank virtual account or card). The booking turns paid only when Midtrans confirms, and a success screen shows the receipt. Runs on the Midtrans Sandbox until the keys are switched to production.
 - **Chat**: Customer and technician message each other from the confirmed booking until the job ends, then the chat stays readable. New messages arrive every few seconds while it's open.
 
 ### ✅ Extra charges (Figma v2, part 4)
@@ -107,6 +107,15 @@ PostgreSQL runs in Docker:
 ```bash
 docker compose up -d
 ```
+
+### Payments (Midtrans)
+Add your sandbox keys to `services/api/.env`:
+```
+MIDTRANS_SERVER_KEY=SB-Mid-server-...
+MIDTRANS_CLIENT_KEY=SB-Mid-client-...
+MIDTRANS_IS_PRODUCTION=false
+```
+For the webhook, set `https://<your-public-api>/payments/midtrans/notification` as the Payment Notification URL in the Midtrans dashboard. Without a public URL, payments still complete: the app checks the status with the server when you return to the booking.
 
 ### Backend
 ```bash

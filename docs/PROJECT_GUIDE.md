@@ -116,7 +116,7 @@ erDiagram
     Booking ||--o{ BookingEvent : "status history"
     Booking ||--o{ JobPhoto : "report photos"
     Booking ||--o{ ExtraCharge : "parts added during the job"
-    Booking ||--o| Payment : "demo payment"
+    Booking ||--o| Payment : "Midtrans payment"
     User ||--o{ FavoriteTechnician : "saves (customer)"
     Technician ||--o{ FavoriteTechnician : "saved by"
 
@@ -251,9 +251,14 @@ sequenceDiagram
     App->>API: PATCH /bookings/:id/complete
     Note over API: Booking = COMPLETED<br/>(counts toward earnings)
 
-    C->>App: Pays (demo): picks QRIS, e-wallet, transfer or cash
+    C->>App: Taps Pay
     App->>API: POST /bookings/:id/pay
-    Note over API: Payment saved, Booking.paymentStatus = PAID
+    API->>Midtrans: Snap transaction (order id, amount)
+    Note over App: Opens the Midtrans page in a Custom Tab<br/>(QRIS, e-wallet, bank VA, card)
+    Midtrans-->>API: POST /payments/midtrans/notification (when reachable)
+    App->>API: POST /bookings/:id/pay/refresh (on return + every 5 s)
+    API->>Midtrans: GET /v2/:orderId/status
+    Note over API: settlement → Payment PAID, Booking.paymentStatus = PAID
     C->>App: Rates the job (1–5 stars, optional comment)
     App->>API: POST /bookings/:id/review
     Note over API: Review saved<br/>Technician rating = average of their reviews
@@ -404,7 +409,9 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/cancel` | customer | Cancel while `PENDING_ACCEPTANCE` or `RESCHEDULE_PROPOSED`, with an optional `reason` (max 200). Reopens the request |
 | PATCH | `/bookings/:id/accept-proposal` | customer | Take the technician's proposed time |
 | PATCH | `/bookings/:id/reject-proposal` | customer | Keep the original time |
-| POST | `/bookings/:id/pay` | customer | Demo payment once the booking is `COMPLETED` or `STOPPED`: `method` = `QRIS`, `EWALLET`, `TRANSFER` or `CASH`. Paid right away for the current total (409 if already paid) |
+| POST | `/bookings/:id/pay` | customer | Once the booking is `COMPLETED` or `STOPPED`: creates a Midtrans Snap transaction for the current total and returns `{ orderId, redirectUrl, sandbox }`. A page that is still open is reused. 409 if already paid, 503 if the Midtrans keys are missing |
+| POST | `/bookings/:id/pay/refresh` | customer or technician of the booking | Asks Midtrans for the transaction status, saves it (PAID, still PENDING, or FAILED), and returns the booking |
+| POST | `/payments/midtrans/notification` | Midtrans (no login) | HTTP notification. The SHA-512 signature is checked, then the status is read back from Midtrans before anything is saved |
 | PATCH | `/bookings/:id/extra-charges/:chargeId/approve` | customer | Approve a waiting extra charge; the total is rebuilt |
 | PATCH | `/bookings/:id/extra-charges/:chargeId/decline` | customer | Decline it. A required one stops the job at the check fee |
 | POST | `/bookings/:id/review` | customer | Review a `COMPLETED` booking once: `rating` 1–5, optional `comment` (max 500). Updates the technician's rating |
@@ -453,6 +460,10 @@ Mind the two prefixes: `/technicians/...` (plural) is the public, customer-facin
 | `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/servicescout` | Matches `docker-compose.yml` |
 | `JWT_SECRET` | any long random string | Falls back to `fallback-secret` if missing. Always set it. |
 | `PORT` | `4000` | The app expects 4000 |
+| `MIDTRANS_SERVER_KEY` | `SB-Mid-server-…` | From the Midtrans dashboard (Settings → Access Keys). Without it, Pay answers 503. Never commit it |
+| `MIDTRANS_CLIENT_KEY` | `SB-Mid-client-…` | Not used by the server yet; kept with the server key for a future in-app Snap |
+| `MIDTRANS_FINISH_URL` | `servicescout://payment/finish` | Optional. Where the Snap page sends the customer when done; the default deep link reopens the app (`MainActivity` is `singleTask` with a `servicescout://payment` intent filter) |
+| `MIDTRANS_IS_PRODUCTION` | `false` | `true` switches to production URLs and real money (needs an approved merchant account) |
 
 ---
 
@@ -539,7 +550,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | C10–C11 | Notifications, profile | `customer/CustomerAccountScreens.kt` | `customer_notifications`, `customer_profile` |
 | C11 | Edit profile (name, phone, change password) | `customer/EditProfileScreen.kt` | `customer_edit_profile` |
 | C13 / T5 chat | Booking chat, shared by both roles | `chat/ChatScreen.kt` | `chat/{bookingId}?name=` |
-| C14 | Choose method sheet (on C9) and Success, incl. check fee | `customer/PaymentScreens.kt` | `payment_success/{requestId}` |
+| C14 | Pay sheet and "Finish paying" card (on C9), Midtrans page in a Custom Tab, Success incl. check fee | `customer/PaymentScreens.kt` | `payment_success/{requestId}` |
 | C16 | Saved technicians | `customer/SavedTechniciansScreen.kt` | `saved_technicians` |
 | T1 | Technician home | `technician/TechnicianHomeScreen.kt` | `tech_home` |
 | T2 | Request detail | `technician/RequestDetailScreen.kt` | `tech_request_detail/{id}` |
@@ -624,7 +635,9 @@ These are verified against the current code. Most are backend work that the new 
 - **Start/complete have no time checks.** A technician can start a job days early.
 - **Live location only flows while the technician's Job screen (T5) is open.** There is no background location service, so a phone in a pocket with the app closed stops updating the customer's map. The map shows how old the last position is.
 - **Uploaded photos come back as `/uploads/...`.** The app turns them into full URLs with `mediaUrl()` (`data/remote/ApiUrls.kt`), next to `API_BASE_URL`.
-- **Chat and payments are simple on purpose.** Chat polls every 5 seconds while the chat screen is open (no push, no WebSocket), so messages arrive only when someone has it open. Payments are a demo: `POST /pay` marks the booking PAID without any payment provider.
+- **Chat polls** every 5 seconds while the chat screen is open (no push, no WebSocket), so messages arrive only when someone has it open.
+- **Midtrans can't reach a laptop.** The notification webhook only works on a public URL (deploy, or a tunnel such as ngrok, set as "Payment Notification URL" in the dashboard). Locally the app still gets the result: `/pay/refresh` asks Midtrans directly when the customer comes back to the booking and every 5 s while the page is open.
+- **Sandbox is test money.** In sandbox, pay with Midtrans's test tools (the QRIS / e-wallet / VA simulator on docs.midtrans.com). Production needs an approved merchant account and `MIDTRANS_IS_PRODUCTION=true`.
 - **The native date and time pickers stay light** in dark mode. They come from the XML theme (`Theme.Material.Light`), which follows neither the in-app Appearance choice nor Compose.
 - **The first screen color comes from XML.** `values-night/colors.xml` gives the window a dark canvas when the phone is dark; if the app is set to Light on a dark phone, the first frame before Compose draws is dark.
 - **Only technicians who declined are skipped in matching.** After a customer cancel, that technician can still be suggested again, on purpose: the customer may just want another time.
