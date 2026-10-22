@@ -2,6 +2,7 @@ package com.servicescout.app.ui.customer
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.servicescout.app.data.model.LiveLocation
 import com.servicescout.app.data.model.RepairRequest
 import com.servicescout.app.data.repository.CustomerRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,7 +15,9 @@ data class RepairRequestDetailState(
     val request: RepairRequest? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
-    val isSubmittingReview: Boolean = false
+    val isSubmittingReview: Boolean = false,
+    /** Latest technician position while the booking is ON_THE_WAY (polled). */
+    val liveLocation: LiveLocation? = null,
 )
 
 @HiltViewModel
@@ -32,6 +35,21 @@ class RepairRequestDetailViewModel @Inject constructor(
                 _state.value = RepairRequestDetailState(request = req)
             } catch (e: Exception) {
                 _state.value = RepairRequestDetailState(error = e.message)
+            }
+        }
+    }
+
+    /**
+     * One poll of the live map. Once the technician has arrived (status no longer ON_THE_WAY),
+     * the request is reloaded in place so the screen moves on to "In progress".
+     */
+    fun refreshLocation(bookingId: String, requestId: String) {
+        viewModelScope.launch {
+            val location = try { repository.getLiveLocation(bookingId) } catch (e: Exception) { return@launch }
+            _state.value = _state.value.copy(liveLocation = location)
+            if (location.status != "ON_THE_WAY") {
+                val refreshed = try { repository.getRepairRequest(requestId) } catch (e: Exception) { null }
+                if (refreshed != null) _state.value = _state.value.copy(request = refreshed)
             }
         }
     }

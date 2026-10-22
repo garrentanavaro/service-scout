@@ -109,6 +109,7 @@ private fun BookingsContent(bookings: List<Booking>, onOpen: (String) -> Unit, m
         DisplayStatus.AwaitingConfirmation to R.string.filter_awaiting,
         DisplayStatus.NewTimeProposed to R.string.filter_new_time,
         DisplayStatus.Scheduled to R.string.status_scheduled,
+        DisplayStatus.OnTheWay to R.string.status_on_the_way,
         DisplayStatus.InProgress to R.string.status_in_progress,
         DisplayStatus.Completed to R.string.status_completed,
         DisplayStatus.BookingCancelled to R.string.status_booking_cancelled,

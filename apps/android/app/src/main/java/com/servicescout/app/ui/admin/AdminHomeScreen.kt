@@ -136,6 +136,7 @@ private fun AdminDashboard(
         DisplayStatus.AwaitingConfirmation to R.string.filter_awaiting,
         DisplayStatus.NewTimeProposed to R.string.filter_new_time,
         DisplayStatus.Scheduled to R.string.status_scheduled,
+        DisplayStatus.OnTheWay to R.string.status_on_the_way,
         DisplayStatus.InProgress to R.string.status_in_progress,
         DisplayStatus.Completed to R.string.step_done,
     ).map { (status, label) -> Triple(status, label, today.count { bookingStatusOf(it.status) == status }) }

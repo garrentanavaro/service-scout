@@ -1,13 +1,17 @@
 package com.servicescout.app.data.repository
 
 import com.servicescout.app.data.model.*
+import android.content.Context
+import android.net.Uri
 import com.servicescout.app.data.remote.TechnicianDashboardApi
+import com.servicescout.app.data.remote.UploadApi
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class TechnicianRepository @Inject constructor(
-    private val api: TechnicianDashboardApi
+    private val api: TechnicianDashboardApi,
+    private val uploadApi: UploadApi,
 ) {
     suspend fun getProfile(): TechnicianProfile = api.getProfile()
     suspend fun updateProfile(body: UpdateProfileRequest): TechnicianProfile = api.updateProfile(body)
@@ -20,6 +24,13 @@ class TechnicianRepository @Inject constructor(
     suspend fun declineBooking(id: String): TechnicianBooking = api.declineBooking(id)
     suspend fun proposeTime(id: String, proposedAt: String): TechnicianBooking =
         api.proposeTime(id, ProposeTimeRequest(proposedAt))
+    /** [latitude]/[longitude] are null when the technician didn't share their location. */
+    suspend fun onTheWay(id: String, latitude: Double?, longitude: Double?): TechnicianBooking =
+        api.onTheWay(id, if (latitude != null && longitude != null) OnTheWayRequest(latitude, longitude) else OnTheWayRequest())
+    suspend fun updateLocation(id: String, latitude: Double, longitude: Double): LiveLocation =
+        api.updateLocation(id, LocationRequest(latitude, longitude))
     suspend fun startJob(id: String): TechnicianBooking = api.startJob(id)
-    suspend fun completeJob(id: String): TechnicianBooking = api.completeJob(id)
+    suspend fun completeJob(id: String, work: List<String>, note: String?, photos: List<JobPhotoRequest>): TechnicianBooking =
+        api.completeJob(id, CompleteJobRequest(work, note, photos))
+    suspend fun uploadPhoto(context: Context, uri: Uri): String = uploadApi.uploadImage(context, uri)
 }

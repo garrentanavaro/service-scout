@@ -102,6 +102,9 @@ dependencies {
     
     // Play Services Location
     implementation("com.google.android.gms:play-services-location:21.2.0")
+
+    // OpenStreetMap tiles for the live tracking map (free, no API key)
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
     
     // Socket.io
     implementation("io.socket:socket.io-client:2.1.0") {

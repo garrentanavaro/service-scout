@@ -45,6 +45,16 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.data.model.LiveLocation
+import com.servicescout.app.data.remote.mediaUrl
+import com.servicescout.app.ui.components.JobReportCard
+import com.servicescout.app.ui.components.LiveMap
+import com.servicescout.app.ui.components.hasJobReport
+import com.servicescout.app.ui.util.distanceKmOrNull
+import java.util.Date
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import com.servicescout.app.data.model.MAX_TIME_PROPOSALS
 import com.servicescout.app.data.model.RepairRequest
 import com.servicescout.app.ui.components.AvatarSphere
@@ -101,6 +111,16 @@ fun RepairRequestDetailScreen(
 
     LaunchedEffect(requestId) { viewModel.load(requestId) }
 
+    // Live map: poll the technician's position while they are on the way
+    val onTheWayBookingId = state.request?.latestBooking?.takeIf { it.status == "ON_THE_WAY" }?.id
+    LaunchedEffect(onTheWayBookingId) {
+        val bookingId = onTheWayBookingId ?: return@LaunchedEffect
+        while (isActive) {
+            viewModel.refreshLocation(bookingId, requestId)
+            delay(LIVE_POLL_MS)
+        }
+    }
+
     val request = state.request
     Box(Modifier.fillMaxSize().canvasBackground()) {
         Column(Modifier.fillMaxSize()) {
@@ -114,6 +134,7 @@ fun RepairRequestDetailScreen(
                     onKeep = { b -> viewModel.rejectProposal(b, request.id) },
                     onCancelBooking = { confirm = PendingConfirm.CancelBooking },
                     onCancelRequest = { confirm = PendingConfirm.CancelRequest },
+                    liveLocation = state.liveLocation,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -263,12 +284,18 @@ private fun BookingDetailContent(
     onCancelBooking: () -> Unit,
     onCancelRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    liveLocation: LiveLocation? = null,
 ) {
     val status = requestStatusOf(request)
     val booking = request.latestBooking
     val techName = request.technicianName
     val first = firstName(techName)
     var showDeclined by remember(request.id) { mutableStateOf(true) }
+    // Where the technician is: the latest poll, else what came with the booking
+    val techLat = liveLocation?.latitude ?: booking?.techLatitude
+    val techLng = liveLocation?.longitude ?: booking?.techLongitude
+    val techUpdatedAt = liveLocation?.updatedAt ?: booking?.techLocationAt
+    val kmAway = if (status == DisplayStatus.OnTheWay) distanceKmOrNull(techLat, techLng, request.latitude, request.longitude) else null
 
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin),
@@ -304,7 +331,17 @@ private fun BookingDetailContent(
                 HeroRing(status.ringProgress, stringResource(R.string.ring_step, status.step ?: 0), diameter = 104.dp)
                 Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f)) {
-                    if (booking != null && status != DisplayStatus.DeclinedByTechnician && status != DisplayStatus.ChooseTechnician) {
+                    if (kmAway != null) {
+                        // On the way with a known position: a rough ETA instead of the booked time
+                        val minutes = etaMinutes(kmAway)
+                        Text(stringResource(R.string.eta_minutes, minutes), style = AppType.ScoreXL, color = AppColors.HeroInk)
+                        Text(
+                            stringResource(R.string.arriving_around, Formatters.time(Date(System.currentTimeMillis() + minutes * 60_000L))),
+                            style = AppType.Title,
+                            color = AppColors.InkPrimary,
+                        )
+                        Text(stringResource(R.string.line_on_the_way, first, Formatters.distance(kmAway)), style = AppType.BodyMuted)
+                    } else if (booking != null && status != DisplayStatus.DeclinedByTechnician && status != DisplayStatus.ChooseTechnician) {
                         Text(Formatters.time(booking.scheduledAt), style = AppType.ScoreXL, color = AppColors.HeroInk)
                         Text(Formatters.date(booking.scheduledAt), style = AppType.Title, color = AppColors.InkPrimary)
                         val line = when (status) {
@@ -313,6 +350,7 @@ private fun BookingDetailContent(
                                 else stringResource(R.string.line_awaiting, first)
                             DisplayStatus.NewTimeProposed -> stringResource(R.string.line_original_time)
                             DisplayStatus.Scheduled -> stringResource(R.string.line_scheduled, first)
+                            DisplayStatus.OnTheWay -> stringResource(R.string.line_on_the_way_no_distance, first)
                             DisplayStatus.InProgress -> stringResource(R.string.line_in_progress, first)
                             DisplayStatus.Completed -> stringResource(R.string.line_completed)
                             DisplayStatus.BookingCancelled -> stringResource(
@@ -357,8 +395,29 @@ private fun BookingDetailContent(
             }
         }
 
+        // Live map while the technician drives over (C9 On the way)
+        if (status == DisplayStatus.OnTheWay) {
+            FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                LiveMap(
+                    homeLat = request.latitude,
+                    homeLng = request.longitude,
+                    techLat = techLat,
+                    techLng = techLng,
+                    homeLabel = stringResource(R.string.map_you),
+                    techLabel = techName,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(liveCaption(techUpdatedAt, first), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
+            }
+        }
+
+        // The technician's finish-job report (C9 Completed "What Budi did")
+        if (status == DisplayStatus.Completed && booking != null && hasJobReport(booking.completionWork, booking.completionNote, booking.photos)) {
+            JobReportCard(stringResource(R.string.what_tech_did, first), booking.completionWork, booking.completionNote, booking.photos)
+        }
+
         // Technician card once the job is on (chat arrives in Phase 5)
-        if (techName != null && status in setOf(DisplayStatus.Scheduled, DisplayStatus.InProgress, DisplayStatus.Completed)) {
+        if (techName != null && status in setOf(DisplayStatus.Scheduled, DisplayStatus.OnTheWay, DisplayStatus.InProgress, DisplayStatus.Completed)) {
             FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AvatarSphere(techName, size = 48.dp)
@@ -474,7 +533,7 @@ private fun YourRequestCard(request: RepairRequest) {
                 contentAlignment = Alignment.Center,
             ) {
                 if (request.photoUrl != null) {
-                    AsyncImage(model = request.photoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    AsyncImage(model = mediaUrl(request.photoUrl), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else {
                     Icon(Icons.Outlined.Image, null, tint = AppColors.InkTertiary)
                 }
@@ -492,17 +551,42 @@ private fun YourRequestCard(request: RepairRequest) {
     }
 }
 
+/** How often the customer's live map asks for the technician's position. */
+private const val LIVE_POLL_MS = 10_000L
+
+/** Rough drive time across Jakarta at ~25 km/h; it's shown as "~", never as a promise. */
+private fun etaMinutes(km: Double): Int = (km / 25.0 * 60).roundToInt().coerceAtLeast(1)
+
+@Composable
+private fun liveCaption(updatedAt: String?, technicianFirstName: String): String {
+    val at = Formatters.parseIso(updatedAt) ?: return stringResource(R.string.live_waiting, technicianFirstName)
+    val minutes = ((System.currentTimeMillis() - at.time) / 60_000).toInt()
+    return if (minutes < 1) stringResource(R.string.live_updated_now) else stringResource(R.string.live_updated_ago, minutes)
+}
+
+/**
+ * Status history: Requested → Sent → Confirmed → On the way → In progress → Done.
+ * Finished steps show when they happened (from the booking's events); older bookings without events fall back to dates we know.
+ */
 @Composable
 private fun TimelineCard(request: RepairRequest, status: DisplayStatus, first: String) {
     val booking = request.latestBooking
-    val step = status.step ?: 1
+    fun eventAt(vararg types: String): String? = booking?.events?.lastOrNull { it.type in types }?.createdAt
+    // The step the booking is in now; earlier steps are done
+    val current = when (status) {
+        DisplayStatus.Scheduled -> 3
+        DisplayStatus.OnTheWay -> 4
+        DisplayStatus.InProgress -> 5
+        DisplayStatus.Completed -> 7
+        else -> 2
+    }
     fun stateOf(index: Int): TimelineState = when {
-        status == DisplayStatus.Completed -> TimelineState.Done
-        index == 1 -> TimelineState.Done
-        index < step -> TimelineState.Done
-        index == step -> TimelineState.Current
+        index == 1 || index < current -> TimelineState.Done
+        index == current -> TimelineState.Current
         else -> TimelineState.Upcoming
     }
+    fun doneAt(index: Int, iso: String?): String? = if (stateOf(index) == TimelineState.Done) iso?.let { Formatters.dateTime(it) } else null
+
     FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.timeline), horizontalAlignment = Alignment.Start) {
         TimelineStep(stateOf(1), stringResource(R.string.step_requested), subtitle = Formatters.dateTime(request.createdAt))
         TimelineStep(
@@ -513,12 +597,19 @@ private fun TimelineCard(request: RepairRequest, status: DisplayStatus, first: S
                     if ((booking?.proposalCount ?: 0) >= MAX_TIME_PROPOSALS) stringResource(R.string.sub_proposals_used, first, MAX_TIME_PROPOSALS)
                     else stringResource(R.string.sub_waiting_for, first)
                 DisplayStatus.NewTimeProposed -> stringResource(R.string.sub_suggested, first)
-                else -> null
+                else -> doneAt(2, eventAt("BOOKED") ?: booking?.createdAt)
             },
         )
-        TimelineStep(stateOf(3), stringResource(R.string.step_confirmed), subtitle = booking?.let { Formatters.dateTime(it.scheduledAt) })
-        TimelineStep(stateOf(4), stringResource(R.string.step_in_progress))
-        TimelineStep(stateOf(5), stringResource(R.string.step_done), isLast = true)
+        TimelineStep(
+            stateOf(3),
+            stringResource(R.string.step_confirmed),
+            // While scheduled, the useful time is the visit itself
+            subtitle = if (status == DisplayStatus.Scheduled) booking?.let { Formatters.dateTime(it.scheduledAt) }
+            else doneAt(3, eventAt("ACCEPTED", "PROPOSAL_ACCEPTED")) ?: booking?.let { Formatters.dateTime(it.scheduledAt) },
+        )
+        TimelineStep(stateOf(4), stringResource(R.string.step_on_the_way), subtitle = eventAt("ON_THE_WAY")?.let { Formatters.dateTime(it) })
+        TimelineStep(stateOf(5), stringResource(R.string.step_in_progress), subtitle = eventAt("STARTED")?.let { Formatters.dateTime(it) })
+        TimelineStep(stateOf(6), stringResource(R.string.step_done), subtitle = doneAt(6, eventAt("COMPLETED")), isLast = true)
     }
 }
 

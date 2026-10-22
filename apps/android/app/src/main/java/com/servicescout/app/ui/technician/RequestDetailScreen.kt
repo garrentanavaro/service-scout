@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.data.remote.mediaUrl
 import com.servicescout.app.data.model.MAX_TIME_PROPOSALS
 import com.servicescout.app.data.model.TechnicianBooking
 import com.servicescout.app.ui.components.AvatarSphere
@@ -171,7 +172,7 @@ private fun RequestDetailContent(booking: TechnicianBooking, distanceKm: Double?
                     contentAlignment = Alignment.Center,
                 ) {
                     if (request.photoUrl != null) {
-                        AsyncImage(model = request.photoUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        AsyncImage(model = mediaUrl(request.photoUrl), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     } else {
                         Icon(Icons.Outlined.Image, null, tint = AppColors.InkTertiary)
                     }

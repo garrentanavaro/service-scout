@@ -1,10 +1,14 @@
 package com.servicescout.app.ui.technician
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.servicescout.app.data.model.JobPhotoRequest
 import com.servicescout.app.data.model.TechnicianBooking
 import com.servicescout.app.data.model.TechnicianProfile
 import com.servicescout.app.data.repository.TechnicianRepository
+import com.servicescout.app.ui.auth.parseApiError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,8 +22,10 @@ data class JobDetailState(
     val isActing: Boolean = false,
     val error: String? = null,
     val actionError: String? = null,
-    val isDone: Boolean = false
 )
+
+/** A photo picked for the finish-job report; [label] is BEFORE or AFTER. */
+data class PickedPhoto(val uri: Uri, val label: String)
 
 @HiltViewModel
 class JobDetailViewModel @Inject constructor(
@@ -41,26 +47,40 @@ class JobDetailViewModel @Inject constructor(
         }
     }
 
-    fun startJob(id: String) {
+    /** Leaves for the customer; the location (if any) starts their live map. */
+    fun onTheWay(id: String, latitude: Double?, longitude: Double?) = act { repository.onTheWay(id, latitude, longitude) }
+
+    fun startJob(id: String) = act { repository.startJob(id) }
+
+    /** Sent every few seconds while on the way. A missed update is fine: the next one follows. */
+    fun shareLocation(id: String, latitude: Double, longitude: Double) {
+        viewModelScope.launch { runCatching { repository.updateLocation(id, latitude, longitude) } }
+    }
+
+    /** Uploads the report photos, then finishes the job. Calls back false (and keeps the sheet open) on failure. */
+    fun completeJob(context: Context, id: String, work: List<String>, note: String?, photos: List<PickedPhoto>, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isActing = true, actionError = null)
             try {
-                val updated = repository.startJob(id)
-                _state.value = _state.value.copy(booking = updated, isActing = false, isDone = true)
+                val uploaded = photos.map { JobPhotoRequest(repository.uploadPhoto(context, it.uri), it.label) }
+                val updated = repository.completeJob(id, work, note?.trim()?.ifBlank { null }, uploaded)
+                _state.value = _state.value.copy(booking = updated, isActing = false)
+                onDone(true)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isActing = false, actionError = e.message ?: "Failed")
+                _state.value = _state.value.copy(isActing = false)
+                onDone(false)
             }
         }
     }
 
-    fun completeJob(id: String) {
+    private fun act(block: suspend () -> TechnicianBooking) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isActing = true, actionError = null)
             try {
-                val updated = repository.completeJob(id)
-                _state.value = _state.value.copy(booking = updated, isActing = false, isDone = true)
+                val updated = block()
+                _state.value = _state.value.copy(booking = updated, isActing = false)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isActing = false, actionError = e.message ?: "Failed")
+                _state.value = _state.value.copy(isActing = false, actionError = parseApiError(e))
             }
         }
     }

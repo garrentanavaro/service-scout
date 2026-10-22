@@ -183,7 +183,17 @@ data class Booking(
     val technician: BookingTechnician? = null,
     val customer: TechnicianUser? = null,
     val repairRequest: BookingRepairRequest? = null,
-    val review: BookingReview? = null
+    val review: BookingReview? = null,
+    /** Live location while ON_THE_WAY (cleared once the job starts). */
+    val techLatitude: Double? = null,
+    val techLongitude: Double? = null,
+    val techLocationAt: String? = null,
+    /** Finish-job report: what was done, a note, and before/after photos. */
+    val completionWork: List<String> = emptyList(),
+    val completionNote: String? = null,
+    val photos: List<JobPhoto> = emptyList(),
+    /** Status history, oldest first (BOOKED, ACCEPTED, ON_THE_WAY, STARTED, COMPLETED, ...). */
+    val events: List<BookingEvent> = emptyList(),
 )
 
 @Serializable
@@ -219,8 +229,43 @@ data class TechnicianBooking(
     val updatedAt: String,
     val customer: TechnicianUser,
     val repairRequest: BookingRepairRequest,
-    val review: BookingReview? = null
+    val review: BookingReview? = null,
+    /** Live location while ON_THE_WAY (cleared once the job starts). */
+    val techLatitude: Double? = null,
+    val techLongitude: Double? = null,
+    val techLocationAt: String? = null,
+    /** Finish-job report: what was done, a note, and before/after photos. */
+    val completionWork: List<String> = emptyList(),
+    val completionNote: String? = null,
+    val photos: List<JobPhoto> = emptyList(),
+    /** Status history, oldest first (BOOKED, ACCEPTED, ON_THE_WAY, STARTED, COMPLETED, ...). */
+    val events: List<BookingEvent> = emptyList(),
 )
+
+/** One status change in a booking's history. */
+@Serializable
+data class BookingEvent(val id: String, val type: String, val actorRole: String? = null, val createdAt: String)
+
+/** A photo in the finish-job report; [label] is BEFORE, AFTER or null. */
+@Serializable
+data class JobPhoto(val id: String, val url: String, val label: String? = null)
+
+/** GET /bookings/:id/location: where the technician is while on the way. */
+@Serializable
+data class LiveLocation(val status: String, val latitude: Double? = null, val longitude: Double? = null, val updatedAt: String? = null)
+
+@Serializable
+data class LocationRequest(val latitude: Double, val longitude: Double)
+
+/** "On the way": the first location fix, or nothing (sent as {}) when location is off. */
+@Serializable
+data class OnTheWayRequest(val latitude: Double? = null, val longitude: Double? = null)
+
+@Serializable
+data class JobPhotoRequest(val url: String, val label: String? = null)
+
+@Serializable
+data class CompleteJobRequest(val work: List<String>, val note: String?, val photos: List<JobPhotoRequest>)
 
 // Earnings
 @Serializable

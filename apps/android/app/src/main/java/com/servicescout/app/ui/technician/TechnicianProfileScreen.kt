@@ -1,10 +1,6 @@
 package com.servicescout.app.ui.technician
 
 import android.Manifest
-import android.annotation.SuppressLint
-import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -62,9 +58,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.CancellationTokenSource
 import com.servicescout.app.R
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.model.TechnicianProfile
@@ -86,6 +79,7 @@ import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
+import com.servicescout.app.ui.util.fetchCurrentLocation
 import kotlin.math.roundToLong
 
 @Composable
@@ -360,30 +354,3 @@ private fun TechnicianProfilePreview() {
     }
 }
 
-/**
- * Asks for a fresh fix (up to 10 s), then falls back to the last known one. No fake fallback here:
- * a wrong work location would match the technician with the wrong customers.
- */
-@SuppressLint("MissingPermission") // only called after ACCESS_FINE_LOCATION is granted
-private fun fetchCurrentLocation(context: Context, onResult: (Double, Double) -> Unit, onFailure: () -> Unit) {
-    val client = LocationServices.getFusedLocationProviderClient(context)
-    val cancel = CancellationTokenSource()
-    val handler = Handler(Looper.getMainLooper())
-    val timeout = Runnable { cancel.cancel() }
-    handler.postDelayed(timeout, LOCATION_TIMEOUT_MS)
-
-    fun useLastKnown() {
-        client.lastLocation
-            .addOnSuccessListener { last -> if (last != null) onResult(last.latitude, last.longitude) else onFailure() }
-            .addOnFailureListener { onFailure() }
-    }
-
-    client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cancel.token)
-        .addOnCompleteListener { task ->
-            handler.removeCallbacks(timeout)
-            val fix = if (task.isSuccessful) task.result else null
-            if (fix != null) onResult(fix.latitude, fix.longitude) else useLastKnown()
-        }
-}
-
-private const val LOCATION_TIMEOUT_MS = 10_000L

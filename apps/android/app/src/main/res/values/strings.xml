@@ -542,4 +542,43 @@
     <string name="no_users_body">Try a different name, email or phone.</string>
     <string name="login_suspended_until">Your account is suspended until %1$s.</string>
     <string name="login_suspended_indefinite">Your account is suspended. Contact ServiceScout to restore it.</string>
+
+    <!-- Field work: on the way, live tracking, finish-job report (C9, T5) -->
+    <string name="status_on_the_way">On the way</string>
+    <string name="tip_on_the_way">%1$s is on the way. Follow them on the map.</string>
+    <string name="line_on_the_way">%1$s is on the way · %2$s</string>
+    <string name="line_on_the_way_no_distance">%1$s is on the way.</string>
+    <string name="arriving_around">Arriving ~%1$s</string>
+    <string name="eta_minutes">%1$d min</string>
+    <string name="live_updated_now">Live location · updated just now</string>
+    <string name="live_updated_ago">Live location · updated %1$d min ago</string>
+    <string name="live_waiting">Waiting for %1$s’s location…</string>
+    <string name="map_you">Your home</string>
+    <string name="step_on_the_way">On the way</string>
+    <string name="action_on_the_way">I’m on the way</string>
+    <string name="action_arrived">I’ve arrived</string>
+    <string name="line_job_on_the_way">Live location shared with %1$s</string>
+    <string name="line_job_on_the_way_hidden">On your way to %1$s. Location isn’t shared.</string>
+    <string name="location_off_toast">Location is off, so %1$s can’t see you on the map.</string>
+    <string name="finish_title">Finish this job?</string>
+    <string name="finish_body">%1$s will see your report and can rate the job.</string>
+    <string name="what_did_you_do">What did you do?</string>
+    <string name="work_cleaned">Cleaned units</string>
+    <string name="work_freon">Refilled freon</string>
+    <string name="work_replaced_part">Replaced a part</string>
+    <string name="work_fixed_leak">Fixed a leak</string>
+    <string name="work_tested">Tested and working</string>
+    <string name="notes_label">Notes for the customer (optional)</string>
+    <string name="notes_placeholder">e.g. Cooling tested at 18 °C. Clean filters every 3 months.</string>
+    <string name="photos">Photos</string>
+    <string name="photo_before">Before</string>
+    <string name="photo_after">After</string>
+    <string name="cd_add_photo">Add %1$s photo</string>
+    <string name="not_yet">Not yet</string>
+    <string name="finish_failed">Couldn’t finish the job. Check your connection and try again.</string>
+    <string name="earnings_added">+%1$s added to your earnings</string>
+    <string name="your_report">Your report</string>
+    <string name="what_tech_did">What %1$s did</string>
+    <string name="started_at">Started at %1$s</string>
+    <string name="back_to_jobs">Back to jobs</string>
 </resources>

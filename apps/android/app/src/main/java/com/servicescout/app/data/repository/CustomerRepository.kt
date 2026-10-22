@@ -6,11 +6,6 @@ import com.servicescout.app.data.model.*
 import com.servicescout.app.data.model.BookingReview
 import com.servicescout.app.data.model.ReviewRequest
 import com.servicescout.app.data.remote.*
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.asRequestBody
-import java.io.File
-import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,6 +44,8 @@ class CustomerRepository @Inject constructor(
 
     suspend fun rejectProposal(bookingId: String): Booking = bookingApi.rejectProposal(bookingId)
 
+    suspend fun getLiveLocation(bookingId: String): LiveLocation = bookingApi.getLocation(bookingId)
+
     suspend fun createReview(bookingId: String, rating: Int, comment: String?): BookingReview =
         bookingApi.createReview(bookingId, ReviewRequest(rating, comment))
 
@@ -57,18 +54,5 @@ class CustomerRepository @Inject constructor(
     suspend fun getReviews(technicianId: String): ReviewsResponse =
         technicianApi.getReviews(technicianId)
 
-    suspend fun uploadPhoto(context: Context, uri: Uri): String {
-        val contentResolver = context.contentResolver
-        val mimeType = contentResolver.getType(uri) ?: "image/jpeg"
-        val ext = if (mimeType.contains("png")) ".png" else ".jpg"
-        val tempFile = File.createTempFile("upload_", ext, context.cacheDir)
-        contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(tempFile).use { output -> input.copyTo(output) }
-        }
-        val requestBody = tempFile.asRequestBody(mimeType.toMediaTypeOrNull())
-        val part = MultipartBody.Part.createFormData("photo", tempFile.name, requestBody)
-        val response = uploadApi.uploadPhoto(part)
-        tempFile.delete()
-        return response.url
-    }
+    suspend fun uploadPhoto(context: Context, uri: Uri): String = uploadApi.uploadImage(context, uri)
 }

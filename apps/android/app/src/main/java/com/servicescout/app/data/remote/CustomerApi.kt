@@ -47,6 +47,9 @@ interface BookingApi {
 
     @PATCH("bookings/{id}/reject-proposal")
     suspend fun rejectProposal(@Path("id") id: String): Booking
+
+    @GET("bookings/{id}/location")
+    suspend fun getLocation(@Path("id") id: String): LiveLocation
 }
 
 interface TechnicianApi {
@@ -85,11 +88,17 @@ interface TechnicianDashboardApi {
     @PATCH("bookings/{id}/propose-time")
     suspend fun proposeTime(@Path("id") id: String, @Body body: ProposeTimeRequest): TechnicianBooking
 
+    @PATCH("bookings/{id}/on-the-way")
+    suspend fun onTheWay(@Path("id") id: String, @Body body: OnTheWayRequest): TechnicianBooking
+
+    @PATCH("bookings/{id}/location")
+    suspend fun updateLocation(@Path("id") id: String, @Body body: LocationRequest): LiveLocation
+
     @PATCH("bookings/{id}/start")
     suspend fun startJob(@Path("id") id: String): TechnicianBooking
 
     @PATCH("bookings/{id}/complete")
-    suspend fun completeJob(@Path("id") id: String): TechnicianBooking
+    suspend fun completeJob(@Path("id") id: String, @Body body: CompleteJobRequest): TechnicianBooking
 }
 
 interface UploadApi {

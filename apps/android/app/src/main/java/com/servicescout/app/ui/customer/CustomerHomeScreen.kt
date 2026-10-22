@@ -227,6 +227,7 @@ private fun ScoutTipCard(hero: Pair<RepairRequest, DisplayStatus>?, modifier: Mo
             val at = hero.first.latestBooking?.scheduledAt
             stringResource(R.string.tip_scheduled, hero.first.category.name, Formatters.weekday(at), Formatters.time(at))
         }
+        DisplayStatus.OnTheWay -> stringResource(R.string.tip_on_the_way, first)
         DisplayStatus.InProgress -> stringResource(R.string.tip_in_progress, first)
         DisplayStatus.AwaitingConfirmation -> stringResource(R.string.tip_awaiting, first)
         else -> stringResource(R.string.tip_default)

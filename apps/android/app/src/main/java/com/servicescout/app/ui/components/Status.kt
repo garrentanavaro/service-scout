@@ -35,6 +35,8 @@ enum class DisplayStatus(@StringRes val label: Int, val color: Color, val step: 
     AwaitingConfirmation(R.string.status_awaiting_confirmation, AppColors.Accent, 2),
     NewTimeProposed(R.string.status_new_time_proposed, AppColors.Heat, 2),
     Scheduled(R.string.status_scheduled, AppColors.Ice[0], 3),
+    // Still step 3 of the ring: the visit is confirmed and the technician is driving over
+    OnTheWay(R.string.status_on_the_way, AppColors.Ice[1], 3),
     InProgress(R.string.status_in_progress, AppColors.Mint[1], 4),
     Completed(R.string.status_completed, AppColors.Primary, 5),
     DeclinedByTechnician(R.string.status_declined_by_technician, AppColors.Ember[0], 1),
@@ -43,7 +45,7 @@ enum class DisplayStatus(@StringRes val label: Int, val color: Color, val step: 
 
     /** Booking still needs something to happen (shown in hero rings and counters). */
     val isActive: Boolean
-        get() = this == AwaitingConfirmation || this == NewTimeProposed || this == Scheduled || this == InProgress
+        get() = this == AwaitingConfirmation || this == NewTimeProposed || this == Scheduled || this == OnTheWay || this == InProgress
 
     /** Progress of the 5-step booking ring (Requested → Waiting → Scheduled → In progress → Done). */
     val ringProgress: Float get() = (step ?: 0) / 5f
@@ -54,6 +56,7 @@ fun bookingStatusOf(status: String): DisplayStatus = when (status) {
     "PENDING_ACCEPTANCE" -> DisplayStatus.AwaitingConfirmation
     "RESCHEDULE_PROPOSED" -> DisplayStatus.NewTimeProposed
     "SCHEDULED" -> DisplayStatus.Scheduled
+    "ON_THE_WAY" -> DisplayStatus.OnTheWay
     "IN_PROGRESS" -> DisplayStatus.InProgress
     "COMPLETED" -> DisplayStatus.Completed
     "CANCELLED" -> DisplayStatus.BookingCancelled

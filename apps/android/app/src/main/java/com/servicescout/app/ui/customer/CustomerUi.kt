@@ -39,6 +39,7 @@ fun pickHeroRequest(requests: List<RepairRequest>): Pair<RepairRequest, DisplayS
     val priority = mapOf(
         DisplayStatus.NewTimeProposed to 0,
         DisplayStatus.InProgress to 1,
+        DisplayStatus.OnTheWay to 1,
         DisplayStatus.Scheduled to 2,
         DisplayStatus.AwaitingConfirmation to 3,
     )
