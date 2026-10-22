@@ -48,7 +48,7 @@ service-scout/
 │   │   ├── migrations/        SQL migrations, applied in order
 │   │   └── seed.ts            Test accounts, categories and sample data
 │   ├── src/                   API source code (see §7)
-│   ├── uploads/               Uploaded repair photos (served at /uploads, not tracked in git)
+│   ├── uploads/               Uploaded photos: repair requests and job reports (served at /uploads, not tracked in git)
 │   └── test_*.js              Manual scripts used to reproduce bugs, not a test suite
 ├── packages/shared/           Placeholder shared TS package (only exports APP_NAME)
 ├── docs/
@@ -113,6 +113,8 @@ erDiagram
     Technician ||--o{ Booking : "assigned to"
     Booking ||--o| Review : "reviewed in"
     Booking ||--o{ Message : "chat"
+    Booking ||--o{ BookingEvent : "status history"
+    Booking ||--o{ JobPhoto : "report photos"
 
     User {
         uuid id
@@ -172,6 +174,10 @@ erDiagram
         BookingStatus status
         float totalPrice
         PaymentStatus paymentStatus
+        float techLatitude "live location while ON_THE_WAY"
+        float techLongitude
+        string[] completionWork "finish-job report"
+        string completionNote
     }
 ```
 
@@ -218,7 +224,15 @@ sequenceDiagram
         Note over API: Booking = CANCELLED (cancelledBy TECHNICIAN)<br/>Request back to PENDING<br/>(customer can pick someone else)
     end
 
-    T->>App: Arrives, taps Start job
+    T->>App: Taps I'm on the way
+    App->>API: PATCH /bookings/:id/on-the-way (+ first location)
+    Note over API: Booking = ON_THE_WAY
+    loop every 15 s while T5 is open
+        App->>API: PATCH /bookings/:id/location
+    end
+    C->>App: Watches the live map (polls every 10 s)
+    App->>API: GET /bookings/:id/location
+    T->>App: Taps I've arrived
     App->>API: PATCH /bookings/:id/start
     Note over API: Booking = IN_PROGRESS
     T->>App: Taps Mark complete
@@ -262,7 +276,10 @@ stateDiagram-v2
     PENDING_ACCEPTANCE --> CANCELLED: technician declines\nor customer/admin cancels
     RESCHEDULE_PROPOSED --> CANCELLED: customer/admin cancels
     SCHEDULED --> CANCELLED: admin cancels
-    SCHEDULED --> IN_PROGRESS: technician starts
+    SCHEDULED --> ON_THE_WAY: technician leaves
+    SCHEDULED --> IN_PROGRESS: technician starts (already there)
+    ON_THE_WAY --> IN_PROGRESS: technician arrives
+    ON_THE_WAY --> CANCELLED: admin cancels
     IN_PROGRESS --> COMPLETED: technician completes
     COMPLETED --> [*]
     CANCELLED --> [*]
@@ -291,6 +308,7 @@ Users never see raw enums. `ui/components/Status.kt` combines the request status
 | Awaiting confirmation | Latest booking `PENDING_ACCEPTANCE` |
 | New time proposed | Latest booking `RESCHEDULE_PROPOSED` |
 | Scheduled | Latest booking `SCHEDULED` |
+| On the way | Latest booking `ON_THE_WAY` |
 | In progress | Latest booking `IN_PROGRESS` |
 | Completed | Latest booking `COMPLETED` |
 | Declined by technician | Latest booking `CANCELLED` with `cancelledBy = TECHNICIAN` |
@@ -302,6 +320,8 @@ There is no `DECLINED` value in the database; `cancelledBy` tells the two kinds 
 While a request is open again (`PENDING`), C9 shows **Find another technician** and **Cancel request**, and the request stays in the Active tab of My requests.
 
 ---
+
+**Status history.** Every status change adds a `BookingEvent` (`BOOKED`, `ACCEPTED`, `DECLINED`, `TIME_PROPOSED`, `PROPOSAL_ACCEPTED`, `PROPOSAL_REJECTED`, `ON_THE_WAY`, `STARTED`, `COMPLETED`, `CANCELLED`). C9's timeline shows when each step happened. Bookings made before the history existed start with a `BOOKED` event dated when they were created.
 
 **Suspended accounts.** An admin can suspend a customer or technician for a set time (1 minute up to 5 years) or indefinitely. While suspended, `POST /auth/login` and every authenticated request answer `403 ACCOUNT_SUSPENDED`, so an open session is cut off right away. A timed suspension ends by itself once `suspendedUntil` passes, so no scheduled job is needed (`src/utils/suspension.ts`). The login screen shows the end date in the phone's time zone.
 
@@ -361,8 +381,11 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/accept` | technician | Accept |
 | PATCH | `/bookings/:id/decline` | technician | Decline (reopens the request) |
 | PATCH | `/bookings/:id/propose-time` | technician | Propose `proposedAt`. At most 3 times per booking |
-| PATCH | `/bookings/:id/start` | technician | Start a `SCHEDULED` job |
-| PATCH | `/bookings/:id/complete` | technician | Complete an `IN_PROGRESS` job |
+| PATCH | `/bookings/:id/on-the-way` | technician | `SCHEDULED` → `ON_THE_WAY`, with an optional first `latitude`/`longitude` |
+| PATCH | `/bookings/:id/location` | technician | Live location while `ON_THE_WAY` (`latitude`, `longitude`) |
+| GET | `/bookings/:id/location` | customer or technician of the booking | Status and the technician's last position |
+| PATCH | `/bookings/:id/start` | technician | Start a `SCHEDULED` or `ON_THE_WAY` job. Clears the live location |
+| PATCH | `/bookings/:id/complete` | technician | Complete an `IN_PROGRESS` job with an optional report: `work` (up to 10 items), `note` (max 500), `photos` (up to 6, `{ url, label: BEFORE \| AFTER }`) |
 | GET | `/technicians/:id` | logged in | Public profile of an approved technician (name only, no email or phone) |
 | GET | `/technicians/:id/reviews` | logged in | Reviews, newest first (`?page=1&limit=10`) |
 | GET | `/technician/profile` | technician | Own profile with services |
@@ -374,7 +397,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/admin/technicians` | admin | All technicians with services, prices, location flag and jobs done |
 | PATCH | `/admin/technicians/:id/verification` | admin | Set `PENDING`, `APPROVED` or `REJECTED` (anything but approved also forces offline) |
 | GET | `/admin/bookings` | admin | All bookings, newest scheduled first |
-| PATCH | `/admin/bookings/:id/cancel` | admin | Cancel a `PENDING_ACCEPTANCE`, `RESCHEDULE_PROPOSED` or `SCHEDULED` booking (reopens the request) |
+| PATCH | `/admin/bookings/:id/cancel` | admin | Cancel a `PENDING_ACCEPTANCE`, `RESCHEDULE_PROPOSED`, `SCHEDULED` or `ON_THE_WAY` booking (reopens the request) |
 | GET | `/admin/categories` | admin | Categories with the number of approved technicians offering each |
 | POST | `/admin/categories` | admin | Create a category (names are unique, case-insensitive → 409) |
 | PATCH | `/admin/categories/:id` | admin | Edit name, description, base price |
@@ -400,7 +423,7 @@ Mind the two prefixes: `/technicians/...` (plural) is the public, customer-facin
 
 ### Stack
 
-Kotlin, Jetpack Compose (Material 3), Hilt for dependency injection, Retrofit + kotlinx.serialization for the API, DataStore for the token, Coil for images, Play Services Location for GPS. `minSdk 24`, `targetSdk 34`. Because of `minSdk 24`, the code uses `java.text`/`Calendar` instead of `java.time`.
+Kotlin, Jetpack Compose (Material 3), Hilt for dependency injection, Retrofit + kotlinx.serialization for the API, DataStore for the token, Coil for images, Play Services Location for GPS, osmdroid for the OpenStreetMap live map (free, no API key). `minSdk 24`, `targetSdk 34`. Because of `minSdk 24`, the code uses `java.text`/`Calendar` instead of `java.time`.
 
 ### Architecture
 
@@ -557,6 +580,8 @@ These are verified against the current code. Most are backend work that the new 
 - **Completing a job doesn't update the request** (it stays `MATCHED`), and `RequestStatus.ACCEPTED` is never set.
 - **Earnings "this month"** uses the completed booking's `updatedAt`, so it is the month the job was completed, not the month it was scheduled.
 - **Start/complete have no time checks.** A technician can start a job days early.
+- **Live location only flows while the technician's Job screen (T5) is open.** There is no background location service, so a phone in a pocket with the app closed stops updating the customer's map. The map shows how old the last position is.
+- **Uploaded photos come back as `/uploads/...`.** The app turns them into full URLs with `mediaUrl()` (`data/remote/ApiUrls.kt`), next to `API_BASE_URL`.
 - **Only technicians who declined are skipped in matching.** After a customer cancel, that technician can still be suggested again, on purpose: the customer may just want another time.
 
 **Setup gotchas**

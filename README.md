@@ -46,6 +46,12 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 - **Filter & sort matches**: Sort by recommended, closest, lowest price or top rated, and filter by distance, price and rating.
 - **Edit profile**: Customers change their name, phone and password.
 
+### ✅ Field work (Figma v2, part 3)
+- **On the way**: The technician taps "I'm on the way" and their phone shares its location while the job screen is open.
+- **Live tracking**: The customer follows the technician on an OpenStreetMap map with a rough arrival time.
+- **Status history**: Each step of a booking shows when it happened.
+- **Finish-job report**: The technician lists what they did, adds a note and before/after photos; the customer sees it on the finished booking.
+
 ### ✅ Admin users & suspension (Figma v2, part 2)
 - **Users (AD7)**: Admins browse and search customers and technicians, and open a detail with stats and recent bookings.
 - **Timed suspension**: Suspend an account for 1 minute up to 30 days, a custom time, or indefinitely. It lifts itself when the time is up, or an admin lifts it early. Suspended users can't log in, and a suspended technician goes offline.
