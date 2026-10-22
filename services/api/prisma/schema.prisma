@@ -37,6 +37,13 @@ enum BookingStatus {
   CANCELLED
 }
 
+enum PaymentMethod {
+  QRIS
+  EWALLET
+  TRANSFER
+  CASH
+}
+
 enum ExtraChargeStatus {
   PENDING
   APPROVED
@@ -178,6 +185,19 @@ model Booking {
   events          BookingEvent[]
   photos          JobPhoto[]
   extraCharges    ExtraCharge[]
+  payment         Payment?
+}
+
+// Demo payment for a finished or stopped booking: no real money moves, it is PAID right away
+model Payment {
+  id        String        @id @default(uuid())
+  bookingId String        @unique
+  method    PaymentMethod
+  amount    Float         // the booking total at the time of paying
+  status    PaymentStatus @default(PAID)
+  paidAt    DateTime      @default(now())
+
+  booking   Booking       @relation(fields: [bookingId], references: [id])
 }
 
 // Parts or work added during the job. The customer approves or declines each one.
@@ -231,6 +251,8 @@ model Message {
 
   booking   Booking  @relation(fields: [bookingId], references: [id])
   sender    User     @relation(fields: [senderId], references: [id])
+
+  @@index([bookingId, createdAt])
 }
 
 model Review {

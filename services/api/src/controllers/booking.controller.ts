@@ -131,6 +131,13 @@ export class BookingController {
     } catch (error) { next(error); }
   }
 
+  static async pay(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await BookingService.pay(req.user.id, req.params.id, req.body.method);
+      res.json(result);
+    } catch (error) { next(error); }
+  }
+
   static async closeCheckVisit(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await BookingService.closeCheckVisit(req.user.id, req.params.id);

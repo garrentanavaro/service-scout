@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { BookingController } from '../controllers/booking.controller';
+import { ChatController } from '../controllers/chat.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
-import { cancelBookingSchema, completeSchema, createBookingSchema, extraChargeSchema, locationSchema, onTheWaySchema, proposeTimeSchema, reviewSchema } from '../validators/repairRequest.validator';
+import { cancelBookingSchema, completeSchema, createBookingSchema, extraChargeSchema, locationSchema, messageSchema, onTheWaySchema, paySchema, proposeTimeSchema, reviewSchema } from '../validators/repairRequest.validator';
 
 const router = Router();
 const validate = (schema: any) => (req: any, res: any, next: any) => {
@@ -19,6 +20,7 @@ router.patch('/:id/reject-proposal', authMiddleware, roleMiddleware(['CUSTOMER']
 router.post('/:id/review', authMiddleware, roleMiddleware(['CUSTOMER']), validate(reviewSchema), BookingController.createReview);
 router.patch('/:id/extra-charges/:chargeId/approve', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.approveExtraCharge);
 router.patch('/:id/extra-charges/:chargeId/decline', authMiddleware, roleMiddleware(['CUSTOMER']), BookingController.declineExtraCharge);
+router.post('/:id/pay', authMiddleware, roleMiddleware(['CUSTOMER']), validate(paySchema), BookingController.pay);
 
 // Technician actions
 router.patch('/:id/accept', authMiddleware, roleMiddleware(['TECHNICIAN']), BookingController.accept);
@@ -33,6 +35,9 @@ router.patch('/:id/close-check', authMiddleware, roleMiddleware(['TECHNICIAN']),
 
 // Shared
 router.get('/:id/location', authMiddleware, BookingController.getLocation);
+// Chat between the booking's customer and technician
+router.get('/:id/messages', authMiddleware, ChatController.list);
+router.post('/:id/messages', authMiddleware, validate(messageSchema), ChatController.send);
 router.get('/:id', authMiddleware, BookingController.getById);
 
 export default router;

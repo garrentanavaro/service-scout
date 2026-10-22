@@ -124,6 +124,7 @@ export class TechnicianService {
         events: { orderBy: { createdAt: 'asc' } },
         photos: { orderBy: { createdAt: 'asc' } },
         extraCharges: { orderBy: { createdAt: 'asc' } },
+        payment: true,
       }
     });
   }
@@ -140,6 +141,7 @@ export class TechnicianService {
         events: { orderBy: { createdAt: 'asc' } },
         photos: { orderBy: { createdAt: 'asc' } },
         extraCharges: { orderBy: { createdAt: 'asc' } },
+        payment: true,
       }
     });
 

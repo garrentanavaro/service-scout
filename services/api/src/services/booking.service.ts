@@ -15,6 +15,7 @@ export const bookingInclude = {
   events: { orderBy: { createdAt: 'asc' as const } },
   photos: { orderBy: { createdAt: 'asc' as const } },
   extraCharges: { orderBy: { createdAt: 'asc' as const } },
+  payment: true,
 };
 
 /** Customer total: the service plus approved extras, with the 5% fee on top. Rounded to whole rupiah. */
@@ -302,6 +303,30 @@ export class BookingService {
   }
 
   // CUSTOMER ACTIONS
+  /**
+   * Demo payment: once the job is completed (or stopped at the check), the customer picks a method
+   * and the booking is PAID right away for its current total. No real money moves.
+   */
+  static async pay(customerId: string, bookingId: string, method: 'QRIS' | 'EWALLET' | 'TRANSFER' | 'CASH') {
+    const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };
+    if (booking.customerId !== customerId) throw { code: 'FORBIDDEN', message: 'Not your booking' };
+    if (booking.status !== 'COMPLETED' && booking.status !== 'STOPPED') {
+      throw { code: 'BAD_REQUEST', message: 'You can pay once the job is done' };
+    }
+    if (booking.paymentStatus === 'PAID') throw { code: 'CONFLICT', message: 'This booking is already paid' };
+
+    return prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        paymentStatus: 'PAID',
+        payment: { create: { method, amount: booking.totalPrice } },
+        events: logEvent('PAID', 'CUSTOMER'),
+      },
+      include: bookingInclude,
+    });
+  }
+
   private static async pendingCharge(customerId: string, bookingId: string, chargeId: string) {
     const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { extraCharges: true } });
     if (!booking) throw { code: 'NOT_FOUND', message: 'Booking not found' };
