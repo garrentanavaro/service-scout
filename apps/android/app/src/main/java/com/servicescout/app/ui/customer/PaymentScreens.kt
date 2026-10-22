@@ -1,10 +1,17 @@
 package com.servicescout.app.ui.customer
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
 import com.servicescout.app.data.model.Booking
@@ -56,50 +65,103 @@ import com.servicescout.app.ui.components.SelectableOption
 import com.servicescout.app.ui.components.ToneChip
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.theme.AppColors
+import com.servicescout.app.ui.theme.AppShapes
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
 import com.servicescout.app.ui.util.Formatters
 
-/** Demo payment methods; names match the backend's PaymentMethod enum. */
+/** How the customer paid, as the server reports it from Midtrans's payment_type. */
 enum class PayMethod(@StringRes val label: Int, @StringRes val hint: Int, val icon: ImageVector) {
     QRIS(R.string.method_qris, R.string.method_qris_hint, Icons.Outlined.QrCode2),
     EWALLET(R.string.method_ewallet, R.string.method_ewallet_hint, Icons.Outlined.AccountBalanceWallet),
     TRANSFER(R.string.method_transfer, R.string.method_transfer_hint, Icons.Outlined.AccountBalance),
-    CASH(R.string.method_cash, R.string.method_cash_hint, Icons.Outlined.Payments),
+    CARD(R.string.method_card, R.string.method_card_hint, Icons.Outlined.CreditCard),
 }
 
+/** Label for a paid method; Midtrans methods we don't list (or older payments) show as "Midtrans". */
 @StringRes
-fun payMethodLabel(method: String): Int = PayMethod.entries.firstOrNull { it.name == method }?.label ?: R.string.method_qris
+fun payMethodLabel(method: String?): Int = PayMethod.entries.firstOrNull { it.name == method }?.label ?: R.string.method_midtrans
 
-/** C14 Choose method: four demo methods, then "Pay Rp …". No real money moves. */
+/** Opens the Midtrans payment page in a Custom Tab over the app (falls back to any browser). */
+fun openPaymentPage(context: Context, url: String) {
+    val uri = Uri.parse(url)
+    try {
+        CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, uri)
+    } catch (_: ActivityNotFoundException) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+            // No browser at all: nothing to open
+        }
+    }
+}
+
+/**
+ * C14 Pay: the total, then Midtrans's secure page where the customer picks QRIS, an e-wallet,
+ * a bank virtual account or a card. Nothing is charged in the app itself.
+ */
 @Composable
-fun PaymentMethodSheet(
+fun PaymentSheet(
     amount: Double,
     paying: Boolean,
     failed: Boolean,
-    onPay: (PayMethod) -> Unit,
+    onContinue: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var method by remember { mutableStateOf(PayMethod.QRIS) }
     ConfirmSheet(
         title = stringResource(R.string.pay_title),
         body = stringResource(R.string.pay_body),
-        confirmText = stringResource(R.string.pay_amount, Formatters.rupiah(amount)),
-        onConfirm = { onPay(method) },
+        confirmText = stringResource(R.string.pay_continue, Formatters.rupiah(amount)),
+        onConfirm = onContinue,
         onDismiss = onDismiss,
         loading = paying,
     ) {
-        ToneChip(stringResource(R.string.demo_payment), AppColors.Butter, Modifier.align(Alignment.CenterHorizontally))
-        Spacer(Modifier.height(14.dp))
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PayMethod.entries.forEach { m ->
-                SelectableOption(stringResource(m.label), stringResource(m.hint), method == m, { method = m }, icon = m.icon)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(AppColors.SurfaceSunken), contentAlignment = Alignment.Center) {
+                        Icon(m.icon, contentDescription = null, tint = AppColors.InkPrimary, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(stringResource(m.label), style = AppType.RowTitle, color = AppColors.InkPrimary)
+                        Text(stringResource(m.hint), style = AppType.BodyMuted)
+                    }
+                }
             }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Lock, contentDescription = null, tint = AppColors.InkSecondary, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.pay_secured), style = AppType.Micro.copy(fontSize = 12.sp), color = AppColors.InkSecondary)
         }
         if (failed) {
             Spacer(Modifier.height(10.dp))
             Text(stringResource(R.string.pay_failed), style = AppType.Label, color = AppColors.Ember[0])
         }
+    }
+}
+
+/** While the Midtrans page is open (or was left open): reopen it, or check the status now. */
+@Composable
+fun WaitingPaymentCard(sandbox: Boolean, onOpenPage: () -> Unit, onCheck: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(AppShapes.CardXL)
+            .background(AppColors.Primary.copy(alpha = 0.10f))
+            .padding(AppSpacing.HeroPadding),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.pay_waiting_title), style = AppType.RowTitle.copy(fontSize = 17.sp), color = AppColors.InkPrimary, modifier = Modifier.weight(1f))
+            if (sandbox) ToneChip(stringResource(R.string.pay_test_mode), AppColors.Butter)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(R.string.pay_waiting_body), style = AppType.BodyMuted)
+        Spacer(Modifier.height(14.dp))
+        PillButton(stringResource(R.string.pay_open_page), onOpenPage, Modifier.fillMaxWidth(), size = ButtonSize.Small)
+        PillButton(stringResource(R.string.pay_check_status), onCheck, Modifier.fillMaxWidth(), kind = ButtonKind.Text, size = ButtonSize.Small)
     }
 }
 
@@ -146,7 +208,7 @@ private fun PaymentSuccessContent(booking: Booking, technicianName: String?, onB
             Spacer(Modifier.height(6.dp))
             Text(Formatters.rupiah(payment.amount), style = AppType.ScoreXL, color = AppColors.HeroInk)
             Spacer(Modifier.height(10.dp))
-            ToneChip(stringResource(R.string.demo_payment), AppColors.Butter)
+            ToneChip(stringResource(if (payment.provider == "DEMO") R.string.demo_payment else R.string.paid_via_midtrans), if (payment.provider == "DEMO") AppColors.Butter else AppColors.Mint[1])
             Spacer(Modifier.height(14.dp))
             Text(
                 if (checkFee) stringResource(R.string.paid_check_body)
@@ -159,7 +221,8 @@ private fun PaymentSuccessContent(booking: Booking, technicianName: String?, onB
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     technicianName?.let { PriceRow(stringResource(R.string.paid_to), it) }
                     PriceRow(stringResource(R.string.paid_method), stringResource(payMethodLabel(payment.method)))
-                    PriceRow(stringResource(R.string.paid_on), Formatters.dateTime(payment.paidAt))
+                    payment.paidAt?.let { PriceRow(stringResource(R.string.paid_on), Formatters.dateTime(it)) }
+                    if (payment.orderId.isNotBlank()) PriceRow(stringResource(R.string.paid_order), payment.orderId)
                     HorizontalDivider(color = AppColors.Hairline)
                     PriceRow(stringResource(if (checkFee) R.string.check_fee_total else R.string.price_total), Formatters.rupiah(payment.amount), bold = true)
                 }

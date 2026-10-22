@@ -56,6 +56,8 @@ import com.servicescout.app.ui.components.hasJobReport
 import com.servicescout.app.ui.util.distanceKmOrNull
 import java.util.Date
 import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import com.servicescout.app.data.model.MAX_TIME_PROPOSALS
@@ -115,6 +117,9 @@ fun RepairRequestDetailScreen(
     var confirm by remember { mutableStateOf<PendingConfirm?>(null) }
     var reviewing by remember { mutableStateOf(false) }
     var paying by remember { mutableStateOf(false) }
+    // Set once a Midtrans page was opened from here, so a confirmed payment moves on to Success
+    var watchingPayment by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val toastState = rememberToastState()
     val thanksText = stringResource(R.string.review_thanks)
     val first = firstName(state.request?.technicianName)
@@ -123,6 +128,22 @@ fun RepairRequestDetailScreen(
     val answerFailedText = stringResource(R.string.extra_answer_failed)
 
     LaunchedEffect(requestId) { viewModel.load(requestId) }
+
+    // Midtrans: while a payment page is open, check back when the app returns and every PAYMENT_POLL_MS
+    val pendingPage = state.request?.latestBooking?.takeIf { it.paymentStatus != "PAID" }?.payment?.takeIf { it.status == "PENDING" && it.redirectUrl != null }
+    val pendingBookingId = pendingPage?.let { state.request?.latestBooking?.id }
+    val goToSuccess = { watchingPayment = false; onPaid(requestId) }
+    LifecycleResumeEffect(pendingBookingId) {
+        pendingBookingId?.let { viewModel.refreshPayment(it, requestId) { if (watchingPayment) goToSuccess() } }
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(pendingBookingId) {
+        if (pendingBookingId == null) return@LaunchedEffect
+        while (isActive) {
+            delay(PAYMENT_POLL_MS)
+            viewModel.refreshPayment(pendingBookingId, requestId) { if (watchingPayment) goToSuccess() }
+        }
+    }
 
     // While the job is on, check for extra charges the technician sends (one poll every LIVE_POLL_MS)
     val inProgressBookingId = state.request?.latestBooking?.takeIf { it.status == "IN_PROGRESS" }?.id
@@ -173,6 +194,9 @@ fun RepairRequestDetailScreen(
                     onDeclineExtra = { charge, bookingId -> if (charge.required) confirm = PendingConfirm.DeclineExtra else answer(false, charge, bookingId) },
                     onBookAgain = { onBookAgain(request.category) },
                     onChat = { bookingId -> onOpenChat(bookingId, request.technicianName.orEmpty()) },
+                    paymentSandbox = state.paymentSandbox,
+                    onOpenPaymentPage = { url -> watchingPayment = true; openPaymentPage(context, url) },
+                    onCheckPayment = { bookingId -> viewModel.refreshPayment(bookingId, request.id) { goToSuccess() } },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -242,11 +266,17 @@ fun RepairRequestDetailScreen(
     }
 
     if (paying && request != null && booking != null) {
-        PaymentMethodSheet(
+        PaymentSheet(
             amount = booking.totalPrice,
             paying = state.isPaying,
             failed = state.payFailed,
-            onPay = { method -> viewModel.pay(booking.id, method.name, request.id) { paying = false; onPaid(request.id) } },
+            onContinue = {
+                viewModel.startPayment(booking.id, request.id) { url ->
+                    paying = false
+                    watchingPayment = true
+                    openPaymentPage(context, url)
+                }
+            },
             onDismiss = { if (!state.isPaying) paying = false },
         )
     }
@@ -344,6 +374,9 @@ private fun ReviewSheet(
 }
 
 private const val REVIEW_MAX_CHARS = 500
+
+/** How often C9 asks for the Midtrans status while a payment page is open. */
+private const val PAYMENT_POLL_MS = 5_000L
 
 /** C9 Decline extra charge: declining a required part stops the job, and the customer pays the check fee instead. */
 @Composable
@@ -469,6 +502,9 @@ private fun BookingDetailContent(
     onDeclineExtra: (ExtraCharge, String) -> Unit = { _, _ -> },
     onBookAgain: () -> Unit = {},
     onChat: (bookingId: String) -> Unit = {},
+    paymentSandbox: Boolean = true,
+    onOpenPaymentPage: (url: String) -> Unit = {},
+    onCheckPayment: (bookingId: String) -> Unit = {},
 ) {
     val status = requestStatusOf(request)
     val booking = request.latestBooking
@@ -595,6 +631,16 @@ private fun BookingDetailContent(
             )
         }
 
+        // A Midtrans payment page is open (or was left open): reopen it or check now
+        val openPayment = booking?.takeIf { it.paymentStatus != "PAID" }?.payment?.takeIf { it.status == "PENDING" && it.redirectUrl != null }
+        if (booking != null && openPayment?.redirectUrl != null) {
+            WaitingPaymentCard(
+                sandbox = paymentSandbox,
+                onOpenPage = { onOpenPaymentPage(openPayment.redirectUrl) },
+                onCheck = { onCheckPayment(booking.id) },
+            )
+        }
+
         // Stopped at the check: offer to book the repair again (C9 Job stopped)
         if (status == DisplayStatus.JobStopped) {
             FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, horizontalAlignment = Alignment.Start) {
@@ -669,10 +715,17 @@ private fun BookingDetailContent(
                 }
                 val payment = booking.payment
                 Text(
-                    if (payment != null) stringResource(R.string.paid_with, stringResource(payMethodLabel(payment.method)), Formatters.dateTime(payment.paidAt))
-                    else stringResource(R.string.pay_after_job),
+                    when (payment?.status) {
+                        "PAID" -> stringResource(R.string.paid_with, stringResource(payMethodLabel(payment.method)), payment.paidAt?.let { Formatters.dateTime(it) }.orEmpty())
+                        "FAILED" -> stringResource(R.string.pay_last_failed)
+                        else -> stringResource(R.string.pay_after_job)
+                    },
                     style = AppType.Micro.copy(fontSize = 12.sp),
-                    color = if (payment != null) AppColors.Mint[0] else AppColors.InkSecondary,
+                    color = when (payment?.status) {
+                        "PAID" -> AppColors.Mint[0]
+                        "FAILED" -> AppColors.Ember[0]
+                        else -> AppColors.InkSecondary
+                    },
                 )
             }
         }

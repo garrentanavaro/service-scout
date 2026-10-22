@@ -52,7 +52,10 @@ interface BookingApi {
     suspend fun getLocation(@Path("id") id: String): LiveLocation
 
     @POST("bookings/{id}/pay")
-    suspend fun pay(@Path("id") id: String, @Body body: PayRequest): Booking
+    suspend fun startPayment(@Path("id") id: String): PaymentSession
+
+    @POST("bookings/{id}/pay/refresh")
+    suspend fun refreshPayment(@Path("id") id: String): Booking
 
     @PATCH("bookings/{id}/extra-charges/{chargeId}/approve")
     suspend fun approveExtraCharge(@Path("id") id: String, @Path("chargeId") chargeId: String): Booking

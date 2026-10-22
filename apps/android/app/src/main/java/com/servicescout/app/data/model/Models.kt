@@ -291,12 +291,25 @@ data class ExtraCharge(
     val decidedAt: String? = null,
 )
 
-/** Demo payment for a finished or stopped booking; [method] is QRIS, EWALLET, TRANSFER or CASH. */
+/**
+ * Payment for a finished or stopped booking, through Midtrans. [status] is PENDING (page open), PAID or FAILED;
+ * [method] (QRIS, EWALLET, TRANSFER, CARD, OTHER) is known once paid. [provider] is DEMO for older in-app payments.
+ */
 @Serializable
-data class Payment(val id: String, val method: String, val amount: Double, val status: String, val paidAt: String)
+data class Payment(
+    val id: String,
+    val orderId: String = "",
+    val provider: String = "MIDTRANS",
+    val method: String? = null,
+    val amount: Double,
+    val status: String,
+    val redirectUrl: String? = null,
+    val paidAt: String? = null,
+)
 
+/** POST /bookings/:id/pay: the Midtrans payment page to open. [sandbox] = test money only. */
 @Serializable
-data class PayRequest(val method: String)
+data class PaymentSession(val orderId: String, val redirectUrl: String? = null, val sandbox: Boolean = true)
 
 /** One chat message; [mine] is true when the signed-in user sent it. */
 @Serializable

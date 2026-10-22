@@ -20,8 +20,11 @@ data class RepairRequestDetailState(
     val liveLocation: LiveLocation? = null,
     /** An Approve / Decline on an extra charge is on its way. */
     val isAnswering: Boolean = false,
+    /** Starting the Midtrans payment (getting the page). */
     val isPaying: Boolean = false,
     val payFailed: Boolean = false,
+    /** From the last payment start: Midtrans Sandbox (test money) or production. */
+    val paymentSandbox: Boolean = true,
 )
 
 @HiltViewModel
@@ -82,17 +85,31 @@ class RepairRequestDetailViewModel @Inject constructor(
         }
     }
 
-    /** Demo payment; [onPaid] runs once the booking is PAID so the screen can show Success. */
-    fun pay(bookingId: String, method: String, requestId: String, onPaid: () -> Unit) {
+    /** Gets the Midtrans payment page; [onPage] opens it. The booking turns PAID later, when Midtrans confirms. */
+    fun startPayment(bookingId: String, requestId: String, onPage: (String) -> Unit) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isPaying = true, payFailed = false)
             try {
-                repository.pay(bookingId, method)
+                val session = repository.startPayment(bookingId)
                 val refreshed = runCatching { repository.getRepairRequest(requestId) }.getOrNull()
-                _state.value = _state.value.copy(request = refreshed ?: _state.value.request, isPaying = false)
-                onPaid()
+                _state.value = _state.value.copy(request = refreshed ?: _state.value.request, isPaying = false, paymentSandbox = session.sandbox)
+                session.redirectUrl?.let(onPage)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(isPaying = false, payFailed = true)
+            }
+        }
+    }
+
+    /** One check with Midtrans (through the server); [onPaid] runs if the booking is now PAID. */
+    fun refreshPayment(bookingId: String, requestId: String, onPaid: () -> Unit = {}) {
+        viewModelScope.launch {
+            val booking = runCatching { repository.refreshPayment(bookingId) }.getOrNull() ?: return@launch
+            if (booking.paymentStatus == "PAID") {
+                val refreshed = runCatching { repository.getRepairRequest(requestId) }.getOrNull()
+                if (refreshed != null) _state.value = _state.value.copy(request = refreshed)
+                onPaid()
+            } else if (booking.payment?.status != _state.value.request?.latestBooking?.payment?.status) {
+                refresh(requestId)
             }
         }
     }

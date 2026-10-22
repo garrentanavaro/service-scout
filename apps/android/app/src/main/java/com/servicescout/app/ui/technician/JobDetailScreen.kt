@@ -391,7 +391,7 @@ private fun JobDetailContent(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(job.repairRequest.category.name, style = AppType.RowTitle, color = AppColors.InkPrimary)
-                    val paid = job.payment?.let { stringResource(R.string.job_paid, stringResource(payMethodLabel(it.method))) }
+                    val paid = job.payment?.takeIf { it.status == "PAID" }?.let { stringResource(R.string.job_paid, stringResource(payMethodLabel(it.method))) }
                         ?: stringResource(R.string.job_unpaid).takeIf { job.status == "COMPLETED" || job.status == "STOPPED" }
                     Text(
                         listOfNotNull(stringResource(R.string.total_amount, Formatters.rupiah(job.totalPrice)), paid).joinToString(" · "),

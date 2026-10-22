@@ -21,10 +21,18 @@
             android:name=".MainActivity"
             android:exported="true"
             android:theme="@style/Theme.ServiceScout"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Midtrans finish redirect: closes the payment page and returns to the booking, which then checks the status -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="servicescout" android:host="payment" />
             </intent-filter>
         </activity>
     </application>

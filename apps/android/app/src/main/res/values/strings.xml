@@ -669,20 +669,31 @@
     <string name="line_job_check_closed">Closed as a check visit. %1$s added to your earnings.</string>
     <string name="check_visit">Check visit</string>
 
-    <!-- Demo payment (C14) -->
+    <!-- Payment through Midtrans (C14) -->
     <string name="pay_amount">Pay %1$s</string>
-    <string name="pay_title">Choose how to pay</string>
-    <string name="pay_body">This is a demo payment. No real money moves.</string>
+    <string name="pay_title">Pay with Midtrans</string>
+    <string name="pay_body">You pick how to pay on Midtrans’s secure page. The booking updates as soon as Midtrans confirms.</string>
+    <string name="pay_continue">Continue to pay %1$s</string>
+    <string name="pay_secured">Secured by Midtrans</string>
+    <string name="pay_waiting_title">Finish paying on Midtrans</string>
+    <string name="pay_waiting_body">This screen updates by itself once Midtrans confirms the payment.</string>
+    <string name="pay_test_mode">Test mode</string>
+    <string name="pay_open_page">Open payment page</string>
+    <string name="pay_check_status">I’ve paid, check now</string>
+    <string name="pay_last_failed">The last payment didn’t go through. You can try again.</string>
+    <string name="paid_via_midtrans">Paid via Midtrans</string>
+    <string name="paid_order">Order ID</string>
+    <string name="method_card">Card</string>
+    <string name="method_card_hint">Visa, Mastercard or JCB</string>
+    <string name="method_midtrans">Midtrans</string>
     <string name="demo_payment">Demo payment</string>
     <string name="method_qris">QRIS</string>
     <string name="method_qris_hint">Scan with any banking or e-wallet app</string>
     <string name="method_ewallet">E-wallet</string>
-    <string name="method_ewallet_hint">GoPay, OVO, DANA or ShopeePay</string>
+    <string name="method_ewallet_hint">GoPay, ShopeePay and more</string>
     <string name="method_transfer">Bank transfer</string>
-    <string name="method_transfer_hint">Virtual account at any bank</string>
-    <string name="method_cash">Cash</string>
-    <string name="method_cash_hint">Pay the technician in person</string>
-    <string name="pay_failed">Payment didn’t go through. Try again.</string>
+    <string name="method_transfer_hint">Virtual account at BCA, BNI, BRI, Mandiri and more</string>
+    <string name="pay_failed">Couldn’t open the payment page. Try again.</string>
     <string name="paid_title">Payment received</string>
     <string name="paid_body">Thanks! Your payment to %1$s is done. You can rate the job from the booking.</string>
     <string name="paid_check_body">You paid the visit &amp; check fee. Book again whenever you’re ready to fix it.</string>
@@ -691,7 +702,7 @@
     <string name="paid_on">Paid on</string>
     <string name="check_fee_total">Check fee total</string>
     <string name="paid_with">Paid with %1$s · %2$s</string>
-    <string name="pay_after_job">You pay in the app once the job is done (demo payment).</string>
+    <string name="pay_after_job">You pay in the app once the job is done.</string>
     <string name="back_to_booking">Back to booking</string>
     <string name="job_paid">Paid · %1$s</string>
     <string name="job_unpaid">Not paid yet</string>

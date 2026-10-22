@@ -68,6 +68,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.8.2")
+    // Custom Tabs: opens the Midtrans payment page in the browser, on top of the app
+    implementation("androidx.browser:browser:1.8.0")
     
     // Navigation Compose
     implementation("androidx.navigation:navigation-compose:2.7.7")

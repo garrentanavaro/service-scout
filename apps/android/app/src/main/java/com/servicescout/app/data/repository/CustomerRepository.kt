@@ -46,8 +46,11 @@ class CustomerRepository @Inject constructor(
 
     suspend fun getLiveLocation(bookingId: String): LiveLocation = bookingApi.getLocation(bookingId)
 
-    /** Demo payment: the booking is PAID right away. */
-    suspend fun pay(bookingId: String, method: String): Booking = bookingApi.pay(bookingId, PayRequest(method))
+    /** Starts (or reopens) the Midtrans payment and returns the page to open. */
+    suspend fun startPayment(bookingId: String): PaymentSession = bookingApi.startPayment(bookingId)
+
+    /** Asks the server to check the payment with Midtrans; returns the booking with the latest status. */
+    suspend fun refreshPayment(bookingId: String): Booking = bookingApi.refreshPayment(bookingId)
 
     suspend fun answerExtraCharge(bookingId: String, chargeId: String, approve: Boolean): Booking =
         if (approve) bookingApi.approveExtraCharge(bookingId, chargeId) else bookingApi.declineExtraCharge(bookingId, chargeId)
