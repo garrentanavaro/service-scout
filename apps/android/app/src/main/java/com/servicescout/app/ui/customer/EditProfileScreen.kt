@@ -1,5 +1,11 @@
 package com.servicescout.app.ui.customer
 
+import com.servicescout.app.ui.theme.AppShapes
+import com.servicescout.app.ui.profile.ProfilePhotoEditor
+import com.servicescout.app.data.repository.AddressRepository
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.Place
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +73,8 @@ import javax.inject.Inject
 
 data class EditProfileState(
     val user: UserDto? = null,
+    /** Labels of the saved addresses for the row's subtitle ("Home, Office"). */
+    val addressLabels: List<String> = emptyList(),
     val isLoading: Boolean = false,
     val loadFailed: Boolean = false,
     val isSaving: Boolean = false,
@@ -76,19 +84,31 @@ data class EditProfileState(
 @HiltViewModel
 class EditProfileViewModel @Inject constructor(
     private val repository: AuthRepository,
+    private val addresses: AddressRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditProfileState())
     val state: StateFlow<EditProfileState> = _state
 
     fun load() {
         viewModelScope.launch {
-            _state.value = EditProfileState(isLoading = true)
+            _state.value = EditProfileState(isLoading = true, addressLabels = _state.value.addressLabels)
             _state.value = try {
-                EditProfileState(user = repository.getMe().user)
+                _state.value.copy(user = repository.getMe().user, isLoading = false)
             } catch (e: Exception) {
-                EditProfileState(loadFailed = true)
+                _state.value.copy(isLoading = false, loadFailed = true)
             }
         }
+    }
+
+    /** Refreshes the "Home, Office" subtitle, e.g. after coming back from Saved addresses. */
+    fun loadAddresses() {
+        viewModelScope.launch {
+            runCatching { addresses.list() }.onSuccess { list -> _state.value = _state.value.copy(addressLabels = list.map { it.label }) }
+        }
+    }
+
+    fun photoChanged(url: String?) {
+        _state.value.user?.let { _state.value = _state.value.copy(user = it.copy(avatarUrl = url)) }
     }
 
     fun save(name: String, phone: String, onSaved: () -> Unit) {
@@ -119,9 +139,9 @@ class EditProfileViewModel @Inject constructor(
     }
 }
 
-/** C11 Edit profile: name and phone. Email is the login id, so it's read-only here. */
+/** C11 Edit profile: photo, name and phone (email is the login id, so it's read-only), password and saved addresses. */
 @Composable
-fun EditProfileScreen(onBack: () -> Unit) {
+fun EditProfileScreen(onBack: () -> Unit, onSavedAddresses: () -> Unit = {}) {
     val viewModel: EditProfileViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val toastState = rememberToastState()
@@ -130,6 +150,11 @@ fun EditProfileScreen(onBack: () -> Unit) {
     var changingPassword by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { viewModel.load() }
+    LifecycleResumeEffect(Unit) {
+        viewModel.loadAddresses()
+        onPauseOrDispose { }
+    }
+    val photoSavedText = stringResource(R.string.photo_saved)
 
     Box(Modifier.fillMaxSize().canvasBackground()) {
         Column(Modifier.fillMaxSize()) {
@@ -144,6 +169,10 @@ fun EditProfileScreen(onBack: () -> Unit) {
                     saveError = state.saveError,
                     onSave = { name, phone -> viewModel.save(name, phone) { toastState.show(savedText, ToastTone.Primary) } },
                     onChangePassword = { changingPassword = true },
+                    addressLabels = state.addressLabels,
+                    onSavedAddresses = onSavedAddresses,
+                    onPhotoChanged = { viewModel.photoChanged(it); toastState.show(photoSavedText, ToastTone.Primary) },
+                    onPhotoError = { toastState.show(it) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -176,6 +205,12 @@ private fun EditProfileForm(
     onSave: (name: String, phone: String) -> Unit,
     onChangePassword: () -> Unit,
     modifier: Modifier = Modifier,
+    addressLabels: List<String> = emptyList(),
+    onSavedAddresses: () -> Unit = {},
+    onPhotoChanged: (String?) -> Unit = {},
+    onPhotoError: (String) -> Unit = {},
+    /** Slot so previews can leave out the Hilt-backed photo editor. */
+    photo: @Composable (name: String) -> Unit = { shown -> ProfilePhotoEditor(shown, user.avatarUrl, onPhotoChanged, onPhotoError) },
 ) {
     var name by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var phone by rememberSaveable(user.id) { mutableStateOf(user.phone.orEmpty()) }
@@ -191,9 +226,7 @@ private fun EditProfileForm(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap),
         ) {
             Spacer(Modifier.height(4.dp))
-            FloatingCard(Modifier.fillMaxWidth()) {
-                AvatarSphere(name.ifBlank { user.name }, size = 72.dp)
-            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { photo(name.ifBlank { user.name }) }
             FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 InputField(
                     name, { name = it },
@@ -217,16 +250,14 @@ private fun EditProfileForm(
                     trailing = { Icon(Icons.Outlined.Lock, null, tint = AppColors.InkTertiary, modifier = Modifier.size(18.dp)) },
                 )
             }
-            FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-                Row(
-                    Modifier.fillMaxWidth().clickable(onClick = onChangePassword).padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Outlined.Lock, null, tint = AppColors.InkPrimary, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Text(stringResource(R.string.change_password), style = AppType.Body.copy(fontSize = 16.sp), color = AppColors.InkPrimary, modifier = Modifier.weight(1f))
-                    Text("›", style = AppType.Label, color = AppColors.InkTertiary)
-                }
+            FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, contentPadding = AppSpacing.CardPadding - AppSpacing.RowVertical) {
+                SettingsRow(Icons.Outlined.Lock, stringResource(R.string.change_password), null, onChangePassword)
+                SettingsRow(
+                    Icons.Outlined.Place,
+                    stringResource(R.string.saved_addresses),
+                    addressLabels.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: stringResource(R.string.saved_addresses_none),
+                    onSavedAddresses,
+                )
             }
             if (saveError != null) {
                 Text(saveError, style = AppType.Label, color = AppColors.Ember[0], modifier = Modifier.fillMaxWidth())
@@ -240,6 +271,23 @@ private fun EditProfileForm(
             enabled = changed && valid,
             loading = saving,
         )
+    }
+}
+
+/** A row of the second card: icon, title, optional subtitle, chevron (Figma C11 Edit profile). */
+@Composable
+private fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(AppShapes.Card).clickable(onClick = onClick).padding(horizontal = AppSpacing.RowVertical, vertical = AppSpacing.RowVertical),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = AppColors.InkPrimary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = AppType.RowTitle, color = AppColors.InkPrimary)
+            subtitle?.let { Text(it, style = AppType.BodyMuted, maxLines = 1) }
+        }
+        Text("›", style = AppType.Label, color = AppColors.InkTertiary)
     }
 }
 

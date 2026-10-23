@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.android.gms.location.LocationServices
 import com.servicescout.app.R
+import com.servicescout.app.ui.location.LocationPicker
+import com.servicescout.app.ui.location.PickedLocation
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.ui.components.CategorySphere
 import com.servicescout.app.ui.components.CircleIconButton

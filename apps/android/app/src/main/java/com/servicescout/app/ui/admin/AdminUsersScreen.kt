@@ -149,7 +149,7 @@ private fun UserRow(user: AdminUser, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = AppSpacing.RowVertical),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AvatarSphere(user.name, size = 40.dp)
+        AvatarSphere(user.name, size = 40.dp, photoUrl = user.avatarUrl)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(user.name, style = AppType.RowTitle.copy(fontSize = 17.sp), color = AppColors.InkPrimary, maxLines = 1)
@@ -274,7 +274,7 @@ private fun UserDetailContent(user: AdminUserDetail, modifier: Modifier = Modifi
     ) {
         Spacer(Modifier.height(4.dp))
         FloatingCard(Modifier.fillMaxWidth()) {
-            AvatarSphere(user.name, size = 72.dp)
+            AvatarSphere(user.name, size = 72.dp, photoUrl = user.avatarUrl)
             Spacer(Modifier.height(10.dp))
             Text(user.name, style = AppType.SerifName, color = AppColors.InkPrimary)
             Spacer(Modifier.height(4.dp))

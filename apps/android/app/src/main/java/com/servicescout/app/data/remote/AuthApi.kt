@@ -8,7 +8,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 
 @Serializable
-data class UserDto(val id: String, val email: String, val name: String, val role: String, val phone: String? = null)
+data class UserDto(val id: String, val email: String, val name: String, val role: String, val phone: String? = null, val avatarUrl: String? = null)
 
 @Serializable
 data class AuthResponse(val token: String, val user: UserDto)
@@ -21,6 +21,10 @@ data class LoginRequest(val emailOrPhone: String, val password: String)
 
 @Serializable
 data class MeResponse(val user: UserDto)
+
+/** Sets the profile photo, or removes it with null (always sent, so null reaches the API). */
+@Serializable
+data class UpdatePhotoRequest(val avatarUrl: String?)
 
 @Serializable
 data class UpdateMeRequest(val name: String? = null, val phone: String? = null)
@@ -60,6 +64,9 @@ interface AuthApi {
 
     @PATCH("auth/me")
     suspend fun updateMe(@Body request: UpdateMeRequest): MeResponse
+
+    @PATCH("auth/me")
+    suspend fun updatePhoto(@Body request: UpdatePhotoRequest): MeResponse
 
     @PATCH("auth/password")
     suspend fun changePassword(@Body request: ChangePasswordRequest): Response<Unit>

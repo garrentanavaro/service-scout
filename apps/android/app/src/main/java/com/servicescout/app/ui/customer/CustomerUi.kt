@@ -70,6 +70,7 @@ fun firstName(name: String?): String = name?.trim()?.split(" ")?.firstOrNull().o
 val RepairRequest.latestBooking: Booking? get() = bookings?.firstOrNull()
 
 val RepairRequest.technicianName: String? get() = latestBooking?.technician?.user?.name
+val RepairRequest.technicianPhoto: String? get() = latestBooking?.technician?.user?.avatarUrl
 
 /** Title used across C1/C8/C9 ("AC repair"). Requests have no title field of their own. */
 @Composable

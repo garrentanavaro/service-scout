@@ -168,7 +168,7 @@ private fun Header() {
 private fun SavedTechnicianCard(tech: SavedTechnician, onOpen: () -> Unit, onBook: () -> Unit, onRemove: () -> Unit) {
     FloatingCard(Modifier.fillMaxWidth(), onClick = onOpen, horizontalAlignment = Alignment.Start) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AvatarSphere(tech.name, size = 48.dp)
+            AvatarSphere(tech.name, size = 48.dp, photoUrl = tech.avatarUrl)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 if (tech.isCertified) {

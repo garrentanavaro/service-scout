@@ -76,7 +76,7 @@ fun IncomingRequestCard(
     enabled: Boolean = true,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        AvatarSphere(booking.customer.name, size = 40.dp)
+        AvatarSphere(booking.customer.name, size = 40.dp, photoUrl = booking.customer.avatarUrl)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(

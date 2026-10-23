@@ -1,6 +1,9 @@
 package com.servicescout.app.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import com.servicescout.app.data.remote.mediaUrl
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -286,7 +289,7 @@ fun CategorySphere(
 
 /** Initials on a slate gradient (the data has no photos). Sizes 40 / 48 / 72. [Figma 8:324] */
 @Composable
-fun AvatarSphere(name: String, modifier: Modifier = Modifier, size: Dp = 48.dp) {
+fun AvatarSphere(name: String, modifier: Modifier = Modifier, size: Dp = 48.dp, photoUrl: String? = null) {
     val style: TextStyle = when {
         size >= 72.dp -> AppType.SerifName.copy(fontSize = 26.sp)
         size >= 48.dp -> AppType.Title
@@ -301,6 +304,10 @@ fun AvatarSphere(name: String, modifier: Modifier = Modifier, size: Dp = 48.dp) 
         contentAlignment = Alignment.Center,
     ) {
         Text(Formatters.initials(name), style = style, color = AppColors.White, maxLines = 1)
+        // The initials stay underneath while the photo loads, and if it fails
+        mediaUrl(photoUrl)?.let { url ->
+            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+        }
     }
 }
 

@@ -177,7 +177,11 @@ fun ServiceScoutNavGraph() {
         }
 
         composable(CustomerRoutes.EDIT_PROFILE) {
-            EditProfileScreen(onBack = { navController.popBackStack() })
+            EditProfileScreen(onBack = { navController.popBackStack() }, onSavedAddresses = { navController.navigate(CustomerRoutes.SAVED_ADDRESSES) })
+        }
+
+        composable(CustomerRoutes.SAVED_ADDRESSES) {
+            SavedAddressesScreen(onBack = { navController.popBackStack() })
         }
 
         composable(CustomerRoutes.PLANS) {

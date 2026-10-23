@@ -246,7 +246,7 @@ private fun ScoutTipCard(hero: Pair<RepairRequest, DisplayStatus>?, modifier: Mo
         if (techName != null && hero.second != DisplayStatus.AwaitingConfirmation) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AvatarSphere(techName, size = 40.dp)
+                AvatarSphere(techName, size = 40.dp, photoUrl = hero.first.technicianPhoto)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     techName,

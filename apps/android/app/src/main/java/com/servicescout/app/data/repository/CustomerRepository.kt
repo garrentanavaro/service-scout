@@ -26,8 +26,8 @@ class CustomerRepository @Inject constructor(
 
     suspend fun getRepairRequest(id: String): RepairRequest = repairRequestApi.getRepairRequest(id)
 
-    suspend fun getMatches(requestId: String): List<TechnicianMatch> =
-        repairRequestApi.getMatches(requestId)
+    suspend fun getMatches(requestId: String, radiusKm: Int? = null): List<TechnicianMatch> =
+        repairRequestApi.getMatches(requestId, radiusKm)
 
     suspend fun cancelRequest(id: String): RepairRequest = repairRequestApi.cancelRequest(id)
 
@@ -70,4 +70,7 @@ class CustomerRepository @Inject constructor(
         (if (saved) technicianApi.saveFavorite(technicianId) else technicianApi.removeFavorite(technicianId)).isFavorite
 
     suspend fun uploadPhoto(context: Context, uri: Uri): String = uploadApi.uploadImage(context, uri)
+
+    /** A profile photo: cropped square and made small before uploading. */
+    suspend fun uploadAvatar(context: Context, uri: Uri): String = uploadApi.uploadSquareImage(context, uri)
 }

@@ -195,7 +195,7 @@ private fun RequestCard(
     if (booking != null && techName != null) {
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AvatarSphere(techName, size = 40.dp)
+            AvatarSphere(techName, size = 40.dp, photoUrl = req.technicianPhoto)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(techName, style = AppType.RowTitle.copy(fontSize = 15.sp), color = AppColors.InkPrimary)

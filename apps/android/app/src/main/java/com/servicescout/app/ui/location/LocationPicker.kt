@@ -1,6 +1,14 @@
-package com.servicescout.app.ui.customer
+package com.servicescout.app.ui.location
 
 import android.Manifest
+import com.servicescout.app.ui.components.FilterPill
+import com.servicescout.app.data.repository.AddressRepository
+import com.servicescout.app.data.remote.SavedAddress
+import com.servicescout.app.data.remote.SaveAddressRequest
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.foundation.horizontalScroll
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -96,8 +104,27 @@ import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import javax.inject.Inject
 
-/** What the picker hands back: the pin, its address (if found) and the customer's details for the technician. */
-data class PickedLocation(val latitude: Double, val longitude: Double, val address: String?, val shortName: String?, val note: String?)
+/**
+ * What the picker hands back: the pin, its address (if found) and the details for the technician.
+ * [label] names a saved address (SavedAddress mode, or a request the customer chose to save).
+ */
+data class PickedLocation(
+    val latitude: Double,
+    val longitude: Double,
+    val address: String?,
+    val shortName: String?,
+    val note: String?,
+    val label: String? = null,
+)
+
+/** One picker, three jobs: where a repair happens (C2), a saved address (C11), a technician's work location (T7). */
+enum class PickerMode { Request, SavedAddress, WorkLocation }
+
+/** A saved address as the picker's Place: its text was built as "name, area", so it splits back the same way. */
+private fun SavedAddress.asPlace(): Place {
+    val parts = address.split(", ", limit = 2)
+    return Place(name = parts[0], area = parts.getOrElse(1) { "" }, latitude = latitude, longitude = longitude)
+}
 
 data class PickerState(
     /** The address under the pin; null while unknown. */
@@ -113,9 +140,29 @@ data class PickerState(
 class LocationPickerViewModel @Inject constructor(
     private val geo: GeoApi,
     private val customers: CustomerRepository,
+    private val addresses: AddressRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(PickerState())
     val state: StateFlow<PickerState> = _state
+    private val _saved = MutableStateFlow<List<SavedAddress>>(emptyList())
+    /** The customer's saved addresses, shown as chips while picking a repair location. */
+    val saved: StateFlow<List<SavedAddress>> = _saved
+
+    /** Loads the saved addresses (Request mode only) and returns the default one, if any. */
+    suspend fun loadSaved(): SavedAddress? {
+        _saved.value = runCatching { addresses.list() }.getOrDefault(emptyList())
+        return _saved.value.firstOrNull { it.isDefault }
+    }
+
+    /** Saves the picked repair location as a new address; the request goes ahead even if this fails. */
+    fun saveAddress(picked: PickedLocation) {
+        val label = picked.label ?: return
+        viewModelScope.launch {
+            runCatching {
+                addresses.create(SaveAddressRequest(label, picked.address ?: picked.shortName.orEmpty(), picked.note, picked.latitude, picked.longitude))
+            }
+        }
+    }
     private var reverseJob: Job? = null
     private var searchJob: Job? = null
 
@@ -133,7 +180,8 @@ class LocationPickerViewModel @Inject constructor(
      * Where to start without the phone's location: the customer's latest request (most people book
      * from the same home), else the service area from the server's config.
      */
-    suspend fun startPoint(): GeoPoint {
+    suspend fun startPoint(mode: PickerMode): GeoPoint {
+        if (mode != PickerMode.Request) return defaultPoint()
         val latest = runCatching { customers.getMyRepairRequests() }.getOrDefault(emptyList()).maxByOrNull { it.createdAt }
         return latest?.let { GeoPoint(it.latitude, it.longitude) } ?: defaultPoint()
     }
@@ -164,17 +212,30 @@ class LocationPickerViewModel @Inject constructor(
 }
 
 /**
- * C2 Pick repair location: an OpenStreetMap map with a fixed pin in the middle. The customer drags
- * the map (or searches) and confirms; the address under the pin comes from Nominatim through our API.
+ * C2 Pick repair location: an OpenStreetMap map with a fixed pin in the middle. The user drags the
+ * map (or searches) and confirms; the address under the pin comes from Nominatim through our API.
+ * [mode] picks the sheet: a repair location (saved-address chips, note, "save to my addresses"),
+ * a saved address (name and note) or a technician's work location (no note).
  */
 @Composable
-fun LocationPicker(initial: PickedLocation?, onDismiss: () -> Unit, onConfirm: (PickedLocation) -> Unit) {
+fun LocationPicker(
+    initial: PickedLocation?,
+    onDismiss: () -> Unit,
+    onConfirm: (PickedLocation) -> Unit,
+    mode: PickerMode = PickerMode.Request,
+) {
     val viewModel: LocationPickerViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
+    val saved by viewModel.saved.collectAsState()
     val context = LocalContext.current
     var searchMode by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var note by remember { mutableStateOf(initial?.note.orEmpty()) }
+    var label by remember { mutableStateOf(initial?.label.orEmpty()) }
+    // Request mode: also keep this place as a saved address
+    var saveIt by remember { mutableStateOf(false) }
+    // The saved address the pin is on (its chip shows selected; no need to save it again)
+    var onSaved by remember { mutableStateOf<SavedAddress?>(null) }
     var center by remember { mutableStateOf(initial?.let { GeoPoint(it.latitude, it.longitude) } ?: defaultPoint()) }
     // Set when the map should jump (my location, a search result); the map then reports where it settled
     var moveTo by remember { mutableStateOf<GeoPoint?>(null) }
@@ -182,13 +243,17 @@ fun LocationPicker(initial: PickedLocation?, onDismiss: () -> Unit, onConfirm: (
     var hasLocation by remember { mutableStateOf(context.hasFineLocation()) }
     val scope = rememberCoroutineScope()
 
-    // Without a GPS fix: the latest request, else the service area
-    val goToStartPoint = {
-        scope.launch {
-            val start = viewModel.startPoint()
-            if (start == center) viewModel.reverse(start.latitude, start.longitude) else moveTo = start
-        }
+    // Jumps the map, or just looks up the address when the map is already there
+    val goTo = { point: GeoPoint -> if (point == center) { viewModel.reverse(point.latitude, point.longitude) } else { moveTo = point } }
+    val useSaved = { address: SavedAddress ->
+        onSaved = address
+        note = address.note.orEmpty()
+        val point = GeoPoint(address.latitude, address.longitude)
+        if (point != center) moveTo = point
+        viewModel.choose(address.asPlace())
     }
+    // Without a GPS fix: the latest request, else the service area
+    val goToStartPoint = { scope.launch { goTo(viewModel.startPoint(mode)) } }
     val goToMyLocation = { fallBack: Boolean ->
         locating = true
         fetchCurrentLocation(
@@ -204,10 +269,13 @@ fun LocationPicker(initial: PickedLocation?, onDismiss: () -> Unit, onConfirm: (
     val requestMyLocation = {
         if (context.hasFineLocation()) goToMyLocation(false) else permission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
     }
-    // First open without a previous pin: the phone's location when allowed, else the start point
+    // First open without a previous pin: the default saved address (repair requests), then the phone's
+    // location when allowed, else the start point
     LaunchedEffect(Unit) {
+        val home = if (mode == PickerMode.Request) viewModel.loadSaved() else null
         when {
             initial != null -> viewModel.reverse(center.latitude, center.longitude)
+            home != null -> useSaved(home)
             hasLocation -> goToMyLocation(true)
             else -> goToStartPoint()
         }
@@ -219,7 +287,16 @@ fun LocationPicker(initial: PickedLocation?, onDismiss: () -> Unit, onConfirm: (
             start = center,
             moveTo = moveTo,
             onMoved = { moveTo = null },
-            onSettled = { point -> center = point; viewModel.reverse(point.latitude, point.longitude) },
+            onSettled = { point ->
+                center = point
+                // Landed on a search result or saved address: keep its name instead of looking the spot up again
+                // (within 10 m: the map rounds the center a little when it moves there)
+                val known = state.place?.let { haversineKm(it.latitude, it.longitude, point.latitude, point.longitude) < 0.01 } == true
+                if (!known) {
+                    onSaved = null
+                    viewModel.reverse(point.latitude, point.longitude)
+                }
+            },
             modifier = Modifier.fillMaxSize(),
         )
         // Fixed pin: its tip marks the map's center
@@ -246,17 +323,34 @@ fun LocationPicker(initial: PickedLocation?, onDismiss: () -> Unit, onConfirm: (
                 Text(stringResource(R.string.pick_search_hint), style = AppType.Body, color = AppColors.InkTertiary)
             }
         }
-        // Location is off: say why the map isn't where they are, and offer to turn it on
-        if (!hasLocation && !searchMode) {
-            Row(
-                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp, start = AppSpacing.ScreenMargin, end = AppSpacing.ScreenMargin)
-                    .clip(AppShapes.Pill).background(AppColors.Surface.copy(alpha = 0.92f)).clickable { requestMyLocation() }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        if (!searchMode) {
+            Column(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(top = 72.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Outlined.MyLocation, null, tint = AppColors.Primary, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.pick_location_off), style = AppType.Label, color = AppColors.InkPrimary)
+                // Saved addresses: one tap puts the pin there
+                if (mode == PickerMode.Request && saved.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        saved.forEach { address -> FilterPill(address.label, selected = onSaved?.id == address.id, onClick = { useSaved(address) }) }
+                    }
+                }
+                // Location is off: say why the map isn't where they are, and offer to turn it on
+                if (!hasLocation) {
+                    Row(
+                        Modifier.padding(horizontal = AppSpacing.ScreenMargin)
+                            .clip(AppShapes.Pill).background(AppColors.Surface.copy(alpha = 0.92f)).clickable { requestMyLocation() }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Outlined.MyLocation, null, tint = AppColors.Primary, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.pick_location_off), style = AppType.Label, color = AppColors.InkPrimary)
+                    }
+                }
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
@@ -267,20 +361,28 @@ fun LocationPicker(initial: PickedLocation?, onDismiss: () -> Unit, onConfirm: (
                 CircleIconButton(Icons.Outlined.MyLocation, stringResource(R.string.cd_my_location), { requestMyLocation() }, surface = CircleSurface.Raised, enabled = !locating)
             }
             AddressSheet(
+                mode = mode,
                 place = state.place,
                 resolving = state.resolving,
                 note = note,
                 onNote = { note = it.take(200) },
+                label = label,
+                onLabel = { label = it.take(30) },
+                // A place that is already saved needs no "save" option
+                canSave = mode == PickerMode.Request && onSaved == null,
+                saveIt = saveIt,
+                onSaveIt = { saveIt = it; if (it && label.isBlank()) label = defaultLabel(saved) },
                 onConfirm = {
                     val place = state.place
-                    onConfirm(
-                        PickedLocation(
-                            center.latitude, center.longitude,
-                            place?.fullAddress?.takeIf { it.isNotBlank() },
-                            place?.name?.takeIf { it.isNotBlank() },
-                            note.trim().ifBlank { null },
-                        ),
+                    val picked = PickedLocation(
+                        center.latitude, center.longitude,
+                        place?.fullAddress?.takeIf { it.isNotBlank() },
+                        place?.name?.takeIf { it.isNotBlank() },
+                        note.trim().ifBlank { null },
+                        label = label.trim().takeIf { it.isNotBlank() && (mode == PickerMode.SavedAddress || (saveIt && onSaved == null)) },
                     )
+                    if (mode == PickerMode.Request) viewModel.saveAddress(picked)
+                    onConfirm(picked)
                 },
             )
         }
@@ -303,14 +405,27 @@ fun LocationPicker(initial: PickedLocation?, onDismiss: () -> Unit, onConfirm: (
 }
 
 @Composable
-private fun AddressSheet(place: Place?, resolving: Boolean, note: String, onNote: (String) -> Unit, onConfirm: () -> Unit) {
+private fun AddressSheet(
+    mode: PickerMode,
+    place: Place?,
+    resolving: Boolean,
+    note: String,
+    onNote: (String) -> Unit,
+    label: String,
+    onLabel: (String) -> Unit,
+    canSave: Boolean,
+    saveIt: Boolean,
+    onSaveIt: (Boolean) -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val needsLabel = mode == PickerMode.SavedAddress || (canSave && saveIt)
     Column(
         Modifier.fillMaxWidth().floatingShadow(AppShapes.SheetTop).clip(AppShapes.SheetTop).background(AppColors.Surface)
             .navigationBarsPadding().imePadding().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp),
     ) {
         Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).clip(AppShapes.Pill).background(AppColors.SurfaceTrack))
         Spacer(Modifier.height(14.dp))
-        Text(stringResource(R.string.pick_title), style = AppType.Title.copy(fontSize = 18.sp), color = AppColors.InkPrimary)
+        Text(stringResource(when (mode) { PickerMode.Request -> R.string.pick_title; PickerMode.SavedAddress -> R.string.pick_title_saved; PickerMode.WorkLocation -> R.string.pick_title_work }), style = AppType.Title.copy(fontSize = 18.sp), color = AppColors.InkPrimary)
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.LocationOn, null, tint = AppColors.Primary, modifier = Modifier.size(24.dp))
@@ -326,6 +441,12 @@ private fun AddressSheet(place: Place?, resolving: Boolean, note: String, onNote
                 }
             }
         }
+        if (mode == PickerMode.SavedAddress) {
+            Spacer(Modifier.height(14.dp))
+            InputField(label, onLabel, label = stringResource(R.string.address_label), placeholder = stringResource(R.string.address_label_hint),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
+        }
+        if (mode != PickerMode.WorkLocation) {
         Spacer(Modifier.height(14.dp))
         InputField(
             note, onNote,
@@ -333,8 +454,30 @@ private fun AddressSheet(place: Place?, resolving: Boolean, note: String, onNote
             placeholder = stringResource(R.string.pick_note_hint),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         )
+        }
+        if (canSave) {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth().clickable { onSaveIt(!saveIt) }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(if (saveIt) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, null, tint = AppColors.Primary, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.pick_save_address), style = AppType.Body, color = AppColors.InkPrimary, modifier = Modifier.weight(1f))
+                Switch(checked = saveIt, onCheckedChange = onSaveIt)
+            }
+            if (saveIt) {
+                InputField(label, onLabel, label = stringResource(R.string.address_label), placeholder = stringResource(R.string.address_label_hint),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
+            }
+        }
         Spacer(Modifier.height(14.dp))
-        PillButton(stringResource(R.string.pick_confirm), onConfirm, Modifier.fillMaxWidth())
+        PillButton(
+            stringResource(when (mode) { PickerMode.Request -> R.string.pick_confirm; PickerMode.SavedAddress -> R.string.address_save; PickerMode.WorkLocation -> R.string.pick_confirm_work }),
+            onConfirm,
+            Modifier.fillMaxWidth(),
+            enabled = !needsLabel || label.isNotBlank(),
+        )
     }
 }
 
@@ -463,6 +606,13 @@ private fun PickerMap(start: GeoPoint, moveTo: GeoPoint?, onMoved: () -> Unit, o
         }
     }
     AndroidView(factory = { map }, modifier = modifier)
+}
+
+/** "Home" for the first saved address, "Office" for the second, then empty for the customer to name. */
+private fun defaultLabel(saved: List<SavedAddress>): String = when {
+    saved.none { it.label.equals("Home", ignoreCase = true) } -> "Home"
+    saved.none { it.label.equals("Office", ignoreCase = true) } -> "Office"
+    else -> ""
 }
 
 /** The service area from the server's config (the app's own copy until it loads). */

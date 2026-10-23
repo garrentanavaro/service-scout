@@ -1,8 +1,5 @@
 package com.servicescout.app.ui.technician
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -60,6 +56,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.ui.profile.ProfilePhotoEditor
+import com.servicescout.app.ui.location.PickerMode
+import com.servicescout.app.ui.location.PickedLocation
+import com.servicescout.app.ui.location.LocationPicker
 import com.servicescout.app.ui.help.HelpMenuRow
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.model.ProfilePricing
@@ -92,7 +92,6 @@ import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
-import com.servicescout.app.ui.util.fetchCurrentLocation
 import kotlin.math.roundToLong
 
 @Composable
@@ -108,22 +107,11 @@ fun TechnicianProfileScreen(
     val toastState = rememberToastState()
     val savedText = stringResource(R.string.profile_saved)
     var confirmLogout by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val locationSavedText = stringResource(R.string.work_location_saved)
     val locationFailedText = stringResource(R.string.work_location_failed)
-    val locationDeniedText = stringResource(R.string.work_location_denied)
-    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            viewModel.setLocating(true)
-            fetchCurrentLocation(
-                context,
-                onResult = { lat, lng -> viewModel.saveWorkLocation(lat, lng) },
-                onFailure = { viewModel.locationFailed() },
-            )
-        } else {
-            toastState.show(locationDeniedText)
-        }
-    }
+    val photoSavedText = stringResource(R.string.photo_saved)
+    // Work location: picked on the map (starts at the current pin, or the phone's location)
+    var pickingLocation by remember { mutableStateOf(false) }
 
     // Documents and the boost change on T8 / T9; pick that up when coming back
     LifecycleResumeEffect(Unit) {
@@ -155,14 +143,39 @@ fun TechnicianProfileScreen(
                 saveError = state.saveError,
                 locating = state.isLocating,
                 onSave = { bio, areas, ids -> viewModel.save(bio, areas, ids) },
-                onSetLocation = { locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
+                onSetLocation = { pickingLocation = true },
                 onLogout = { confirmLogout = true },
                 onOpenDocuments = onOpenDocuments,
                 onOpenBoost = onOpenBoost,
                 appearanceRow = { AppearanceRow() },
                 onOpenHelp = onOpenHelp,
+                photo = {
+                    ProfilePhotoEditor(
+                        profile.user.name, profile.user.avatarUrl,
+                        onChanged = { viewModel.refresh(); toastState.show(photoSavedText, ToastTone.Primary) },
+                        onError = { toastState.show(it) },
+                        size = 64.dp,
+                        showLabel = false,
+                    )
+                },
             )
         }
+    }
+
+    if (pickingLocation) {
+        val profile = state.profile
+        val lat = profile?.latitude
+        val lng = profile?.longitude
+        LocationPicker(
+            initial = if (lat != null && lng != null) PickedLocation(lat, lng, null, null, null) else null,
+            onDismiss = { pickingLocation = false },
+            onConfirm = { picked ->
+                pickingLocation = false
+                viewModel.setLocating(true)
+                viewModel.saveWorkLocation(picked.latitude, picked.longitude)
+            },
+            mode = PickerMode.WorkLocation,
+        )
     }
 
     if (confirmLogout) {
@@ -213,6 +226,8 @@ private fun ProfileForm(
     /** Slot so previews can leave out the Hilt-backed row. */
     appearanceRow: @Composable () -> Unit = {},
     onOpenHelp: () -> Unit = {},
+    /** The avatar; the screen passes the photo editor (Hilt-backed), previews keep the plain avatar. */
+    photo: @Composable () -> Unit = { AvatarSphere(profile.user.name, size = 64.dp, photoUrl = profile.user.avatarUrl) },
 ) {
     val initialCategories = profile.services.orEmpty().map { it.categoryId }.toSet()
     var bio by remember(profile.id) { mutableStateOf(profile.bio.orEmpty()) }
@@ -245,7 +260,7 @@ private fun ProfileForm(
         ) {
             FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AvatarSphere(profile.user.name, size = 64.dp)
+                    photo()
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(profile.user.name, style = AppType.SerifName.copy(fontSize = 22.sp), color = AppColors.InkPrimary)
@@ -309,7 +324,7 @@ private fun ProfileForm(
                     )
                 }
                 Spacer(Modifier.height(16.dp))
-                // Work location: saved on its own from the current GPS fix (separate from the Save button)
+                // Work location: picked on the map and saved on its own (separate from the Save button)
                 val hasLocation = profile.latitude != null && profile.longitude != null
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.LocationOn, null, tint = AppColors.InkSecondary, modifier = Modifier.size(20.dp))

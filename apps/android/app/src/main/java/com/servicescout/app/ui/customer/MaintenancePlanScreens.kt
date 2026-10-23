@@ -308,7 +308,7 @@ fun PlanVisitChip(status: String) {
 private fun TechnicianLine(sub: CustomerSubscription, whenText: String) {
     val tech = sub.technician
     Row(verticalAlignment = Alignment.CenterVertically) {
-        AvatarSphere(tech?.name ?: "?", size = 48.dp)
+        AvatarSphere(tech?.name ?: "?", size = 48.dp, photoUrl = tech?.avatarUrl)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(whenText, style = AppType.RowTitle, color = AppColors.InkPrimary)

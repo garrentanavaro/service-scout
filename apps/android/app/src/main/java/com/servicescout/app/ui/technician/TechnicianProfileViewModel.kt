@@ -101,10 +101,6 @@ class TechnicianProfileViewModel @Inject constructor(
         }
     }
 
-    fun locationFailed() {
-        _state.value = _state.value.copy(isLocating = false, locationSaved = false)
-    }
-
     fun consumeLocationResult() {
         _state.value = _state.value.copy(locationSaved = null)
     }

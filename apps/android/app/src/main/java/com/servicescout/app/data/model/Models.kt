@@ -45,6 +45,8 @@ data class TechnicianMatch(
     val id: String,
     val userId: String,
     val name: String,
+    /** Profile photo ("/uploads/..."); null shows initials. */
+    val avatarUrl: String? = null,
     val bio: String? = null,
     val rating: Double,
     val totalReviews: Int,
@@ -122,6 +124,7 @@ data class SavedTechnician(
     val completedWithYou: Int = 0,
     val savedAt: String,
     val isCertified: Boolean = false,
+    val avatarUrl: String? = null,
 )
 
 /** Reply to saving / removing a saved technician. */
@@ -225,7 +228,8 @@ data class TechnicianUser(
     val id: String,
     val name: String,
     val email: String = "", // left out by the public technician profile (GET /technicians/:id)
-    val phone: String? = null
+    val phone: String? = null,
+    val avatarUrl: String? = null,
 )
 
 @Serializable
@@ -493,7 +497,7 @@ data class PlanVisit(
 )
 
 @Serializable
-data class PlanTechnician(val id: String, val name: String, val rating: Double, val totalReviews: Int = 0)
+data class PlanTechnician(val id: String, val name: String, val rating: Double, val totalReviews: Int = 0, val avatarUrl: String? = null)
 
 /** The customer's plan: PENDING_PAYMENT until Midtrans confirms, then ACTIVE until [endsAt]. */
 @Serializable

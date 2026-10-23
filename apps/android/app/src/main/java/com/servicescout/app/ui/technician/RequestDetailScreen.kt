@@ -141,7 +141,7 @@ private fun RequestDetailContent(booking: TechnicianBooking, distanceKm: Double?
         Spacer(Modifier.height(4.dp))
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AvatarSphere(booking.customer.name, size = 48.dp)
+                AvatarSphere(booking.customer.name, size = 48.dp, photoUrl = booking.customer.avatarUrl)
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(booking.customer.name, style = AppType.RowTitle.copy(fontSize = 17.sp), color = AppColors.InkPrimary)

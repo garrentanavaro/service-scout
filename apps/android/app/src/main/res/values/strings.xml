@@ -139,7 +139,15 @@
     <string name="matches_subtitle">Best-rated first, then closest.</string>
     <string name="action_book">Book</string>
     <string name="matches_empty_title">No technicians nearby right now</string>
-    <string name="matches_empty_body">Your request is saved. Try again in a bit.</string>
+    <string name="matches_empty_this_service">this service</string>
+    <string name="matches_empty_tips_title">Try one of these</string>
+    <string name="matches_tip_widen">Widen the search area</string>
+    <string name="matches_tip_widen_body">Look up to %1$d km away</string>
+    <string name="matches_tip_later">Try again later</string>
+    <string name="matches_tip_later_body">More technicians come online during the day</string>
+    <string name="matches_widen">Widen to %1$d km</string>
+    <string name="matches_empty_widened_title">No technicians within %1$d km</string>
+    <string name="matches_empty_widened_body">Everyone who fixes %1$s within %2$d km is offline or fully booked. Your request is saved, so you can try again later.</string>
     <string name="matches_error_title">Couldn’t find matches</string>
 
     <!-- Customer: technician profile & booking (C5/C6) -->
@@ -446,7 +454,6 @@
     <string name="work_location_hint">Customers are matched by distance from this spot.</string>
     <string name="work_location_saved">Work location saved.</string>
     <string name="work_location_failed">Couldn’t get your location. Turn on location and try again.</string>
-    <string name="work_location_denied">Allow location access to set your work location.</string>
     <string name="tech_no_location_title">Add your work location</string>
     <string name="tech_no_location_body">Customers are matched by distance, so you won’t get requests until it’s set.</string>
     <string name="set_location">Set location</string>
@@ -1060,6 +1067,30 @@
     <!-- C2 Pick repair location -->
     <string name="pick_search_hint">Search address or place</string>
     <string name="pick_location_off">Turn on location to start from where you are</string>
+    <string name="pick_title_saved">Where is this address?</string>
+    <string name="pick_title_work">Where do you work from?</string>
+    <string name="pick_confirm_work">Set work location</string>
+    <string name="pick_save_address">Save to my addresses</string>
+    <string name="address_label">Name</string>
+    <string name="address_label_hint">Home, Office, Parents\' house</string>
+    <string name="address_save">Save address</string>
+    <string name="saved_addresses">Saved addresses</string>
+    <string name="saved_addresses_none">Add Home or Office</string>
+    <string name="addresses_empty_title">No saved addresses yet</string>
+    <string name="addresses_empty_body">Save Home or Office once, then pick it with one tap when you ask for a repair.</string>
+    <string name="addresses_hint">Your default address is where the map starts when you ask for a repair.</string>
+    <string name="address_add">Add address</string>
+    <string name="address_edit">Edit on the map</string>
+    <string name="address_delete">Delete</string>
+    <string name="address_delete_title">Delete %1$s?</string>
+    <string name="address_delete_default_body">It\'s your default. The next address becomes the default.</string>
+    <string name="address_default">Default</string>
+    <string name="address_make_default">Make default</string>
+    <string name="address_saved">Address saved</string>
+    <string name="change_photo">Change photo</string>
+    <string name="photo_choose_new">Choose a new photo</string>
+    <string name="photo_remove">Remove photo</string>
+    <string name="photo_saved">Photo updated</string>
     <string name="pick_title">Where should the technician come?</string>
     <string name="pick_finding_address">Finding the address…</string>
     <string name="pick_unknown_address">Pinned on the map</string>

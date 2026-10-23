@@ -96,7 +96,7 @@ fun Calendar.toApiIso(): String = Formatters.toIsoUtc(time)
 @Composable
 fun TechnicianSummaryRow(match: TechnicianMatch, categoryName: String?, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        AvatarSphere(match.name, size = 48.dp)
+        AvatarSphere(match.name, size = 48.dp, photoUrl = match.avatarUrl)
         Spacer(Modifier.width(14.dp))
         Column {
             Text(match.name, style = AppType.RowTitle, color = AppColors.InkPrimary)

@@ -27,6 +27,7 @@ object CustomerRoutes {
     const val PROFILE = "customer_profile"
     const val EDIT_PROFILE = "customer_edit_profile"
     const val SAVED_TECHNICIANS = "saved_technicians"
+    const val SAVED_ADDRESSES = "saved_addresses"
     const val PLANS = "maintenance_plans"
     const val PLAN_CHECKOUT = "plan_checkout" // + "/{planId}"
     const val PLAN_SUBSCRIBED = "plan_subscribed"

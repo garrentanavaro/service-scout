@@ -103,7 +103,7 @@ private fun MoreContent(
         AdminTitle(stringResource(R.string.nav_more))
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AvatarSphere(user?.name ?: "", size = 48.dp)
+                AvatarSphere(user?.name ?: "", size = 48.dp, photoUrl = user?.avatarUrl)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     if (user == null) {

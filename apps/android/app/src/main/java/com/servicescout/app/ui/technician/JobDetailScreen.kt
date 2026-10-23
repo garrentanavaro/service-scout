@@ -372,7 +372,7 @@ private fun JobDetailContent(
         }
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AvatarSphere(job.customer.name, size = 48.dp)
+                AvatarSphere(job.customer.name, size = 48.dp, photoUrl = job.customer.avatarUrl)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(job.customer.name, style = AppType.RowTitle.copy(fontSize = 17.sp), color = AppColors.InkPrimary)

@@ -97,7 +97,7 @@ private fun RequestSentContent(booking: Booking?, onGoHome: () -> Unit, onSeeReq
             if (booking != null) {
                 FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AvatarSphere(techName.orEmpty(), size = 40.dp)
+                        AvatarSphere(techName.orEmpty(), size = 40.dp, photoUrl = booking?.technician?.user?.avatarUrl)
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(techName.orEmpty(), style = AppType.RowTitle, color = AppColors.InkPrimary)

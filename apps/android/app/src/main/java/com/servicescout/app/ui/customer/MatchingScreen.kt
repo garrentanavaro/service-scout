@@ -2,7 +2,12 @@ package com.servicescout.app.ui.customer
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,7 +25,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.PersonSearch
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
 import com.servicescout.app.data.model.TechnicianMatch
+import com.servicescout.app.data.repository.RemoteConfig
 import com.servicescout.app.ui.components.AvatarSphere
 import com.servicescout.app.ui.components.ButtonKind
 import com.servicescout.app.ui.components.ButtonSize
@@ -93,7 +102,9 @@ fun MatchingScreen(
             when (val s = state) {
                 is MatchingState.Success -> MatchesContent(
                     s.matches, onBack, onTechnicianSelected,
-                    onRetry = { viewModel.loadMatches(requestId) },
+                    onRetry = { viewModel.loadMatches(requestId, widen = s.widened) },
+                    widened = s.widened,
+                    onWiden = { viewModel.loadMatches(requestId, widen = true) },
                     onToggleFavorite = { viewModel.toggleFavorite(it.id) },
                     categoryName = request?.category?.name,
                 )
@@ -141,6 +152,8 @@ private fun MatchesContent(
     onToggleFavorite: (TechnicianMatch) -> Unit = {},
     categoryName: String? = null,
     initialFilters: MatchFilters = MatchFilters(),
+    widened: Boolean = false,
+    onWiden: () -> Unit = {},
 ) {
     var filters by remember { mutableStateOf(initialFilters) }
     var showFilters by remember { mutableStateOf(false) }
@@ -160,15 +173,7 @@ private fun MatchesContent(
         },
     ) {
         if (matches.isEmpty()) {
-            CenteredState(Modifier.weight(1f)) {
-                EmptyState(
-                    Icons.Outlined.PersonSearch,
-                    stringResource(R.string.matches_empty_title),
-                    categoryName?.let { stringResource(R.string.matches_empty_body_category, it) } ?: stringResource(R.string.matches_empty_body),
-                    actionText = stringResource(R.string.action_try_again),
-                    onAction = onRetry,
-                )
-            }
+            NoTechniciansNearby(categoryName, widened, onWiden, onRetry, Modifier.weight(1f))
             return@MatchesFrame
         }
         Column(
@@ -228,6 +233,62 @@ private fun MatchesContent(
     }
 }
 
+/**
+ * C4 No technicians found. First the normal radius: tips and "Widen to 25 km". After widening,
+ * nothing more to try here, so only "Try again".
+ */
+@Composable
+private fun NoTechniciansNearby(categoryName: String?, widened: Boolean, onWiden: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val wideKm = RemoteConfig.current.widenRadiusKm
+    val service = categoryName ?: stringResource(R.string.matches_empty_this_service)
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin).navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(32.dp))
+        Box(Modifier.size(88.dp).clip(CircleShape).background(AppColors.SurfaceSunken), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.PersonSearch, null, tint = AppColors.InkSecondary, modifier = Modifier.size(36.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            if (widened) stringResource(R.string.matches_empty_widened_title, wideKm) else stringResource(R.string.matches_empty_title),
+            style = AppType.SerifHeadline.copy(fontSize = 26.sp, lineHeight = 32.sp),
+            color = AppColors.InkPrimary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            if (widened) stringResource(R.string.matches_empty_widened_body, service, wideKm) else stringResource(R.string.matches_empty_body_category, service),
+            style = AppType.BodyMuted.copy(fontSize = 15.sp, lineHeight = 22.sp),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+        if (!widened) {
+            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.matches_empty_tips_title), horizontalAlignment = Alignment.Start) {
+                TipRow(Icons.Outlined.OpenWith, stringResource(R.string.matches_tip_widen), stringResource(R.string.matches_tip_widen_body, wideKm))
+                TipRow(Icons.Outlined.Schedule, stringResource(R.string.matches_tip_later), stringResource(R.string.matches_tip_later_body))
+            }
+            Spacer(Modifier.height(16.dp))
+            PillButton(stringResource(R.string.matches_widen, wideKm), onWiden, Modifier.fillMaxWidth())
+        } else {
+            PillButton(stringResource(R.string.action_try_again), onRetry, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun TipRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, body: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+        Icon(icon, null, tint = AppColors.Primary, modifier = Modifier.padding(top = 2.dp).size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = AppType.RowTitle, color = AppColors.InkPrimary)
+            Text(body, style = AppType.BodyMuted)
+        }
+    }
+}
+
 /** Rating, distance and price, with the save heart at the end of the row. */
 @Composable
 private fun MetaRow(tech: TechnicianMatch, onToggleFavorite: () -> Unit) {
@@ -269,7 +330,7 @@ private fun HeroMatchCard(tech: TechnicianMatch, onClick: () -> Unit, onToggleFa
 private fun MatchCard(tech: TechnicianMatch, onClick: () -> Unit, onToggleFavorite: () -> Unit) {
     FloatingCard(Modifier.fillMaxWidth(), onClick = onClick, horizontalAlignment = Alignment.Start) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AvatarSphere(tech.name, size = 48.dp)
+            AvatarSphere(tech.name, size = 48.dp, photoUrl = tech.avatarUrl)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 if (tech.isCertified || tech.isPromoted) {

@@ -139,7 +139,7 @@ private fun ProfileContent(
                 Spacer(Modifier.height(12.dp))
                 SkeletonBlock(widthFraction = 0.5f, height = 20.dp)
             } else {
-                AvatarSphere(user.name, size = 72.dp)
+                AvatarSphere(user.name, size = 72.dp, photoUrl = user.avatarUrl)
                 Spacer(Modifier.height(10.dp))
                 Text(user.name, style = AppType.SerifName, color = AppColors.InkPrimary)
                 Spacer(Modifier.height(4.dp))

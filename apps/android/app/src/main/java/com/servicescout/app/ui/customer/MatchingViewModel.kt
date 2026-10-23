@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.RepairRequest
 import com.servicescout.app.data.model.TechnicianMatch
 import com.servicescout.app.data.repository.CustomerRepository
+import com.servicescout.app.data.repository.RemoteConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +15,8 @@ import javax.inject.Inject
 
 sealed class MatchingState {
     object Loading : MatchingState()
-    data class Success(val matches: List<TechnicianMatch>) : MatchingState()
+    /** [widened]: searched the wider radius (C4 "Widen to 25 km"). */
+    data class Success(val matches: List<TechnicianMatch>, val widened: Boolean = false) : MatchingState()
     data class Error(val message: String) : MatchingState()
 }
 
@@ -28,7 +30,7 @@ class MatchingViewModel @Inject constructor(
     private val _request = MutableStateFlow<RepairRequest?>(null)
     val request: StateFlow<RepairRequest?> = _request
 
-    fun loadMatches(requestId: String) {
+    fun loadMatches(requestId: String, widen: Boolean = false) {
         viewModelScope.launch {
             try {
                 _request.value = repository.getRepairRequest(requestId)
@@ -39,8 +41,8 @@ class MatchingViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = MatchingState.Loading
             try {
-                val matches = repository.getMatches(requestId)
-                _state.value = MatchingState.Success(matches)
+                val matches = repository.getMatches(requestId, if (widen) RemoteConfig.current.widenRadiusKm else null)
+                _state.value = MatchingState.Success(matches, widened = widen)
             } catch (e: Exception) {
                 _state.value = MatchingState.Error(userMessage(e))
             }

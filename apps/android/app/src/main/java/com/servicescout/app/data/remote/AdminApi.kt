@@ -116,6 +116,7 @@ data class AdminUser(
     val rating: Double? = null,
     val totalReviews: Int? = null,
     val serviceArea: String? = null,
+    val avatarUrl: String? = null,
 ) {
     val isTechnician: Boolean get() = role == "TECHNICIAN"
 }
@@ -156,6 +157,7 @@ data class AdminUserDetail(
     val totalSpent: Double? = null,
     val reviewsGiven: Int? = null,
     val recentBookings: List<AdminUserBooking> = emptyList(),
+    val avatarUrl: String? = null,
 ) {
     val isTechnician: Boolean get() = role == "TECHNICIAN"
 }

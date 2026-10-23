@@ -19,8 +19,9 @@ interface RepairRequestApi {
     @GET("repair-requests/{id}")
     suspend fun getRepairRequest(@Path("id") id: String): RepairRequest
 
+    /** [radiusKm] null = the server's default radius; C4 passes the wider one. */
     @GET("repair-requests/{id}/matches")
-    suspend fun getMatches(@Path("id") id: String): List<TechnicianMatch>
+    suspend fun getMatches(@Path("id") id: String, @Query("radiusKm") radiusKm: Int? = null): List<TechnicianMatch>
 
     @PATCH("repair-requests/{id}/cancel")
     suspend fun cancelRequest(@Path("id") id: String): RepairRequest

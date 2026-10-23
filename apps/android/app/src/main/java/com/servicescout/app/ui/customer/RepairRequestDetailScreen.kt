@@ -682,7 +682,7 @@ private fun BookingDetailContent(
         if (techName != null && status in setOf(DisplayStatus.Scheduled, DisplayStatus.OnTheWay, DisplayStatus.InProgress, DisplayStatus.JobStopped, DisplayStatus.Completed)) {
             FloatingCard(Modifier.fillMaxWidth(), contentPadding = AppSpacing.CardPaddingRoomy, horizontalAlignment = Alignment.Start) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AvatarSphere(techName, size = 48.dp)
+                    AvatarSphere(techName, size = 48.dp, photoUrl = request.technicianPhoto)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(techName, style = AppType.RowTitle, color = AppColors.InkPrimary)

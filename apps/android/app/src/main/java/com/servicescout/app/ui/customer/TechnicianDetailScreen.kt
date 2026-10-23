@@ -236,7 +236,7 @@ private fun ProfileHeader(match: TechnicianMatch, saved: Boolean, onBack: () -> 
             Modifier.fillMaxWidth().padding(top = 68.dp, bottom = AppSpacing.HeroPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            AvatarSphere(match.name, size = 72.dp)
+            AvatarSphere(match.name, size = 72.dp, photoUrl = match.avatarUrl)
             Spacer(Modifier.height(10.dp))
             Text(match.name, style = AppType.SerifName, color = AppColors.InkPrimary)
             Spacer(Modifier.height(8.dp))

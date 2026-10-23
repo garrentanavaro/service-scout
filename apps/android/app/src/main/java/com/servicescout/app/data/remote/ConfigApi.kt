@@ -10,6 +10,9 @@ data class AppConfig(
     val checkFee: Double = 50_000.0,
     val maxTimeProposals: Int = 3,
     val planMinRating: Double = 4.7,
+    /** Matching looks this far around a request; C4 can widen it once to [widenRadiusKm]. */
+    val matchRadiusKm: Int = 10,
+    val widenRadiusKm: Int = 25,
     /** Where the map starts when the phone has no location yet (the service area). */
     val defaultLocation: ConfigLocation = ConfigLocation(),
     val support: SupportContacts = SupportContacts(),
