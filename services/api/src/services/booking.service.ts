@@ -2,9 +2,15 @@ import { PrismaClient } from '@prisma/client';
 import { PricingService } from './pricing.service';
 const prisma = new PrismaClient();
 
-export const SERVICE_FEE_RATE = 0.05; // 5%, also charged on approved extras
-// What the customer pays (before the fee) when they decline a required extra charge and the job stops
+// ServiceScout's commission comes out of what the technician earns; the customer pays the technician's price, nothing on top
+export const COMMISSION_RATE = 0.12;       // jobs, approved extras and plan visits
+export const CHECK_COMMISSION_RATE = 0.08; // the check fee of a stopped job
+// What the customer pays when they decline a required extra charge and the job stops
 export const CHECK_FEE = 50_000;
+
+/** What the technician keeps from a booking's total: 88% of a job, 92% of a check fee. */
+export const technicianEarning = (totalPrice: number, checkVisit: boolean) =>
+  Math.round(totalPrice * (1 - (checkVisit ? CHECK_COMMISSION_RATE : COMMISSION_RATE)));
 // A technician can suggest a new time at most this many times per booking, so the back-and-forth ends
 export const MAX_TIME_PROPOSALS = 3;
 
@@ -19,8 +25,6 @@ export const bookingInclude = {
   payment: true,
 };
 
-/** Customer total: the service plus approved extras, with the 5% fee on top. Rounded to whole rupiah. */
-const totalWithFee = (beforeFee: number) => Math.round(beforeFee * (1 + SERVICE_FEE_RATE));
 
 /** Nested write that records a status change in the booking's history. */
 const logEvent = (type: string, actorRole: 'CUSTOMER' | 'TECHNICIAN' | 'ADMIN') => ({ create: { type, actorRole } });
@@ -48,8 +52,8 @@ export class BookingService {
     if (!techService) throw { code: 'BAD_REQUEST', message: 'Technician does not offer this service' };
     const servicePrice = (await PricingService.priceForTechnician(technicianId, repairRequest.categoryId)).finalPrice;
 
-    const serviceFee = servicePrice * SERVICE_FEE_RATE;
-    const totalPrice = servicePrice + serviceFee;
+    // No booking fee: the customer pays the technician's price
+    const totalPrice = servicePrice;
 
     try {
       const [booking] = await prisma.$transaction([
@@ -316,7 +320,7 @@ export class BookingService {
     return { booking, charge };
   }
 
-  /** Customer approves: the total becomes (service + approved extras) × 1.05. */
+  /** Customer approves: the total becomes the service plus all approved extras. */
   static async approveExtraCharge(customerId: string, bookingId: string, chargeId: string) {
     const { booking, charge } = await this.pendingCharge(customerId, bookingId, chargeId);
     const approvedBefore = booking.extraCharges.filter(c => c.status === 'APPROVED').reduce((sum, c) => sum + c.amount, 0);
@@ -324,7 +328,7 @@ export class BookingService {
     return prisma.booking.update({
       where: { id: bookingId },
       data: {
-        totalPrice: totalWithFee(booking.servicePrice + approvedBefore + charge.amount),
+        totalPrice: booking.servicePrice + approvedBefore + charge.amount,
         extraCharges: { update: { where: { id: chargeId }, data: { status: 'APPROVED', decidedAt: new Date() } } },
         events: logEvent('EXTRA_APPROVED', 'CUSTOMER'),
       },
@@ -334,7 +338,7 @@ export class BookingService {
 
   /**
    * Customer declines. An optional charge just drops off. A required one stops the job:
-   * the booking becomes STOPPED and the customer only pays the check fee × 1.05.
+   * the booking becomes STOPPED and the customer only pays the check fee.
    */
   static async declineExtraCharge(customerId: string, bookingId: string, chargeId: string) {
     const { charge } = await this.pendingCharge(customerId, bookingId, chargeId);
@@ -354,7 +358,7 @@ export class BookingService {
       where: { id: bookingId },
       data: {
         status: 'STOPPED',
-        totalPrice: totalWithFee(CHECK_FEE),
+        totalPrice: CHECK_FEE,
         extraCharges: { update: { where: { id: chargeId }, data: decided } },
         events: { create: [{ type: 'EXTRA_DECLINED', actorRole: 'CUSTOMER' }, { type: 'STOPPED', actorRole: 'CUSTOMER' }] },
       },

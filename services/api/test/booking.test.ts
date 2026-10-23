@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { api, createCategory, createCustomer, createRequest, createTechnician, prisma, tomorrow } from './helpers';
+import { api, createAdmin, createCategory, createCustomer, createRequest, createTechnician, prisma, tomorrow } from './helpers';
 
 type Tech = Awaited<ReturnType<typeof createTechnician>>;
 type Customer = Awaited<ReturnType<typeof createCustomer>>;
@@ -30,7 +30,7 @@ const as = (token: string) => ({
 });
 
 describe('booking a technician', () => {
-  it('charges the price shown in the matches plus the 5% fee', async () => {
+  it('charges the price shown in the matches, with no booking fee on top', async () => {
     const c = await createCustomer();
     const request = await createRequest(c.token, categoryId);
 
@@ -41,7 +41,7 @@ describe('booking a technician', () => {
 
     const res = await as(c.token).post('/bookings', { repairRequestId: request.id, technicianId: budi.technician.id, scheduledAt: tomorrow() });
     expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ status: 'PENDING_ACCEPTANCE', servicePrice: 135_000, totalPrice: 141_750, paymentStatus: 'PENDING' });
+    expect(res.body).toMatchObject({ status: 'PENDING_ACCEPTANCE', servicePrice: 135_000, totalPrice: 135_000, paymentStatus: 'PENDING' });
 
     // The request is taken now, so it can't be booked twice
     const again = await as(c.token).post('/bookings', { repairRequestId: request.id, technicianId: budi.technician.id, scheduledAt: tomorrow() });
@@ -143,13 +143,13 @@ describe('on the job', () => {
     expect((await as(budi.token).patch(`/bookings/${id}/complete`)).status).toBe(400);
     let charges = (await as(customer.token).get(`/bookings/${id}`)).body.extraCharges;
     const declinedOptional = await as(customer.token).patch(`/bookings/${id}/extra-charges/${charges[0].id}/decline`);
-    expect(declinedOptional.body).toMatchObject({ status: 'IN_PROGRESS', totalPrice: 141_750 });
+    expect(declinedOptional.body).toMatchObject({ status: 'IN_PROGRESS', totalPrice: 135_000 });
 
-    // A required part declined: the job stops and the customer pays the check fee + 5%
+    // A required part declined: the job stops and the customer pays only the check fee
     await as(budi.token).post(`/bookings/${id}/extra-charges`, { item: 'Compressor', amount: 900_000, required: true });
     charges = (await as(customer.token).get(`/bookings/${id}`)).body.extraCharges;
     const stopped = await as(customer.token).patch(`/bookings/${id}/extra-charges/${charges[1].id}/decline`);
-    expect(stopped.body).toMatchObject({ status: 'STOPPED', totalPrice: 52_500 });
+    expect(stopped.body).toMatchObject({ status: 'STOPPED', totalPrice: 50_000 });
 
     expect((await as(budi.token).patch(`/bookings/${id}/complete`)).status).toBe(400);
     expect((await as(budi.token).patch(`/bookings/${id}/close-check`)).status).toBe(200);
@@ -175,7 +175,7 @@ describe('on the job', () => {
     await as(budi.token).post(`/bookings/${id}/extra-charges`, { item: 'Coolant refill', amount: 80_000, required: false });
     const charge = (await as(customer.token).get(`/bookings/${id}`)).body.extraCharges[0];
     const approved = await as(customer.token).patch(`/bookings/${id}/extra-charges/${charge.id}/approve`);
-    expect(approved.body.totalPrice).toBe(225_750); // (135.000 + 80.000) × 1.05
+    expect(approved.body.totalPrice).toBe(215_000); // 135.000 + 80.000
 
     const done = await as(budi.token).patch(`/bookings/${id}/complete`, {
       work: ['Cleaned the filter', 'Refilled coolant'],
@@ -189,6 +189,35 @@ describe('on the job', () => {
     expect((await as(customer.token).post(`/bookings/${id}/review`, { rating: 5 })).status).toBe(409);
     const tech = await prisma.technician.findUnique({ where: { id: budi.technician.id } });
     expect(tech).toMatchObject({ rating: 4, totalReviews: 1 });
+  });
+});
+
+describe('commission', () => {
+  it('pays the technician 88% of a job and 92% of a check fee, and counts the rest as revenue once paid', async () => {
+    const tech = await createTechnician([categoryId]);
+    const customer = await createCustomer();
+    const make = async (status: 'COMPLETED' | 'STOPPED', totalPrice: number) => {
+      const request = await prisma.repairRequest.create({
+        data: { customerId: customer.user.id, categoryId, description: 'Test job for earnings', latitude: -6.2, longitude: 106.8, status: 'COMPLETED' },
+      });
+      return prisma.booking.create({
+        data: {
+          repairRequestId: request.id, customerId: customer.user.id, technicianId: tech.technician.id, scheduledAt: new Date(),
+          status, servicePrice: totalPrice, totalPrice, paymentStatus: 'PAID', events: { create: { type: status, actorRole: 'TECHNICIAN' } },
+        },
+      });
+    };
+    await make('COMPLETED', 150_000);
+    await make('STOPPED', 50_000);
+
+    const earnings = (await as(tech.token).get('/technician/earnings')).body;
+    expect(earnings.bookings.map((b: any) => [b.checkVisit, b.earned]).sort()).toEqual([[false, 132_000], [true, 46_000]]);
+    expect(earnings.total).toBe(178_000);
+
+    const admin = await createAdmin();
+    const platform = (await as(admin.token).get('/admin/platform')).body;
+    // Only these two bookings are paid in this file's data so far: 12% of 150.000 + 8% of 50.000
+    expect(platform.revenueCommission).toBe(22_000);
   });
 });
 

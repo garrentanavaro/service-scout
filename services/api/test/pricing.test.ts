@@ -52,7 +52,7 @@ describe('app config', () => {
   it('serves the fee, check fee and limits the app shows', async () => {
     const res = await api().get('/config');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ serviceFeeRate: 0.05, checkFee: 50_000, maxTimeProposals: 3, planMinRating: 4.7 });
+    expect(res.body).toMatchObject({ commissionRate: 0.12, checkCommissionRate: 0.08, checkFee: 50_000, maxTimeProposals: 3, planMinRating: 4.7 });
     expect(res.body.defaultLocation).toEqual({ latitude: -6.2088, longitude: 106.8456, label: 'Jakarta' });
   });
 

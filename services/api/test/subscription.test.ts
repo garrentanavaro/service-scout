@@ -41,6 +41,8 @@ describe('maintenance plans', () => {
     const sub = await subscribeAndPay(await createCustomer());
     expect(sub).toMatchObject({ status: 'ACTIVE', method: 'QRIS', technicianId: topRated.technician.id });
     expect(sub.visits).toHaveLength(4);
+    // Rp 600.000 / 4 visits, minus the 12% commission
+    expect(sub.visits.every(v => v.payout === 132_000)).toBe(true);
   });
 
   it('refuses a unit the plan does not cover and a second active plan', async () => {

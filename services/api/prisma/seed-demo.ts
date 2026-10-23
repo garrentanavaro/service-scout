@@ -20,7 +20,8 @@ const DOMAIN = '@demo.servicescout.id';
 const PASSWORD = 'demo1234';
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-const FEE = 1.05;
+// No booking fee: what the customer pays is the technician's price; plan visits pay 88% of the plan's price per visit (12% commission)
+const TECH_SHARE = 0.88;
 
 const ago = (ms: number) => new Date(Date.now() - ms);
 const ahead = (ms: number) => new Date(Date.now() + ms);
@@ -129,7 +130,7 @@ async function main() {
   async function pastJob(t: Tech, customer: { id: string }, category: { id: string; basePrice: number }, rating: number, comment: string | null, daysAgo: number) {
     const done = ago(daysAgo * DAY);
     const service = category.basePrice;
-    const total = Math.round(service * FEE);
+    const total = service;
     const req = await requestFor(customer.id, category.id, 'Regular check and repair', 'COMPLETED', new Date(done.getTime() - 2 * DAY), {});
     const booking = await prisma.booking.create({
       data: {
@@ -170,7 +171,7 @@ async function main() {
     const b = await prisma.booking.create({
       data: {
         repairRequestId: req.id, customerId: rina.id, technicianId: budi.tech.id, scheduledAt: at(1, 10), status: 'SCHEDULED',
-        servicePrice: service, totalPrice: Math.round(service * FEE), createdAt: req.createdAt,
+        servicePrice: service, totalPrice: service, createdAt: req.createdAt,
         events: { create: [event('BOOKED', 'CUSTOMER', ago(5 * HOUR)), event('ACCEPTED', 'TECHNICIAN', ago(4 * HOUR))] },
       },
     });
@@ -185,7 +186,7 @@ async function main() {
     await prisma.booking.create({
       data: {
         repairRequestId: req.id, customerId: rina.id, technicianId: budi.tech.id, scheduledAt: ago(40 * 60 * 1000), status: 'IN_PROGRESS',
-        servicePrice: service, totalPrice: Math.round(service * FEE), createdAt: req.createdAt,
+        servicePrice: service, totalPrice: service, createdAt: req.createdAt,
         events: { create: [event('BOOKED', 'CUSTOMER', ago(DAY)), event('ACCEPTED', 'TECHNICIAN', ago(23 * HOUR)), event('ON_THE_WAY', 'TECHNICIAN', ago(HOUR)), event('STARTED', 'TECHNICIAN', ago(40 * 60 * 1000)), event('EXTRA_REQUESTED', 'TECHNICIAN', ago(10 * 60 * 1000))] },
         extraCharges: { create: { item: 'Replace capacitor (35 µF)', amount: 85000, required: true, note: 'The old one is swollen, so the motor can’t start.', createdAt: ago(10 * 60 * 1000) } },
       },
@@ -198,7 +199,7 @@ async function main() {
     await prisma.booking.create({
       data: {
         repairRequestId: req.id, customerId: rina.id, technicianId: andi.tech.id, scheduledAt: at(1, 14), proposedAt: at(2, 14), proposedBy: andi.user.id, proposalCount: 1,
-        status: 'RESCHEDULE_PROPOSED', servicePrice: service, totalPrice: Math.round(service * FEE), createdAt: req.createdAt,
+        status: 'RESCHEDULE_PROPOSED', servicePrice: service, totalPrice: service, createdAt: req.createdAt,
         events: { create: [event('BOOKED', 'CUSTOMER', ago(3 * HOUR)), event('TIME_PROPOSED', 'TECHNICIAN', ago(2 * HOUR))] },
       },
     });
@@ -210,7 +211,7 @@ async function main() {
     await prisma.booking.create({
       data: {
         repairRequestId: req.id, customerId: rina.id, technicianId: budi.tech.id, scheduledAt: at(-1, 9), status: 'COMPLETED',
-        servicePrice: service, totalPrice: Math.round(service * FEE), createdAt: req.createdAt,
+        servicePrice: service, totalPrice: service, createdAt: req.createdAt,
         completionWork: ['Replaced the heating element', 'Checked the thermostat and valve'],
         completionNote: 'The element was burnt out. Water heats normally now; descale it once a year.',
         events: { create: [event('BOOKED', 'CUSTOMER', ago(3 * DAY)), event('ACCEPTED', 'TECHNICIAN', ago(3 * DAY - HOUR)), event('ON_THE_WAY', 'TECHNICIAN', at(-1, 8)), event('STARTED', 'TECHNICIAN', at(-1, 9)), event('COMPLETED', 'TECHNICIAN', at(-1, 10))] },
@@ -220,7 +221,7 @@ async function main() {
   // 5. AC with Joko two weeks ago: paid and reviewed
   {
     const service = priceOf(joko, ac);
-    const total = Math.round(service * FEE);
+    const total = service;
     const req = await requestFor(rina.id, ac.id, 'AC dripping water inside the room', 'COMPLETED', ago(15 * DAY));
     const b = await prisma.booking.create({
       data: {
@@ -247,7 +248,7 @@ async function main() {
     if (plan) {
       const paidAt = ago(14 * DAY);
       const endsAt = new Date(paidAt); endsAt.setFullYear(endsAt.getFullYear() + 1);
-      const payout = Math.round(plan.price / plan.visits / FEE / 1000) * 1000;
+      const payout = Math.round(plan.price / plan.visits * TECH_SHARE / 1000) * 1000;
       const first = ago(10 * DAY);
       await prisma.customerSubscription.create({
         data: {
@@ -274,7 +275,7 @@ async function main() {
     await prisma.booking.create({
       data: {
         repairRequestId: req.id, customerId: hendra.id, technicianId: budi.tech.id, scheduledAt: at(1, 9), status: 'PENDING_ACCEPTANCE',
-        servicePrice: service, totalPrice: Math.round(service * FEE), createdAt: req.createdAt,
+        servicePrice: service, totalPrice: service, createdAt: req.createdAt,
         events: { create: [event('BOOKED', 'CUSTOMER', ago(30 * 60 * 1000))] },
       },
     });
@@ -285,7 +286,7 @@ async function main() {
     await prisma.booking.create({
       data: {
         repairRequestId: req.id, customerId: sari.id, technicianId: budi.tech.id, scheduledAt: at(0, 16), status: 'SCHEDULED',
-        servicePrice: service, totalPrice: Math.round(service * FEE), createdAt: req.createdAt,
+        servicePrice: service, totalPrice: service, createdAt: req.createdAt,
         events: { create: [event('BOOKED', 'CUSTOMER', ago(DAY)), event('ACCEPTED', 'TECHNICIAN', ago(DAY - HOUR))] },
       },
     });

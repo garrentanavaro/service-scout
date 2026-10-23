@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
-import { SERVICE_FEE_RATE, CHECK_FEE, MAX_TIME_PROPOSALS } from '../services/booking.service';
+import { COMMISSION_RATE, CHECK_COMMISSION_RATE, CHECK_FEE, MAX_TIME_PROPOSALS } from '../services/booking.service';
 import { PLAN_MIN_RATING } from '../services/subscription.service';
 import { MATCH_RADIUS_KM, WIDEN_RADIUS_KM } from '../services/repairRequest.service';
 
@@ -19,7 +19,8 @@ export const DEFAULT_LOCATION = { latitude: -6.2088, longitude: 106.8456, label:
 
 configRoutes.get('/', (_req, res) => {
   res.json({
-    serviceFeeRate: SERVICE_FEE_RATE,
+    commissionRate: COMMISSION_RATE,
+    checkCommissionRate: CHECK_COMMISSION_RATE,
     checkFee: CHECK_FEE,
     maxTimeProposals: MAX_TIME_PROPOSALS,
     planMinRating: PLAN_MIN_RATING,

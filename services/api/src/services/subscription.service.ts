@@ -2,7 +2,7 @@ import { PrismaClient, CustomerSubscription, Prisma } from '@prisma/client';
 import { createSnapTransaction, getStatus, isConfigured, isProduction, methodOf, resultOf } from '../utils/midtrans';
 import { haversineDistance } from '../utils/haversine';
 import { isSuspended } from '../utils/suspension';
-import { SERVICE_FEE_RATE } from './booking.service';
+import { COMMISSION_RATE } from './booking.service';
 const prisma = new PrismaClient();
 
 /** Plan visits only go to technicians rated this high or better. */
@@ -20,7 +20,8 @@ const subscriptionInclude = {
 } satisfies Prisma.CustomerSubscriptionInclude;
 
 /** What the technician earns per visit: an equal share of the plan, without the platform's 5% fee, rounded to Rp 1.000. */
-const payoutFor = (price: number, visits: number) => Math.round(price / visits / (1 + SERVICE_FEE_RATE) / 1000) * 1000;
+/** What a technician earns per plan visit: the plan's price per visit minus the 12% commission, to the nearest Rp 1.000. */
+const payoutFor = (price: number, visits: number) => Math.round(price / visits * (1 - COMMISSION_RATE) / 1000) * 1000;
 
 /** When the plan ends: a year or a month after it starts. */
 function endOf(start: Date, period: 'YEAR' | 'MONTH') {

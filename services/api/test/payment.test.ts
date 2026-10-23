@@ -19,7 +19,7 @@ beforeAll(async () => {
 beforeEach(() => midtrans.reset());
 
 /** A booking in [status] (finished jobs are paid), written straight to the database. */
-async function bookingIn(status: 'SCHEDULED' | 'COMPLETED' | 'STOPPED', totalPrice = 157_500) {
+async function bookingIn(status: 'SCHEDULED' | 'COMPLETED' | 'STOPPED', totalPrice = 150_000) {
   const customer = await createCustomer();
   const request = await prisma.repairRequest.create({
     data: { customerId: customer.user.id, categoryId, description: 'Drum does not spin', latitude: -6.2, longitude: 106.8, status: 'COMPLETED' },
@@ -49,7 +49,7 @@ describe('starting a payment', () => {
     const first = await pay(customer.token, booking.id);
     expect(first.status).toBe(200);
     expect(first.body.redirectUrl).toContain('midtrans.com');
-    expect(vi.mocked(createSnapTransaction).mock.calls[0][0]).toMatchObject({ amount: 157_500 });
+    expect(vi.mocked(createSnapTransaction).mock.calls[0][0]).toMatchObject({ amount: 150_000 });
 
     const second = await pay(customer.token, booking.id);
     expect(second.body.orderId).toBe(first.body.orderId);
@@ -57,9 +57,9 @@ describe('starting a payment', () => {
   });
 
   it('charges only the check fee for a stopped job', async () => {
-    const { customer, booking } = await bookingIn('STOPPED', 52_500);
+    const { customer, booking } = await bookingIn('STOPPED', 50_000);
     await pay(customer.token, booking.id);
-    expect(vi.mocked(createSnapTransaction).mock.calls[0][0]).toMatchObject({ amount: 52_500 });
+    expect(vi.mocked(createSnapTransaction).mock.calls[0][0]).toMatchObject({ amount: 50_000 });
   });
 
   it("is only for the booking's own customer", async () => {
@@ -75,7 +75,7 @@ describe('Midtrans notification', () => {
     const { customer, booking } = await bookingIn('COMPLETED');
     const { orderId } = (await pay(customer.token, booking.id)).body;
     midtrans.status = 'settlement';
-    const forged = { ...midtrans.notification(orderId, '157500.00'), signature_key: 'f'.repeat(128) };
+    const forged = { ...midtrans.notification(orderId, '150000.00'), signature_key: 'f'.repeat(128) };
     expect((await notify(forged)).status).toBe(403);
     expect((await prisma.booking.findUnique({ where: { id: booking.id } }))!.paymentStatus).toBe('PENDING');
   });
@@ -84,7 +84,7 @@ describe('Midtrans notification', () => {
     const { customer, booking } = await bookingIn('COMPLETED');
     const { orderId } = (await pay(customer.token, booking.id)).body;
     // Signed, but Midtrans itself still says pending
-    expect((await notify(midtrans.notification(orderId, '157500.00', { transaction_status: 'settlement' }))).status).toBe(200);
+    expect((await notify(midtrans.notification(orderId, '150000.00', { transaction_status: 'settlement' }))).status).toBe(200);
     expect(getStatus).toHaveBeenCalledWith(orderId);
     expect((await prisma.booking.findUnique({ where: { id: booking.id } }))!.paymentStatus).toBe('PENDING');
   });
@@ -94,7 +94,7 @@ describe('Midtrans notification', () => {
     const { orderId } = (await pay(customer.token, booking.id)).body;
     midtrans.status = 'settlement';
 
-    const body = midtrans.notification(orderId, '157500.00');
+    const body = midtrans.notification(orderId, '150000.00');
     const results = await Promise.all([
       notify(body), notify(body),
       api().post(`/bookings/${booking.id}/pay/refresh`).set('Authorization', customer.token),
@@ -112,7 +112,7 @@ describe('Midtrans notification', () => {
     const { customer, booking } = await bookingIn('COMPLETED');
     const first = (await pay(customer.token, booking.id)).body.orderId;
     midtrans.status = 'expire';
-    await notify(midtrans.notification(first, '157500.00'));
+    await notify(midtrans.notification(first, '150000.00'));
     expect((await prisma.payment.findUnique({ where: { bookingId: booking.id } }))!.status).toBe('FAILED');
 
     midtrans.status = 'pending';

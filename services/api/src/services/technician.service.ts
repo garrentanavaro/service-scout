@@ -1,12 +1,10 @@
 import { PrismaClient } from '@prisma/client';
 import { FavoriteService } from './favorite.service';
-import { SERVICE_FEE_RATE } from './booking.service';
+import { technicianEarning } from './booking.service';
 import { PricingService } from './pricing.service';
 import { PromotionService } from './promotion.service';
 import { SubscriptionService } from './subscription.service';
 
-/** What the technician keeps: the customer total without the platform's 5% fee. */
-const technicianShare = (totalPrice: number) => Math.round(totalPrice / (1 + SERVICE_FEE_RATE));
 const prisma = new PrismaClient();
 
 export class TechnicianService {
@@ -195,7 +193,7 @@ export class TechnicianService {
       orderBy: { updatedAt: 'desc' }
     });
 
-    // Finished maintenance-plan visits are paid per visit (their payout is already without the fee)
+    // Finished maintenance-plan visits are paid per visit (their payout is already after the commission)
     const planVisits = await SubscriptionService.completedVisits(tech.id);
 
     const now = new Date();
@@ -206,7 +204,7 @@ export class TechnicianService {
         id: b.id,
         completedAt: (b.events[0]?.createdAt ?? b.updatedAt).toISOString(),
         totalPrice: b.totalPrice,
-        earned: technicianShare(b.totalPrice),
+        earned: technicianEarning(b.totalPrice, b.status === 'STOPPED'),
         checkVisit: b.status === 'STOPPED',
         planVisit: false,
         customerName: b.customer.name,
