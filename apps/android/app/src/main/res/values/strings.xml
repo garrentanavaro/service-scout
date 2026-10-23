@@ -157,7 +157,11 @@
     <string name="pricing">Pricing</string>
     <string name="service_label">%1$s service</string>
     <string name="price_service">Service price</string>
-    <string name="price_fee">Service fee (%1$s)</string>
+    <string name="price_booking_fee">Booking fee</string>
+    <string name="price_free">Free</string>
+    <string name="price_customer_pays">Customer pays</string>
+    <string name="price_commission">ServiceScout commission (%1$s)</string>
+    <string name="price_technician_earns">Technician earns</string>
     <string name="price_total">Total</string>
     <string name="also_fixes">Also fixes</string>
     <string name="about">About</string>
@@ -251,10 +255,10 @@
     <string name="cd_collapse">Hide answer</string>
     <string name="faq_c_book_q">How do I book a technician?</string>
     <string name="faq_c_book_a">Tap +, pick the service, describe the problem and pin the location on the map. You see up to 3 matched technicians with their prices. Pick one and a time, and the technician accepts it or suggests another time.</string>
-    <string name="faq_c_fee_q">What is the service fee?</string>
-    <string name="faq_c_fee_a">ServiceScout adds a %1$s service fee on top of the technician\'s price, and on extra charges you approve. You see the full price before you book.</string>
+    <string name="faq_c_fee_q">Is there a booking fee?</string>
+    <string name="faq_c_fee_a">No. You pay the technician\'s price shown in the matches. ServiceScout\'s commission comes out of the technician\'s share, not your bill.</string>
     <string name="faq_c_extra_q">What if the technician needs extra parts?</string>
-    <string name="faq_c_extra_a">They send you an extra charge to approve or decline. If you decline a part the job can\'t go on without, the visit ends and you only pay the check fee of %1$s plus the %2$s service fee.</string>
+    <string name="faq_c_extra_a">They send you an extra charge to approve or decline. If you decline a part the job can\'t go on without, the visit ends and you only pay the check fee of %1$s.</string>
     <string name="faq_c_pay_q">How do I pay?</string>
     <string name="faq_c_pay_a">When the job is done, tap Pay on the request. You choose QRIS, an e-wallet, bank transfer or a card on Midtrans\'s secure page, and the request updates once the payment goes through.</string>
     <string name="faq_c_cancel_q">Can I cancel a booking?</string>
@@ -266,7 +270,7 @@
     <string name="faq_t_price_q">How is my price set?</string>
     <string name="faq_t_price_a">It starts from the service\'s standard price. Rules then adjust it: more for certified and top rated technicians, a little less while you\'re new. Customers see the same breakdown.</string>
     <string name="faq_t_earn_q">What do I earn?</string>
-    <string name="faq_t_earn_a">Your full price plus the extra charges the customer approves. The %1$s service fee is paid by the customer on top. If a customer declines a part the job needs, you earn the check fee of %2$s.</string>
+    <string name="faq_t_earn_a">You keep your price and approved extras minus ServiceScout\'s %1$s commission, and the customer pays nothing on top. If a customer declines a part the job needs, you earn the %2$s check fee minus a %3$s commission.</string>
     <string name="faq_t_boost_q">What does a boost do?</string>
     <string name="faq_t_boost_a">A boost shows a Promoted badge on your profile in matching for the days you pick. Rating still decides the order first, so good reviews matter most.</string>
     <string name="faq_t_plan_q">How do I get plan visits?</string>
@@ -434,7 +438,6 @@
     <string name="booking">Booking</string>
     <string name="customer">Customer</string>
     <string name="technician">Technician</string>
-    <string name="price_platform_fee">Platform fee (%1$s)</string>
     <string name="add_category">Add category</string>
     <string name="edit_category">Edit category</string>
     <string name="field_description">Description</string>
@@ -726,7 +729,7 @@
     <string name="extra_add_failed">Couldn’t send the extra charge. Try again.</string>
     <string name="extra_sent_toast">Sent to %1$s for approval</string>
     <string name="customer_declined_title">%1$s declined “%2$s”</string>
-    <string name="customer_declined_body">It was marked required, so the job stops here. Close it as a check visit and you’re paid the check fee.</string>
+    <string name="customer_declined_body">It was marked required, so the job stops here. Close it as a check visit and you’re paid the check fee, minus ServiceScout’s commission.</string>
     <string name="you_earn">You earn</string>
     <string name="close_check_visit">Close as check visit</string>
     <string name="line_job_waiting_close">Waiting for you to close the job</string>
@@ -1109,7 +1112,7 @@
     <!-- Phase 9: AD1 revenue -->
     <string name="revenue_title">Revenue</string>
     <string name="revenue_caption">What ServiceScout kept from payments so far</string>
-    <string name="revenue_fees">Service fees (%1$s of jobs)</string>
+    <string name="revenue_commission">Commission (%1$s of jobs)</string>
     <string name="revenue_boosts">Profile boosts</string>
     <string name="revenue_plans">Maintenance plans (after visit pay)</string>
     <plurals name="revenue_gmv">

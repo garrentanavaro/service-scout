@@ -19,19 +19,19 @@ class CustomerUiTest {
     }
 
     @Test
-    fun priceAddsTheFeeFromTheServer() {
-        assertEquals(PriceSplit(150_000.0, 7_500.0, 157_500.0), priceFromService(150_000.0))
-        val split = priceFromTotal(157_500.0)
-        assertEquals(150_000.0, split.service, 0.01)
-        assertEquals(7_500.0, split.fee, 0.01)
-        assertEquals("5%", feePercentText)
+    fun technicianKeepsTheirShareAfterTheCommission() {
+        assertEquals(132_000.0, technicianEarning(150_000.0), 0.01)
+        assertEquals(46_000.0, technicianEarning(50_000.0, checkVisit = true), 0.01)
+        assertEquals("12%", commissionPercentText)
+        assertEquals("8%", checkCommissionPercentText)
     }
 
     @Test
     fun followsNewRulesWithoutAnAppUpdate() {
-        RemoteConfig.current = AppConfig(serviceFeeRate = 0.075, checkFee = 60_000.0, maxTimeProposals = 2, planMinRating = 4.5)
-        assertEquals(165_000.0 * 1.075, priceFromService(165_000.0).total, 0.01)
-        assertEquals("7.5%", feePercentText)
+        RemoteConfig.current = AppConfig(commissionRate = 0.25, checkCommissionRate = 0.1, checkFee = 60_000.0, maxTimeProposals = 2, planMinRating = 4.5)
+        assertEquals(112_500.0, technicianEarning(150_000.0), 0.01)
+        assertEquals(54_000.0, technicianEarning(CHECK_FEE, checkVisit = true), 0.01)
+        assertEquals("25%", commissionPercentText)
         assertEquals(60_000.0, CHECK_FEE, 0.0)
         assertEquals(2, MAX_TIME_PROPOSALS)
         assertEquals("4.5", planMinRatingText)

@@ -59,6 +59,8 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.ui.customer.technicianEarning
+import com.servicescout.app.ui.customer.EarningsBreakdown
 import com.servicescout.app.ui.components.AddressBlock
 import com.servicescout.app.data.model.ExtraCharge
 import com.servicescout.app.data.model.TechnicianBooking
@@ -91,7 +93,6 @@ import com.servicescout.app.ui.components.hasJobReport
 import com.servicescout.app.ui.components.rememberToastState
 import com.servicescout.app.ui.customer.CHECK_FEE
 import com.servicescout.app.ui.customer.PriceRow
-import com.servicescout.app.ui.customer.SERVICE_FEE_RATE
 import com.servicescout.app.ui.customer.firstName
 import com.servicescout.app.ui.customer.payMethodLabel
 import com.servicescout.app.ui.theme.AppColors
@@ -323,11 +324,11 @@ private fun JobDetailContent(
                                 else stringResource(R.string.line_job_on_the_way_hidden, customerFirst)
                             "IN_PROGRESS" -> job.eventAt("STARTED")?.let { stringResource(R.string.started_at, Formatters.time(it)) }
                                 ?: stringResource(R.string.line_job_in_progress)
-                            // The technician keeps the total without the 5% fee
-                            "COMPLETED" -> stringResource(R.string.earnings_added, Formatters.rupiah(job.totalPrice / (1 + SERVICE_FEE_RATE)))
+                            // The technician keeps the total minus ServiceScout's commission
+                            "COMPLETED" -> stringResource(R.string.earnings_added, Formatters.rupiah(technicianEarning(job.totalPrice)))
                             "STOPPED" ->
                                 if (job.awaitingCheckClose) stringResource(R.string.line_job_waiting_close)
-                                else stringResource(R.string.line_job_check_closed, Formatters.rupiah(CHECK_FEE))
+                                else stringResource(R.string.line_job_check_closed, Formatters.rupiah(technicianEarning(CHECK_FEE, checkVisit = true)))
                             else -> stringResource(R.string.line_job_scheduled, customerFirst)
                         },
                         style = AppType.BodyMuted,
@@ -352,10 +353,7 @@ private fun JobDetailContent(
                 Spacer(Modifier.height(6.dp))
                 Text(stringResource(R.string.customer_declined_body), style = AppType.BodyMuted)
                 Spacer(Modifier.height(14.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PriceRow(stringResource(R.string.check_fee), Formatters.rupiah(CHECK_FEE))
-                    PriceRow(stringResource(R.string.you_earn), Formatters.rupiah(CHECK_FEE), bold = true)
-                }
+                EarningsBreakdown(CHECK_FEE, checkVisit = true)
             }
         }
         // Extra charges sent during the job and the customer's answers

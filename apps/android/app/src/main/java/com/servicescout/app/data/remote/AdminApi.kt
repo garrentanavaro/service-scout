@@ -88,7 +88,7 @@ data class AdminPlatformDto(
     val paidJobs: Int = 0,
     val gmv: Double = 0.0,
     val revenue: Double = 0.0,
-    val revenueFees: Double = 0.0,
+    val revenueCommission: Double = 0.0,
     val revenueBoosts: Double = 0.0,
     val revenuePlans: Double = 0.0,
 )

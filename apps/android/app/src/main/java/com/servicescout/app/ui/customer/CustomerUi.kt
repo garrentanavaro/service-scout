@@ -24,14 +24,25 @@ import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppType
 import com.servicescout.app.ui.util.Formatters
 
-/** Service fee rate (0.05 = 5%), from the API's GET /config (fallback in AppConfig). */
-val SERVICE_FEE_RATE: Double get() = RemoteConfig.current.serviceFeeRate
+/**
+ * ServiceScout's commission (0.12 = 12%) on jobs, approved extras and plan visits, from GET /config.
+ * It comes out of what the technician earns: the customer pays the technician's price, nothing on top.
+ */
+val COMMISSION_RATE: Double get() = RemoteConfig.current.commissionRate
+
+/** Commission on a stopped job's check fee (0.08 = 8%). */
+val CHECK_COMMISSION_RATE: Double get() = RemoteConfig.current.checkCommissionRate
 
 /** Visit & check fee when a required extra charge is declined, from the API's GET /config. */
 val CHECK_FEE: Double get() = RemoteConfig.current.checkFee
 
-/** "5%" for fee labels. */
-val feePercentText: String get() = Formatters.percentPlain(SERVICE_FEE_RATE * 100)
+/** "12%" and "8%" for commission labels. */
+val commissionPercentText: String get() = Formatters.percentPlain(COMMISSION_RATE * 100)
+val checkCommissionPercentText: String get() = Formatters.percentPlain(CHECK_COMMISSION_RATE * 100)
+
+/** What the technician keeps from what the customer paid: 88% of a job, 92% of a check fee (same rule as the API). */
+fun technicianEarning(total: Double, checkVisit: Boolean = false): Double =
+    total * (1 - if (checkVisit) CHECK_COMMISSION_RATE else COMMISSION_RATE)
 
 /** "4.7" for the plan-visit rule (technicians rated this or higher). */
 val planMinRatingText: String get() = Formatters.rating(RemoteConfig.current.planMinRating)
@@ -43,14 +54,13 @@ val Booking.pendingExtraCharge: ExtraCharge? get() = extraCharges.firstOrNull { 
 val Booking.stoppingCharge: ExtraCharge? get() = extraCharges.lastOrNull { it.status == "DECLINED" && it.required }
 
 /**
- * C9 Cost: service price, approved extras, the 5% fee and the total from the backend.
+ * C9 Cost: service price, approved extras and the total from the backend (no booking fee).
  * A stopped job shows the visit & check fee and the declined part instead.
  */
 @Composable
 fun BookingCost(booking: Booking, modifier: Modifier = Modifier) {
     val stopped = booking.status == "STOPPED"
     val approved = booking.extraCharges.filter { it.status == "APPROVED" }
-    val beforeFee = if (stopped) CHECK_FEE else booking.servicePrice + approved.sumOf { it.amount }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (stopped) {
             PriceRow(stringResource(R.string.check_fee), Formatters.rupiah(CHECK_FEE))
@@ -59,7 +69,6 @@ fun BookingCost(booking: Booking, modifier: Modifier = Modifier) {
             PriceRow(stringResource(R.string.price_service), Formatters.rupiah(booking.servicePrice))
             approved.forEach { PriceRow(stringResource(R.string.extra_approved_line, it.item), Formatters.rupiah(it.amount)) }
         }
-        PriceRow(stringResource(R.string.price_fee, feePercentText), Formatters.rupiah(booking.totalPrice - beforeFee))
         HorizontalDivider(color = AppColors.Hairline)
         PriceRow(stringResource(R.string.price_total), Formatters.rupiah(booking.totalPrice), bold = true)
     }
@@ -95,23 +104,29 @@ fun pickHeroRequest(requests: List<RepairRequest>): Pair<RepairRequest, DisplayS
         .firstOrNull()
 }
 
-/** Service price + 5% fee = total. Totals from the backend are split back into the two lines. */
-data class PriceSplit(val service: Double, val fee: Double, val total: Double)
-
-fun priceFromService(service: Double) = PriceSplit(service, service * SERVICE_FEE_RATE, service * (1 + SERVICE_FEE_RATE))
-
-fun priceFromTotal(total: Double): PriceSplit {
-    val service = total / (1 + SERVICE_FEE_RATE)
-    return PriceSplit(service, total - service, total)
+/** What the customer sees: the technician's price, no booking fee, the same total. */
+@Composable
+fun PriceBreakdown(total: Double, modifier: Modifier = Modifier, divider: Boolean = true) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PriceRow(stringResource(R.string.price_service), Formatters.rupiah(total))
+        PriceRow(stringResource(R.string.price_booking_fee), stringResource(R.string.price_free), valueColor = AppColors.Primary)
+        if (divider) HorizontalDivider(color = AppColors.Hairline)
+        PriceRow(stringResource(R.string.price_total), Formatters.rupiah(total), bold = true)
+    }
 }
 
+/** What technicians and admins see: what the customer pays, ServiceScout's commission, what the technician keeps. */
 @Composable
-fun PriceBreakdown(price: PriceSplit, modifier: Modifier = Modifier, divider: Boolean = true, feeLabel: String? = null) {
+fun EarningsBreakdown(total: Double, modifier: Modifier = Modifier, checkVisit: Boolean = false, earnerLabel: String = stringResource(R.string.you_earn)) {
+    val earned = technicianEarning(total, checkVisit)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PriceRow(stringResource(R.string.price_service), Formatters.rupiah(price.service))
-        PriceRow(feeLabel ?: stringResource(R.string.price_fee, feePercentText), Formatters.rupiah(price.fee))
-        if (divider) HorizontalDivider(color = AppColors.Hairline)
-        PriceRow(stringResource(R.string.price_total), Formatters.rupiah(price.total), bold = true)
+        PriceRow(stringResource(R.string.price_customer_pays), Formatters.rupiah(total))
+        PriceRow(
+            stringResource(R.string.price_commission, if (checkVisit) checkCommissionPercentText else commissionPercentText),
+            "− " + Formatters.rupiah(total - earned),
+        )
+        HorizontalDivider(color = AppColors.Hairline)
+        PriceRow(earnerLabel, Formatters.rupiah(earned), bold = true)
     }
 }
 

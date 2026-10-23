@@ -54,7 +54,8 @@ import com.servicescout.app.ui.components.TopBar
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.components.rememberToastState
 import com.servicescout.app.ui.customer.CHECK_FEE
-import com.servicescout.app.ui.customer.feePercentText
+import com.servicescout.app.ui.customer.checkCommissionPercentText
+import com.servicescout.app.ui.customer.commissionPercentText
 import com.servicescout.app.ui.customer.planMinRatingText
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
@@ -116,8 +117,8 @@ private fun HelpContent(forTechnician: Boolean, support: SupportContacts, toastS
 @Composable
 private fun customerFaqs() = listOf(
     stringResource(R.string.faq_c_book_q) to stringResource(R.string.faq_c_book_a),
-    stringResource(R.string.faq_c_fee_q) to stringResource(R.string.faq_c_fee_a, feePercentText),
-    stringResource(R.string.faq_c_extra_q) to stringResource(R.string.faq_c_extra_a, Formatters.rupiah(CHECK_FEE), feePercentText),
+    stringResource(R.string.faq_c_fee_q) to stringResource(R.string.faq_c_fee_a),
+    stringResource(R.string.faq_c_extra_q) to stringResource(R.string.faq_c_extra_a, Formatters.rupiah(CHECK_FEE)),
     stringResource(R.string.faq_c_pay_q) to stringResource(R.string.faq_c_pay_a),
     stringResource(R.string.faq_c_cancel_q) to stringResource(R.string.faq_c_cancel_a),
     stringResource(R.string.faq_c_plan_q) to stringResource(R.string.faq_c_plan_a, planMinRatingText),
@@ -127,7 +128,7 @@ private fun customerFaqs() = listOf(
 private fun technicianFaqs() = listOf(
     stringResource(R.string.faq_t_verify_q) to stringResource(R.string.faq_t_verify_a),
     stringResource(R.string.faq_t_price_q) to stringResource(R.string.faq_t_price_a),
-    stringResource(R.string.faq_t_earn_q) to stringResource(R.string.faq_t_earn_a, feePercentText, Formatters.rupiah(CHECK_FEE)),
+    stringResource(R.string.faq_t_earn_q) to stringResource(R.string.faq_t_earn_a, commissionPercentText, Formatters.rupiah(CHECK_FEE), checkCommissionPercentText),
     stringResource(R.string.faq_t_boost_q) to stringResource(R.string.faq_t_boost_a),
     stringResource(R.string.faq_t_plan_q) to stringResource(R.string.faq_t_plan_a, planMinRatingText),
     stringResource(R.string.faq_t_online_q) to stringResource(R.string.faq_t_online_a),

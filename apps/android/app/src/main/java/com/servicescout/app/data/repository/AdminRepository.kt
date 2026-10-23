@@ -54,7 +54,7 @@ data class AdminPlatform(
     val paidJobs: Int = 0,
     val gmv: Double = 0.0,
     val revenue: Double = 0.0,
-    val revenueFees: Double = 0.0,
+    val revenueCommission: Double = 0.0,
     val revenueBoosts: Double = 0.0,
     val revenuePlans: Double = 0.0,
 )
@@ -304,6 +304,6 @@ class FakeAdminRepository @Inject constructor() : AdminRepository {
     override suspend fun platform(): AdminPlatform =
         AdminPlatform(
             customers = 48, technicians = technicianList.count { it.verificationStatus == "APPROVED" }, categories = categoryList.size,
-            paidJobs = 31, gmv = 7_420_000.0, revenue = 1_118_000.0, revenueFees = 206_000.0, revenueBoosts = 396_000.0, revenuePlans = 516_000.0,
+            paidJobs = 31, gmv = 7_420_000.0, revenue = 1_118_000.0, revenueCommission = 206_000.0, revenueBoosts = 396_000.0, revenuePlans = 516_000.0,
         )
 }

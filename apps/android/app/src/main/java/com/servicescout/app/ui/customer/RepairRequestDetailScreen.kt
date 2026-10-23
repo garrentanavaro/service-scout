@@ -256,7 +256,7 @@ fun RepairRequestDetailScreen(
                     charge = charge,
                     technicianFirstName = first,
                     categoryName = request.category.name,
-                    totalIfApproved = booking.totalPrice + charge.amount * (1 + SERVICE_FEE_RATE),
+                    totalIfApproved = booking.totalPrice + charge.amount,
                     answering = state.isAnswering,
                     onApprove = { answer(true, charge, booking.id); confirm = null },
                     onDecline = { answer(false, charge, booking.id); confirm = null },
@@ -392,7 +392,6 @@ private fun DeclineExtraSheet(
     onDecline: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val checkTotal = CHECK_FEE * (1 + SERVICE_FEE_RATE)
     ConfirmSheet(
         title = stringResource(R.string.decline_extra_title, charge.item),
         body = stringResource(R.string.decline_extra_body, technicianFirstName, categoryName),
@@ -406,9 +405,8 @@ private fun DeclineExtraSheet(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PriceRow(stringResource(R.string.check_fee), Formatters.rupiah(CHECK_FEE))
-            PriceRow(stringResource(R.string.price_fee, feePercentText), Formatters.rupiah(checkTotal - CHECK_FEE))
             HorizontalDivider(color = AppColors.Hairline)
-            PriceRow(stringResource(R.string.you_pay), Formatters.rupiah(checkTotal), bold = true)
+            PriceRow(stringResource(R.string.you_pay), Formatters.rupiah(CHECK_FEE), bold = true)
             Text(
                 stringResource(R.string.instead_of, Formatters.rupiah(totalIfApproved)),
                 style = AppType.Micro.copy(fontSize = 12.sp),
@@ -435,7 +433,6 @@ private fun ExtraChargeRequestCard(
     onApprove: () -> Unit,
     onDecline: () -> Unit,
 ) {
-    val fee = charge.amount * SERVICE_FEE_RATE
     Column(
         Modifier
             .fillMaxWidth()
@@ -463,9 +460,8 @@ private fun ExtraChargeRequestCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PriceRow(stringResource(R.string.extra_original_total), Formatters.rupiah(booking.totalPrice))
             PriceRow(stringResource(R.string.extra_line, charge.item), "+ " + Formatters.rupiah(charge.amount))
-            PriceRow(stringResource(R.string.price_fee, feePercentText), "+ " + Formatters.rupiah(fee))
             HorizontalDivider(color = AppColors.Hairline)
-            PriceRow(stringResource(R.string.extra_new_total), Formatters.rupiah(booking.totalPrice + charge.amount + fee), bold = true)
+            PriceRow(stringResource(R.string.extra_new_total), Formatters.rupiah(booking.totalPrice + charge.amount), bold = true)
         }
         Spacer(Modifier.height(14.dp))
         Text(

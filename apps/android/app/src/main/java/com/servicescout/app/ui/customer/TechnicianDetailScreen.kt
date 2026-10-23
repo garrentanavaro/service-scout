@@ -284,7 +284,7 @@ private fun PricingCard(match: TechnicianMatch, categoryName: String?) {
                 label = categoryName?.let { stringResource(R.string.service_label, it) },
             )
             Spacer(Modifier.width(16.dp))
-            PriceBreakdown(priceFromService(match.basePrice), Modifier.weight(1f))
+            PriceBreakdown(match.basePrice, Modifier.weight(1f))
         }
         // Standard price + this technician's adjustments (only known when opened from a repair request)
         val pricing = match.pricing

@@ -527,11 +527,11 @@ private fun DetailLine(icon: ImageVector, title: String, subtitle: String, onCli
     }
 }
 
-/** What booking each visit would cost (standard prices + 5% fee), the plan discount, and what is paid today. */
+/** What booking each visit would cost (standard prices), the plan discount, and what is paid today. */
 @Composable
 private fun PriceCard(plan: MaintenancePlan, units: List<PlanUnit>) {
     val perVisit = units.sumOf { u -> plan.categories.firstOrNull { it.id == u.categoryId }?.basePrice ?: 0.0 }
-    val regular = priceFromService(perVisit * plan.visits).total
+    val regular = perVisit * plan.visits
     val discount = if (regular > plan.price) ((regular - plan.price) / regular * 100).roundToInt() else 0
     FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

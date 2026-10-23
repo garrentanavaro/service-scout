@@ -1,6 +1,5 @@
 package com.servicescout.app.ui.admin
 
-import com.servicescout.app.ui.customer.feePercentText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.ui.customer.commissionPercentText
 import com.servicescout.app.data.repository.AdminPlatform
 import com.servicescout.app.ui.customer.PriceRow
 import com.servicescout.app.data.repository.FakeAdminRepository
@@ -246,7 +246,7 @@ private fun RevenueCard(platform: AdminPlatform) {
         Text(stringResource(R.string.revenue_caption), style = AppType.BodyMuted)
         Spacer(Modifier.height(14.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PriceRow(stringResource(R.string.revenue_fees, feePercentText), Formatters.rupiah(platform.revenueFees))
+            PriceRow(stringResource(R.string.revenue_commission, commissionPercentText), Formatters.rupiah(platform.revenueCommission))
             PriceRow(stringResource(R.string.revenue_boosts), Formatters.rupiah(platform.revenueBoosts))
             PriceRow(stringResource(R.string.revenue_plans), Formatters.rupiah(platform.revenuePlans))
             HorizontalDivider(color = AppColors.Hairline)

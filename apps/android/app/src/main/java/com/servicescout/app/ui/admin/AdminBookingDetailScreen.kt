@@ -1,6 +1,5 @@
 package com.servicescout.app.ui.admin
 
-import com.servicescout.app.ui.customer.feePercentText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.ui.customer.EarningsBreakdown
 import com.servicescout.app.data.model.Booking
 import com.servicescout.app.data.repository.AdminTechnician
 import com.servicescout.app.data.repository.FakeAdminRepository
@@ -50,9 +50,7 @@ import com.servicescout.app.ui.components.StatusChip
 import com.servicescout.app.ui.components.TopBar
 import com.servicescout.app.ui.components.bookingStatusOf
 import com.servicescout.app.ui.components.canvasBackground
-import com.servicescout.app.ui.customer.PriceBreakdown
 import com.servicescout.app.ui.customer.firstName
-import com.servicescout.app.ui.customer.priceFromTotal
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
@@ -184,7 +182,7 @@ private fun AdminBookingContent(
             }
         }
         FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.cost), horizontalAlignment = Alignment.Start) {
-            PriceBreakdown(priceFromTotal(booking.totalPrice), feeLabel = stringResource(R.string.price_platform_fee, feePercentText))
+            EarningsBreakdown(booking.totalPrice, checkVisit = booking.status == "STOPPED", earnerLabel = stringResource(R.string.price_technician_earns))
         }
         Spacer(Modifier.height(40.dp))
     }

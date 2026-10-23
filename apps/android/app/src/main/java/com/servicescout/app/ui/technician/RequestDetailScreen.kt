@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.ui.customer.EarningsBreakdown
 import com.servicescout.app.ui.components.AddressBlock
 import com.servicescout.app.data.remote.mediaUrl
 import com.servicescout.app.data.model.MAX_TIME_PROPOSALS
@@ -58,9 +59,7 @@ import com.servicescout.app.ui.components.StatusChip
 import com.servicescout.app.ui.components.TopBar
 import com.servicescout.app.ui.components.bookingStatusOf
 import com.servicescout.app.ui.components.canvasBackground
-import com.servicescout.app.ui.customer.PriceBreakdown
 import com.servicescout.app.ui.customer.firstName
-import com.servicescout.app.ui.customer.priceFromTotal
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppShapes
 import com.servicescout.app.ui.theme.AppSpacing
@@ -206,7 +205,8 @@ private fun RequestDetailContent(booking: TechnicianBooking, distanceKm: Double?
             }
         }
         FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-            PriceBreakdown(priceFromTotal(booking.totalPrice))
+            // What this job pays the technician after ServiceScout's commission
+            EarningsBreakdown(booking.totalPrice)
         }
         // Room to scroll the price card above the action panel (taller when the no-proposals note shows)
         Spacer(Modifier.height(if (booking.canProposeTime) 200.dp else 290.dp))

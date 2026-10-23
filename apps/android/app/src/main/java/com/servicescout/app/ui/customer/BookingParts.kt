@@ -145,7 +145,7 @@ fun BookingSummary(
             PickerPill(Icons.Outlined.Schedule, Formatters.time(at.time), onPickTime)
         }
         Spacer(Modifier.height(18.dp))
-        PriceBreakdown(priceFromService(match.basePrice), divider = false)
+        PriceBreakdown(match.basePrice, divider = false)
         Spacer(Modifier.height(16.dp))
         Text(
             stringResource(R.string.booking_note, firstName(match.name)),

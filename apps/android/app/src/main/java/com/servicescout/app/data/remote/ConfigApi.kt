@@ -6,7 +6,9 @@ import retrofit2.http.GET
 /** Business rules from GET /config. The defaults are the app's fallback when the API can't be reached. */
 @Serializable
 data class AppConfig(
-    val serviceFeeRate: Double = 0.05,
+    /** ServiceScout's commission, taken from the technician's earnings: jobs, extras and plan visits (0.12), check fees (0.08). */
+    val commissionRate: Double = 0.12,
+    val checkCommissionRate: Double = 0.08,
     val checkFee: Double = 50_000.0,
     val maxTimeProposals: Int = 3,
     val planMinRating: Double = 4.7,

@@ -116,7 +116,7 @@ private fun RequestSentContent(booking: Booking?, onGoHome: () -> Unit, onSeeReq
                     Spacer(Modifier.height(14.dp))
                     HorizontalDivider(color = AppColors.Hairline)
                     Spacer(Modifier.height(14.dp))
-                    PriceBreakdown(priceFromTotal(booking.totalPrice), divider = false)
+                    PriceBreakdown(booking.totalPrice, divider = false)
                 }
             }
             Spacer(Modifier.height(180.dp))

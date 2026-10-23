@@ -65,7 +65,7 @@ class ApiAdminRepository @Inject constructor(
 
     override suspend fun platform(): AdminPlatform =
         api.getPlatform().let {
-            AdminPlatform(it.customers, it.technicians, it.categories, it.paidJobs, it.gmv, it.revenue, it.revenueFees, it.revenueBoosts, it.revenuePlans)
+            AdminPlatform(it.customers, it.technicians, it.categories, it.paidJobs, it.gmv, it.revenue, it.revenueCommission, it.revenueBoosts, it.revenuePlans)
         }
 }
 
