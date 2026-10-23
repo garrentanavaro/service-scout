@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.technician
 
+import com.servicescout.app.ui.util.userMessage
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -42,7 +43,7 @@ class JobDetailViewModel @Inject constructor(
                 val profile = runCatching { repository.getProfile() }.getOrNull()
                 _state.value = JobDetailState(booking = booking, profile = profile)
             } catch (e: Exception) {
-                _state.value = JobDetailState(error = e.message)
+                _state.value = JobDetailState(error = userMessage(e))
             }
         }
     }

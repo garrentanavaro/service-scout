@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.technician
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.TechnicianBooking
@@ -41,7 +42,7 @@ class ActiveJobsViewModel @Inject constructor(
                     inProgress = all.filter { it.status == "IN_PROGRESS" || it.status == "ON_THE_WAY" || it.awaitingCheckClose }
                 )
             } catch (e: Exception) {
-                _state.value = ActiveJobsState(error = e.message)
+                _state.value = ActiveJobsState(error = userMessage(e))
             }
         }
     }

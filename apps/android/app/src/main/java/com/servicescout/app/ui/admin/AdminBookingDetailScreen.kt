@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.admin
 
+import com.servicescout.app.ui.customer.feePercentText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -183,7 +184,7 @@ private fun AdminBookingContent(
             }
         }
         FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.cost), horizontalAlignment = Alignment.Start) {
-            PriceBreakdown(priceFromTotal(booking.totalPrice), feeLabel = stringResource(R.string.price_platform_fee))
+            PriceBreakdown(priceFromTotal(booking.totalPrice), feeLabel = stringResource(R.string.price_platform_fee, feePercentText))
         }
         Spacer(Modifier.height(40.dp))
     }

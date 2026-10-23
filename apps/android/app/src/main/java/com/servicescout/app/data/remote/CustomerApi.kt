@@ -65,6 +65,24 @@ interface BookingApi {
 }
 
 /** Booking chat, used by both the customer and the technician of a booking. */
+/** One update on a booking, from the reader's side (GET /notifications). [name] is the other person on the booking. */
+@kotlinx.serialization.Serializable
+data class AppNotification(
+    val id: String,
+    val type: String,
+    val actorRole: String? = null,
+    val createdAt: String,
+    val bookingId: String,
+    val requestId: String,
+    val categoryName: String,
+    val name: String,
+)
+
+interface NotificationApi {
+    @GET("notifications")
+    suspend fun list(): List<AppNotification>
+}
+
 /** Maintenance plans (C15): the plans, and the customer's own plan. */
 interface PlanApi {
     @GET("plans")

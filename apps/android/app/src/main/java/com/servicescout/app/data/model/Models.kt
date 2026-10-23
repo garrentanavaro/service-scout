@@ -82,7 +82,7 @@ data class BookingRequest(
 )
 
 /** Same cap as the API: a technician can suggest a new time this many times per booking. */
-const val MAX_TIME_PROPOSALS = 3
+val MAX_TIME_PROPOSALS: Int get() = com.servicescout.app.data.repository.RemoteConfig.current.maxTimeProposals
 
 @Serializable
 data class ProposeTimeRequest(

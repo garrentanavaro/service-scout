@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.customer
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.LiveLocation
@@ -41,7 +42,7 @@ class RepairRequestDetailViewModel @Inject constructor(
                 val req = repository.getRepairRequest(id)
                 _state.value = RepairRequestDetailState(request = req)
             } catch (e: Exception) {
-                _state.value = RepairRequestDetailState(error = e.message)
+                _state.value = RepairRequestDetailState(error = userMessage(e))
             }
         }
     }
@@ -124,7 +125,7 @@ class RepairRequestDetailViewModel @Inject constructor(
                 repository.acceptProposal(bookingId)
                 load(requestId)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(error = e.message)
+                _state.value = _state.value.copy(error = userMessage(e))
             }
         }
     }
@@ -135,7 +136,7 @@ class RepairRequestDetailViewModel @Inject constructor(
                 repository.cancelBooking(bookingId, reason)
                 load(requestId)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(error = e.message)
+                _state.value = _state.value.copy(error = userMessage(e))
             }
         }
     }
@@ -146,7 +147,7 @@ class RepairRequestDetailViewModel @Inject constructor(
                 repository.cancelRequest(requestId)
                 load(requestId)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(error = e.message)
+                _state.value = _state.value.copy(error = userMessage(e))
             }
         }
     }
@@ -173,7 +174,7 @@ class RepairRequestDetailViewModel @Inject constructor(
                 repository.rejectProposal(bookingId)
                 load(requestId)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(error = e.message)
+                _state.value = _state.value.copy(error = userMessage(e))
             }
         }
     }

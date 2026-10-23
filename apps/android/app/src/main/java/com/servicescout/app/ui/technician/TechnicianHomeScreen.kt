@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.ui.notifications.NotificationBell
 import com.servicescout.app.data.model.TechnicianBooking
 import com.servicescout.app.data.model.TechnicianProfile
 import com.servicescout.app.ui.components.BrandLogo
@@ -81,6 +82,7 @@ fun TechnicianHomeScreen(
     onJobSelected: (String) -> Unit,
     onViewAllRequests: () -> Unit,
     onNavigateTab: (String) -> Unit,
+    onOpenNotifications: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val viewModel: TechnicianHomeViewModel = hiltViewModel()
@@ -111,11 +113,11 @@ fun TechnicianHomeScreen(
         val profile = state.profile
         when {
             profile == null && state.isLoading -> Column(Modifier.fillMaxSize()) {
-                HomeHeader(0, onViewAllRequests)
+                HomeHeader(0, onViewAllRequests, onOpenNotifications)
                 LoadingPattern()
             }
             profile == null -> Column(Modifier.fillMaxSize()) {
-                HomeHeader(0, onViewAllRequests)
+                HomeHeader(0, onViewAllRequests, onOpenNotifications)
                 CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
             }
             else -> TechnicianHomeContent(
@@ -125,6 +127,7 @@ fun TechnicianHomeScreen(
                 onRequestSelected = onRequestSelected,
                 onJobSelected = onJobSelected,
                 onViewAllRequests = onViewAllRequests,
+                onOpenNotifications = onOpenNotifications,
                 onAccept = { prompts.accept(it) },
                 onPropose = { prompts.propose(context, it) },
                 onDecline = { prompts.decline(it) },
@@ -152,6 +155,7 @@ private fun TechnicianHomeContent(
     onRequestSelected: (String) -> Unit,
     onJobSelected: (String) -> Unit,
     onViewAllRequests: () -> Unit,
+    onOpenNotifications: () -> Unit = {},
     onAccept: (TechnicianBooking) -> Unit,
     onPropose: (TechnicianBooking) -> Unit,
     onDecline: (TechnicianBooking) -> Unit,
@@ -171,7 +175,7 @@ private fun TechnicianHomeContent(
     var expanded by remember { mutableStateOf<Int?>(0) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        HomeHeader(pending.size, onViewAllRequests)
+        HomeHeader(pending.size, onViewAllRequests, onOpenNotifications)
         Column(Modifier.padding(horizontal = AppSpacing.ScreenMargin), verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap)) {
             if (showBanner && profile.verificationStatus != "APPROVED") {
                 if (profile.verificationStatus == "REJECTED") {
@@ -324,13 +328,12 @@ private fun SectionTitle(text: String, onClick: (() -> Unit)? = null) {
 }
 
 @Composable
-private fun HomeHeader(pendingCount: Int, onViewAllRequests: () -> Unit) {
+private fun HomeHeader(pendingCount: Int, onViewAllRequests: () -> Unit, onOpenNotifications: () -> Unit = {}) {
     Box(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = AppSpacing.ScreenMargin, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Notifications arrive with push (Phase 5)
-        CircleIconButton(Icons.Outlined.Notifications, stringResource(R.string.cd_notifications), {}, modifier = Modifier.align(Alignment.CenterStart))
+        NotificationBell(onOpenNotifications, Modifier.align(Alignment.CenterStart))
         BrandLogo(size = 44.dp)
         CounterPill(
             Icons.Outlined.Inbox,

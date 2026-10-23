@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.customer
 
+import com.servicescout.app.data.repository.RemoteConfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,11 +24,17 @@ import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppType
 import com.servicescout.app.ui.util.Formatters
 
-/** Service fee rate shown to customers; mirrors SERVICE_FEE_RATE in services/api booking.service.ts. */
-const val SERVICE_FEE_RATE = 0.05
+/** Service fee rate (0.05 = 5%), from the API's GET /config (fallback in AppConfig). */
+val SERVICE_FEE_RATE: Double get() = RemoteConfig.current.serviceFeeRate
 
-/** Visit & check fee when a required extra charge is declined; mirrors CHECK_FEE in booking.service.ts. */
-const val CHECK_FEE = 50_000.0
+/** Visit & check fee when a required extra charge is declined, from the API's GET /config. */
+val CHECK_FEE: Double get() = RemoteConfig.current.checkFee
+
+/** "5%" for fee labels. */
+val feePercentText: String get() = Formatters.percentPlain(SERVICE_FEE_RATE * 100)
+
+/** "4.7" for the plan-visit rule (technicians rated this or higher). */
+val planMinRatingText: String get() = Formatters.rating(RemoteConfig.current.planMinRating)
 
 /** The extra charge waiting for the customer's answer, if any (one at a time). */
 val Booking.pendingExtraCharge: ExtraCharge? get() = extraCharges.firstOrNull { it.status == "PENDING" }
@@ -52,7 +59,7 @@ fun BookingCost(booking: Booking, modifier: Modifier = Modifier) {
             PriceRow(stringResource(R.string.price_service), Formatters.rupiah(booking.servicePrice))
             approved.forEach { PriceRow(stringResource(R.string.extra_approved_line, it.item), Formatters.rupiah(it.amount)) }
         }
-        PriceRow(stringResource(R.string.price_fee), Formatters.rupiah(booking.totalPrice - beforeFee))
+        PriceRow(stringResource(R.string.price_fee, feePercentText), Formatters.rupiah(booking.totalPrice - beforeFee))
         HorizontalDivider(color = AppColors.Hairline)
         PriceRow(stringResource(R.string.price_total), Formatters.rupiah(booking.totalPrice), bold = true)
     }
@@ -101,7 +108,7 @@ fun priceFromTotal(total: Double): PriceSplit {
 fun PriceBreakdown(price: PriceSplit, modifier: Modifier = Modifier, divider: Boolean = true, feeLabel: String? = null) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PriceRow(stringResource(R.string.price_service), Formatters.rupiah(price.service))
-        PriceRow(feeLabel ?: stringResource(R.string.price_fee), Formatters.rupiah(price.fee))
+        PriceRow(feeLabel ?: stringResource(R.string.price_fee, feePercentText), Formatters.rupiah(price.fee))
         if (divider) HorizontalDivider(color = AppColors.Hairline)
         PriceRow(stringResource(R.string.price_total), Formatters.rupiah(price.total), bold = true)
     }

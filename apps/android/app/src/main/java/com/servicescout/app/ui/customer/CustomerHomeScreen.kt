@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.ui.notifications.NotificationBell
 import com.servicescout.app.data.model.RepairRequest
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.ui.components.AvatarSphere
@@ -171,12 +172,7 @@ private fun HomeHeader(activeCount: Int, onNavigateTab: (String) -> Unit) {
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = AppSpacing.ScreenMargin, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CircleIconButton(
-            Icons.Outlined.Notifications,
-            stringResource(R.string.cd_notifications),
-            { onNavigateTab(CustomerRoutes.NOTIFICATIONS) },
-            modifier = Modifier.align(Alignment.CenterStart),
-        )
+        NotificationBell({ onNavigateTab(CustomerRoutes.NOTIFICATIONS) }, Modifier.align(Alignment.CenterStart))
         BrandLogo(size = 44.dp)
         CounterPill(
             Icons.Outlined.Build,

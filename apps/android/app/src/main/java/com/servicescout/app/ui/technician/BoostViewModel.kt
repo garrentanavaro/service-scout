@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.technician
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.PromotionOverview
@@ -35,7 +36,7 @@ class BoostViewModel @Inject constructor(
             _state.value = try {
                 _state.value.copy(overview = repository.getPromotions(), isLoading = false)
             } catch (e: Exception) {
-                _state.value.copy(isLoading = false, error = e.message)
+                _state.value.copy(isLoading = false, error = userMessage(e))
             }
         }
     }

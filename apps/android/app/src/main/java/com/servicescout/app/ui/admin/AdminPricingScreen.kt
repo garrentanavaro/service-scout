@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.admin
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,7 +81,7 @@ class AdminPricingViewModel @Inject constructor(
                 val categories = runCatching { repository.categories() }.getOrDefault(emptyList()).map { it.category }
                 PricingState(settings = repository.pricing(), example = categories.firstOrNull { it.name == "AC" } ?: categories.firstOrNull(), isLoading = false)
             } catch (e: Exception) {
-                _state.value.copy(isLoading = false, error = e.message)
+                _state.value.copy(isLoading = false, error = userMessage(e))
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.technician
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.TechnicianBooking
@@ -38,7 +39,7 @@ class TechnicianHomeViewModel @Inject constructor(
                 val bookings = repository.getBookings()
                 _state.value = TechnicianHomeState(profile = profile, bookings = bookings)
             } catch (e: Exception) {
-                _state.value = TechnicianHomeState(error = e.message)
+                _state.value = TechnicianHomeState(error = userMessage(e))
             }
         }
     }
@@ -55,7 +56,7 @@ class TechnicianHomeViewModel @Inject constructor(
                 val bookings = repository.getBookings()
                 _state.value = _state.value.copy(bookings = bookings, isActing = false)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isActing = false, actionError = e.message ?: "Action failed")
+                _state.value = _state.value.copy(isActing = false, actionError = userMessage(e))
             }
         }
     }
@@ -71,7 +72,7 @@ class TechnicianHomeViewModel @Inject constructor(
                 val updated = repository.updateAvailability(!current)
                 _state.value = _state.value.copy(profile = updated, isTogglingAvailability = false)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isTogglingAvailability = false, actionError = e.message)
+                _state.value = _state.value.copy(isTogglingAvailability = false, actionError = userMessage(e))
             }
         }
     }

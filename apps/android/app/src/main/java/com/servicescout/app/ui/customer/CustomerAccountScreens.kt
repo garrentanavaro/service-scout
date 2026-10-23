@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.ui.notifications.NotificationsList
 import com.servicescout.app.data.remote.UserDto
 import com.servicescout.app.ui.auth.AuthViewModel
 import com.servicescout.app.ui.components.AvatarSphere
@@ -63,19 +64,13 @@ import com.servicescout.app.ui.theme.AppType
 fun CustomerNotificationsScreen(
     onNavigateTab: (String) -> Unit,
     onNewRequest: () -> Unit,
+    onOpenRequest: (String) -> Unit = {},
 ) {
     CustomerShell(CustomerRoutes.NOTIFICATIONS, onNavigateTab, onNewRequest) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TabTitle(stringResource(R.string.notifications_title))
-            CenteredState(Modifier.weight(1f).padding(bottom = AppSpacing.NavSafeSpace)) {
-                EmptyState(
-                    Icons.Outlined.Notifications,
-                    stringResource(R.string.notifications_empty_title),
-                    stringResource(R.string.notifications_empty_body),
-                    iconTint = AppColors.InkSecondary,
-                    iconBackground = AppColors.SurfaceSunken,
-                )
-            }
+            // Booking updates from the technician (and admin), newest first; tap opens the request
+            NotificationsList(forTechnician = false, onOpen = { onOpenRequest(it.requestId) }, modifier = Modifier.weight(1f))
         }
     }
 }

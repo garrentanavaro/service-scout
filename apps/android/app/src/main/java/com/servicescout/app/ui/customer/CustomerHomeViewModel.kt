@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.customer
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.RepairRequest
@@ -37,7 +38,7 @@ class CustomerHomeViewModel @Inject constructor(
                 block()
                 load()
             } catch (e: Exception) {
-                _state.value = _state.value.copy(error = e.message)
+                _state.value = _state.value.copy(error = userMessage(e))
             }
         }
     }
@@ -50,7 +51,7 @@ class CustomerHomeViewModel @Inject constructor(
                 val requests = repository.getMyRepairRequests()
                 _state.value = _state.value.copy(categories = categories, myRequests = requests, isLoading = false)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isLoading = false, error = e.message)
+                _state.value = _state.value.copy(isLoading = false, error = userMessage(e))
             }
         }
     }

@@ -1,5 +1,9 @@
 package com.servicescout.app.ui.auth
 
+import com.servicescout.app.data.repository.ConfigRepository
+import com.servicescout.app.R
+import com.servicescout.app.ui.util.userMessage
+import com.servicescout.app.ui.util.AppText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.remote.LoginRequest
@@ -51,15 +55,19 @@ fun parseApiFailure(e: Exception): ApiFailure {
                 }
             }
         } catch (_: Exception) {}
-        return ApiFailure("Server error: ${e.code()} ${e.message()}")
+        return ApiFailure(AppText.get(R.string.error_server))
     }
-    return ApiFailure(e.message ?: "Unknown error")
+    return ApiFailure(userMessage(e))
 }
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
-    private val repository: AuthRepository
+    private val repository: AuthRepository,
+    private val config: ConfigRepository,
 ) : ViewModel() {
+
+    // Fee, check fee and limits shown in prices come from the API; refreshed whenever auth screens open
+    init { viewModelScope.launch { config.refresh() } }
 
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()

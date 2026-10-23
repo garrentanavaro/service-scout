@@ -1,5 +1,8 @@
 package com.servicescout.app.ui.customer
 
+import com.servicescout.app.R
+import com.servicescout.app.ui.util.AppText
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.Booking
@@ -67,7 +70,7 @@ class BookingViewModel @Inject constructor(
                 val reviews = repository.getReviews(technicianId)
                 _profileState.value = TechnicianProfileState(technician = tech, reviews = reviews)
             } catch (e: Exception) {
-                _profileState.value = TechnicianProfileState(error = e.message)
+                _profileState.value = TechnicianProfileState(error = userMessage(e))
             }
         }
     }
@@ -103,24 +106,14 @@ class BookingViewModel @Inject constructor(
                 // Guard: re-fetch request status before calling POST /bookings
                 val request = repository.getRepairRequest(repairRequestId)
                 if (request.status != "PENDING") {
-                    _bookingState.value = BookingState.Error("This repair request has already been matched or cancelled.")
+                    _bookingState.value = BookingState.Error(AppText.get(R.string.error_request_taken))
                     return@launch
                 }
                 val booking = repository.createBooking(BookingRequest(repairRequestId, technicianId, scheduledAt))
                 _confirmedBooking.value = booking
                 _bookingState.value = BookingState.Success(booking)
-            } catch (e: HttpException) {
-                // Parse structured error JSON from backend {"error":{"code":"BAD_REQUEST","message":"..."}}
-                val errorMessage = try {
-                    val errorBody = e.response()?.errorBody()?.string() ?: ""
-                    val json = org.json.JSONObject(errorBody)
-                    json.optJSONObject("error")?.optString("message") ?: e.message()
-                } catch (_: Exception) {
-                    e.message()
-                }
-                _bookingState.value = BookingState.Error(errorMessage ?: "Booking failed")
             } catch (e: Exception) {
-                _bookingState.value = BookingState.Error(e.message ?: "Booking failed")
+                _bookingState.value = BookingState.Error(userMessage(e))
             }
         }
     }
@@ -143,7 +136,7 @@ class BookingViewModel @Inject constructor(
                 val bookings = repository.getMyBookings()
                 _historyState.value = BookingHistoryState(bookings = bookings)
             } catch (e: Exception) {
-                _historyState.value = BookingHistoryState(error = e.message)
+                _historyState.value = BookingHistoryState(error = userMessage(e))
             }
         }
     }
@@ -154,7 +147,7 @@ class BookingViewModel @Inject constructor(
                 repository.acceptProposal(bookingId)
                 loadBookingHistory()
             } catch (e: Exception) {
-                _historyState.value = _historyState.value.copy(error = e.message)
+                _historyState.value = _historyState.value.copy(error = userMessage(e))
             }
         }
     }
@@ -165,7 +158,7 @@ class BookingViewModel @Inject constructor(
                 repository.rejectProposal(bookingId)
                 loadBookingHistory()
             } catch (e: Exception) {
-                _historyState.value = _historyState.value.copy(error = e.message)
+                _historyState.value = _historyState.value.copy(error = userMessage(e))
             }
         }
     }

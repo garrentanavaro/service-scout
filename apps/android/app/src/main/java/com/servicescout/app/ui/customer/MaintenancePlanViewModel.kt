@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.customer
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.CustomerSubscription
@@ -50,7 +51,7 @@ class MaintenancePlanViewModel @Inject constructor(
                     isLoading = false,
                 )
             } catch (e: Exception) {
-                _state.value.copy(isLoading = false, error = e.message)
+                _state.value.copy(isLoading = false, error = userMessage(e))
             }
         }
     }

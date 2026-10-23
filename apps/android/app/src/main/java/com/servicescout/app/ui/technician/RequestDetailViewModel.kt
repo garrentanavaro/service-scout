@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.technician
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.TechnicianBooking
@@ -36,7 +37,7 @@ class RequestDetailViewModel @Inject constructor(
                 val profile = runCatching { repository.getProfile() }.getOrNull()
                 _state.value = RequestDetailState(booking = booking, profile = profile)
             } catch (e: Exception) {
-                _state.value = RequestDetailState(error = e.message)
+                _state.value = RequestDetailState(error = userMessage(e))
             }
         }
     }
@@ -52,7 +53,7 @@ class RequestDetailViewModel @Inject constructor(
                 val updated = block()
                 _state.value = _state.value.copy(booking = updated, isActing = false, isDone = true)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isActing = false, actionError = e.message ?: "Action failed")
+                _state.value = _state.value.copy(isActing = false, actionError = userMessage(e))
             }
         }
     }

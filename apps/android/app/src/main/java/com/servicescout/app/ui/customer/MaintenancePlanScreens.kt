@@ -174,7 +174,7 @@ private fun PlansContent(
             if (waiting != null) WaitingPaymentCard(waiting.sandbox, onOpenPage = onOpenPage, onCheck = onCheck)
             Text(stringResource(R.string.plans_headline), style = AppType.SerifName.copy(fontSize = 24.sp), color = AppColors.InkPrimary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Perk(Icons.Outlined.StarOutline, stringResource(R.string.plans_perk_top_rated))
+                Perk(Icons.Outlined.StarOutline, stringResource(R.string.plans_perk_top_rated, planMinRatingText))
                 Perk(Icons.Outlined.EventRepeat, stringResource(R.string.plans_perk_priority))
                 Perk(Icons.Outlined.Paid, stringResource(R.string.plans_perk_upfront))
             }
@@ -313,7 +313,7 @@ private fun TechnicianLine(sub: CustomerSubscription, whenText: String) {
             Text(whenText, style = AppType.RowTitle, color = AppColors.InkPrimary)
             Text(
                 if (tech != null) stringResource(R.string.plan_technician_line, tech.name, Formatters.rating(tech.rating))
-                else stringResource(R.string.plan_finding_technician),
+                else stringResource(R.string.plan_finding_technician, planMinRatingText),
                 style = AppType.BodyMuted,
             )
         }

@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.admin
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.Booking
@@ -54,7 +55,7 @@ class AdminViewModel @Inject constructor(
                     isSampleData = repository.isSampleData,
                 )
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isLoading = false, error = e.message)
+                _state.value = _state.value.copy(isLoading = false, error = userMessage(e))
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.technician
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.TechnicianBooking
@@ -32,7 +33,7 @@ class RequestListViewModel @Inject constructor(
                 val all = repository.getBookings()
                 _state.value = RequestListState(bookings = all.filter { it.status == "PENDING_ACCEPTANCE" })
             } catch (e: Exception) {
-                _state.value = RequestListState(error = e.message)
+                _state.value = RequestListState(error = userMessage(e))
             }
         }
     }

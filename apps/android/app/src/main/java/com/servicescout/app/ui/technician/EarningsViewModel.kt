@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.technician
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.EarningsSummary
@@ -31,7 +32,7 @@ class EarningsViewModel @Inject constructor(
             try {
                 _state.value = EarningsState(summary = repository.getEarnings())
             } catch (e: Exception) {
-                _state.value = EarningsState(error = e.message)
+                _state.value = EarningsState(error = userMessage(e))
             }
         }
     }

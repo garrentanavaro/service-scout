@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.customer
 
+import com.servicescout.app.ui.util.userMessage
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -84,7 +85,7 @@ class RepairRequestViewModel @Inject constructor(
                 val result = repository.createRepairRequest(body)
                 _state.value = RepairRequestState.Success(result)
             } catch (e: Exception) {
-                _state.value = RepairRequestState.Error(e.message ?: "Failed to submit request")
+                _state.value = RepairRequestState.Error(userMessage(e))
             }
         }
     }

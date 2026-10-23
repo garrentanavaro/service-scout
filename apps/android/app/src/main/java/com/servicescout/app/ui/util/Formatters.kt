@@ -40,6 +40,10 @@ object Formatters {
         }
     }
 
+    /** "5%", "7.5%" for labels (no sign). */
+    fun percentPlain(value: Double): String =
+        (if (value % 1.0 == 0.0) value.roundToLong().toString() else String.format(Locale.US, "%.1f", value)) + "%"
+
     /** "Rp150k" for meta chips. */
     fun rupiahCompact(amount: Double): String = "Rp" + compactNumber(amount)
 

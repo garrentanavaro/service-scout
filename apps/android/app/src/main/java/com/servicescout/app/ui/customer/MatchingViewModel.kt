@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.customer
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.RepairRequest
@@ -41,7 +42,7 @@ class MatchingViewModel @Inject constructor(
                 val matches = repository.getMatches(requestId)
                 _state.value = MatchingState.Success(matches)
             } catch (e: Exception) {
-                _state.value = MatchingState.Error(e.message ?: "Failed to load matches")
+                _state.value = MatchingState.Error(userMessage(e))
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.technician
 
+import com.servicescout.app.ui.util.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.*
@@ -42,7 +43,7 @@ class TechnicianProfileViewModel @Inject constructor(
                 val categories = customerRepository.getCategories()
                 _state.value = TechnicianProfileState(profile = profile, allCategories = categories)
             } catch (e: Exception) {
-                _state.value = TechnicianProfileState(error = e.message)
+                _state.value = TechnicianProfileState(error = userMessage(e))
             }
         }
     }
@@ -77,7 +78,7 @@ class TechnicianProfileViewModel @Inject constructor(
                 )
                 _state.value = _state.value.copy(profile = withDetails(updated), isSaving = false, saveSuccess = true)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isSaving = false, saveError = e.message ?: "Save failed")
+                _state.value = _state.value.copy(isSaving = false, saveError = userMessage(e))
             }
         }
     }

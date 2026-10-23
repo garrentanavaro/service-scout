@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.technician
 
+import com.servicescout.app.ui.util.userMessage
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -40,7 +41,7 @@ class VerificationDocumentsViewModel @Inject constructor(
             _state.value = try {
                 _state.value.copy(documents = repository.getDocuments(), isLoading = false)
             } catch (e: Exception) {
-                _state.value.copy(isLoading = false, error = e.message)
+                _state.value.copy(isLoading = false, error = userMessage(e))
             }
         }
     }

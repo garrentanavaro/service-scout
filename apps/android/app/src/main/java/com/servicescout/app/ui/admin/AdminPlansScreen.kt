@@ -1,5 +1,7 @@
 package com.servicescout.app.ui.admin
 
+import com.servicescout.app.ui.customer.planMinRatingText
+import com.servicescout.app.ui.util.userMessage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,7 +105,7 @@ class AdminPlansViewModel @Inject constructor(
             _state.value = try {
                 AdminPlansState(data = repository.plans(), categories = repository.categories().map { it.category }, isLoading = false)
             } catch (e: Exception) {
-                _state.value.copy(isLoading = false, error = e.message)
+                _state.value.copy(isLoading = false, error = userMessage(e))
             }
         }
     }
@@ -199,7 +201,7 @@ fun AdminPlansScreen(onBack: () -> Unit) {
         val valid = d.toRequest() != null
         ConfirmSheet(
             title = if (d.id == null) stringResource(R.string.new_plan) else stringResource(R.string.edit_plan, d.name),
-            body = if (d.id == null) stringResource(R.string.plan_rule) else null,
+            body = if (d.id == null) stringResource(R.string.plan_rule, planMinRatingText) else null,
             confirmText = stringResource(if (d.id == null) R.string.create_plan else R.string.save_plan),
             confirmEnabled = valid && !nameTaken,
             loading = state.isSaving,
@@ -313,7 +315,7 @@ private fun PlansContent(
         ) {
             Icon(Icons.Outlined.StarOutline, null, tint = AppColors.Primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.plan_rule), style = AppType.Micro, color = AppColors.Primary)
+            Text(stringResource(R.string.plan_rule, planMinRatingText), style = AppType.Micro, color = AppColors.Primary)
         }
         Spacer(Modifier.height(32.dp))
     }

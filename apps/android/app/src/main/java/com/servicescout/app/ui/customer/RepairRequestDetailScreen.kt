@@ -405,7 +405,7 @@ private fun DeclineExtraSheet(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PriceRow(stringResource(R.string.check_fee), Formatters.rupiah(CHECK_FEE))
-            PriceRow(stringResource(R.string.price_fee), Formatters.rupiah(checkTotal - CHECK_FEE))
+            PriceRow(stringResource(R.string.price_fee, feePercentText), Formatters.rupiah(checkTotal - CHECK_FEE))
             HorizontalDivider(color = AppColors.Hairline)
             PriceRow(stringResource(R.string.you_pay), Formatters.rupiah(checkTotal), bold = true)
             Text(
@@ -462,7 +462,7 @@ private fun ExtraChargeRequestCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PriceRow(stringResource(R.string.extra_original_total), Formatters.rupiah(booking.totalPrice))
             PriceRow(stringResource(R.string.extra_line, charge.item), "+ " + Formatters.rupiah(charge.amount))
-            PriceRow(stringResource(R.string.price_fee), "+ " + Formatters.rupiah(fee))
+            PriceRow(stringResource(R.string.price_fee, feePercentText), "+ " + Formatters.rupiah(fee))
             HorizontalDivider(color = AppColors.Hairline)
             PriceRow(stringResource(R.string.extra_new_total), Formatters.rupiah(booking.totalPrice + charge.amount + fee), bold = true)
         }

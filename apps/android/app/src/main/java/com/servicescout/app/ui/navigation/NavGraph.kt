@@ -1,6 +1,14 @@
 package com.servicescout.app.ui.navigation
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.servicescout.app.R
+import com.servicescout.app.ui.components.TopBar
+import com.servicescout.app.ui.components.canvasBackground
+import com.servicescout.app.ui.notifications.NotificationsList
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -147,7 +155,11 @@ fun ServiceScoutNavGraph() {
         }
 
         composable(CustomerRoutes.NOTIFICATIONS) {
-            CustomerNotificationsScreen(onNavigateTab = navigateCustomerTab, onNewRequest = openNewRequest)
+            CustomerNotificationsScreen(
+                onNavigateTab = navigateCustomerTab,
+                onNewRequest = openNewRequest,
+                onOpenRequest = { id -> navController.navigate("repair_request_detail/$id") },
+            )
         }
 
         composable(CustomerRoutes.PROFILE) {
@@ -329,6 +341,7 @@ fun ServiceScoutNavGraph() {
                 // Scheduled / in-progress jobs open the job screen (Start / Mark complete live there)
                 onJobSelected = { jobId -> navController.navigate("tech_job_detail/$jobId") },
                 onViewAllRequests = { navController.navigate("tech_request_list") },
+                onOpenNotifications = { navController.navigate("tech_notifications") },
                 onNavigateTab = navigateTechnicianTab,
             )
         }
@@ -360,6 +373,18 @@ fun ServiceScoutNavGraph() {
                 visitId = backStackEntry.arguments?.getString("id") ?: "",
                 onBack = { navController.popBackStack() },
             )
+        }
+
+        composable("tech_notifications") {
+            Column(Modifier.fillMaxSize().canvasBackground()) {
+                TopBar(stringResource(R.string.notifications_title), onBack = { navController.popBackStack() })
+                // A new request opens its detail (accept / decline); anything else opens the job
+                NotificationsList(
+                    forTechnician = true,
+                    onOpen = { n -> navController.navigate(if (n.type == "BOOKED") "tech_request_detail/${n.bookingId}" else "tech_job_detail/${n.bookingId}") },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
         composable("tech_documents") {
