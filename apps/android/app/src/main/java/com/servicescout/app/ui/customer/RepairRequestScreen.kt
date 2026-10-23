@@ -92,6 +92,9 @@ fun RepairRequestScreen(
     var latitude by remember { mutableStateOf<Double?>(null) }
     var longitude by remember { mutableStateOf<Double?>(null) }
     var locationState by remember { mutableStateOf(LocationState.Idle) }
+    // Picked on the map (C2 Pick location); replaces the old "use GPS only" chip
+    var picked by remember { mutableStateOf<PickedLocation?>(null) }
+    var picking by remember { mutableStateOf(false) }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var sawUploading by remember { mutableStateOf(false) }
 
@@ -157,6 +160,7 @@ fun RepairRequestScreen(
         else -> null to false
     }
 
+    Box(Modifier.fillMaxSize()) {
     NewRequestContent(
         categories = categories.ifEmpty { listOfNotNull(category) },
         selectedCategory = selectedCategory,
@@ -177,21 +181,35 @@ fun RepairRequestScreen(
             viewModel.clearPhoto()
         },
         locationLabel = when (locationState) {
-            LocationState.Pinned -> stringResource(R.string.dock_location_pinned)
+            LocationState.Pinned -> picked?.shortName ?: stringResource(R.string.dock_location_pinned)
             LocationState.Default -> stringResource(R.string.location_default)
             LocationState.Locating -> stringResource(R.string.location_locating)
             else -> null
         },
         locationLoading = locationState == LocationState.Locating,
-        onLocation = { locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
+        onLocation = { picking = true },
         helper = helper.first,
         helperIsError = helper.second,
         onSubmit = {
             val cat = selectedCategory
-            if (isValid && cat != null) viewModel.submit(cat.id, description.trim(), latitude!!, longitude!!)
+            if (isValid && cat != null) viewModel.submit(cat.id, description.trim(), latitude!!, longitude!!, picked?.address, picked?.note)
         },
         onClose = onBack,
     )
+        if (picking) {
+            LocationPicker(
+                initial = picked,
+                onDismiss = { picking = false },
+                onConfirm = { place ->
+                    picked = place
+                    latitude = place.latitude
+                    longitude = place.longitude
+                    locationState = LocationState.Pinned
+                    picking = false
+                },
+            )
+        }
+    }
 }
 
 /**

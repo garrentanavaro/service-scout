@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.ui.components.AddressBlock
 import com.servicescout.app.data.remote.mediaUrl
 import com.servicescout.app.data.model.MAX_TIME_PROPOSALS
 import com.servicescout.app.data.model.TechnicianBooking
@@ -188,6 +189,10 @@ private fun RequestDetailContent(booking: TechnicianBooking, distanceKm: Double?
                         Text(stringResource(R.string.km_away, Formatters.distance(distanceKm)), style = AppType.Body, color = AppColors.Primary)
                     }
                 }
+            }
+            if (!booking.repairRequest.address.isNullOrBlank() || !booking.repairRequest.addressNote.isNullOrBlank()) {
+                Spacer(Modifier.height(12.dp))
+                AddressBlock(booking.repairRequest.address, booking.repairRequest.addressNote)
             }
         }
         FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.requested_time)) {

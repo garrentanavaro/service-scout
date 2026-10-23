@@ -59,6 +59,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.ui.components.AddressBlock
 import com.servicescout.app.data.model.ExtraCharge
 import com.servicescout.app.data.model.TechnicianBooking
 import com.servicescout.app.ui.components.AvatarSphere
@@ -406,6 +407,10 @@ private fun JobDetailContent(
                 style = AppType.Quote.copy(textAlign = TextAlign.Start, fontSize = 17.sp, lineHeight = 22.sp),
                 color = AppColors.InkPrimary,
             )
+            if (!job.repairRequest.address.isNullOrBlank() || !job.repairRequest.addressNote.isNullOrBlank()) {
+                Spacer(Modifier.height(14.dp))
+                AddressBlock(job.repairRequest.address, job.repairRequest.addressNote)
+            }
             if (job.repairRequest.latitude != null && job.repairRequest.longitude != null) {
                 Spacer(Modifier.height(14.dp))
                 Row(

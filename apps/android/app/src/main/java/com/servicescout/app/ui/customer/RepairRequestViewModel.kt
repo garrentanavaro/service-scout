@@ -68,7 +68,7 @@ class RepairRequestViewModel @Inject constructor(
         }
     }
 
-    fun submit(categoryId: String, description: String, latitude: Double, longitude: Double) {
+    fun submit(categoryId: String, description: String, latitude: Double, longitude: Double, address: String? = null, addressNote: String? = null) {
         viewModelScope.launch {
             _state.value = RepairRequestState.Loading
             try {
@@ -77,7 +77,9 @@ class RepairRequestViewModel @Inject constructor(
                     description = description,
                     photoUrl = _uploadedPhotoUrl.value,
                     latitude = latitude,
-                    longitude = longitude
+                    longitude = longitude,
+                    address = address,
+                    addressNote = addressNote,
                 )
                 val result = repository.createRepairRequest(body)
                 _state.value = RepairRequestState.Success(result)

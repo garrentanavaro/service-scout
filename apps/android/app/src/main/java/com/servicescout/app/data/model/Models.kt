@@ -23,7 +23,10 @@ data class RepairRequest(
     val createdAt: String,
     val updatedAt: String,
     val category: ServiceCategory,
-    val bookings: List<Booking>? = null
+    val bookings: List<Booking>? = null,
+    /** Picked on the map (C2); null for requests made before the picker. */
+    val address: String? = null,
+    val addressNote: String? = null
 )
 
 @Serializable
@@ -32,7 +35,9 @@ data class CreateRepairRequestBody(
     val description: String,
     val photoUrl: String? = null,
     val latitude: Double,
-    val longitude: Double
+    val longitude: Double,
+    val address: String? = null,
+    val addressNote: String? = null,
 )
 
 @Serializable
@@ -318,7 +323,9 @@ data class BookingRepairRequest(
     val longitude: Double? = null,
     val status: String? = null,
     val category: ServiceCategory,
-    val customer: TechnicianUser? = null
+    val customer: TechnicianUser? = null,
+    val address: String? = null,
+    val addressNote: String? = null,
 )
 
 // Technician-facing booking (from /technician/bookings)

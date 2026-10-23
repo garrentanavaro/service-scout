@@ -28,6 +28,26 @@ data class UpdateMeRequest(val name: String? = null, val phone: String? = null)
 @Serializable
 data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
 
+/** A5 Forgot password. */
+@Serializable
+data class ForgotPasswordRequest(val email: String)
+
+/** Where the code went (masked), how long it lasts, and when a new one can be asked for. */
+@Serializable
+data class ForgotPasswordResponse(val sentTo: String, val expiresInMinutes: Int = 10, val resendInSeconds: Int = 60)
+
+@Serializable
+data class VerifyResetCodeRequest(val email: String, val code: String)
+
+@Serializable
+data class ResetTokenResponse(val resetToken: String)
+
+@Serializable
+data class ResetPasswordRequest(val resetToken: String, val newPassword: String)
+
+@Serializable
+data class ResetPasswordResponse(val email: String)
+
 interface AuthApi {
     @POST("auth/register")
     suspend fun register(@Body request: RegisterRequest): AuthResponse
@@ -43,4 +63,13 @@ interface AuthApi {
 
     @PATCH("auth/password")
     suspend fun changePassword(@Body request: ChangePasswordRequest): Response<Unit>
+
+    @POST("auth/forgot-password")
+    suspend fun forgotPassword(@Body request: ForgotPasswordRequest): ForgotPasswordResponse
+
+    @POST("auth/verify-reset-code")
+    suspend fun verifyResetCode(@Body request: VerifyResetCodeRequest): ResetTokenResponse
+
+    @POST("auth/reset-password")
+    suspend fun resetPassword(@Body request: ResetPasswordRequest): ResetPasswordResponse
 }

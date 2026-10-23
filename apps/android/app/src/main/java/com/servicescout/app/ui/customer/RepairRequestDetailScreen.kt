@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
+import com.servicescout.app.ui.components.AddressBlock
 import com.servicescout.app.data.model.Booking
 import com.servicescout.app.data.model.ExtraCharge
 import com.servicescout.app.data.model.LiveLocation
@@ -825,6 +826,10 @@ private fun YourRequestCard(request: RepairRequest) {
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.dock_location_pinned), style = AppType.Body, color = AppColors.Primary)
             }
+        }
+        if (!request.address.isNullOrBlank() || !request.addressNote.isNullOrBlank()) {
+            Spacer(Modifier.height(12.dp))
+            AddressBlock(request.address, request.addressNote)
         }
     }
 }

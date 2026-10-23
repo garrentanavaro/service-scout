@@ -1,6 +1,8 @@
 package com.servicescout.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
@@ -81,15 +83,31 @@ fun ServiceScoutNavGraph() {
             })
         }
 
-        composable("login") {
+        composable("login") { backStackEntry ->
             val viewModel: AuthViewModel = hiltViewModel()
+            val resetEmail by backStackEntry.savedStateHandle.getStateFlow<String?>("resetEmail", null).collectAsState()
             LoginScreen(
                 viewModel = viewModel,
                 onNavigateToRegister = { navController.navigate("register") },
+                onForgotPassword = { typed -> navController.navigate("forgot_password?email=" + java.net.URLEncoder.encode(typed, "UTF-8")) },
+                resetEmail = resetEmail,
+                onResetShown = { backStackEntry.savedStateHandle["resetEmail"] = null },
                 onLoginSuccess = { role ->
                     val dest = when (role) { "CUSTOMER" -> "customer_home"; "TECHNICIAN" -> "tech_home"; else -> "admin_home" }
                     navController.navigate(dest) { popUpTo("login") { inclusive = true } }
                 }
+            )
+        }
+
+        composable("forgot_password?email={email}", arguments = listOf(navArgument("email") { type = NavType.StringType; defaultValue = "" })) { backStackEntry ->
+            ForgotPasswordScreen(
+                initialEmail = backStackEntry.arguments?.getString("email").orEmpty(),
+                onBack = { navController.popBackStack() },
+                onDone = { email ->
+                    // Back to A3 with the email filled in and a "Password updated" toast
+                    navController.previousBackStackEntry?.savedStateHandle?.set("resetEmail", email)
+                    navController.popBackStack()
+                },
             )
         }
 

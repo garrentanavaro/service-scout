@@ -8,6 +8,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.servicescout.app.data.remote.AuthApi
 import com.servicescout.app.data.remote.AuthResponse
 import com.servicescout.app.data.remote.ChangePasswordRequest
+import com.servicescout.app.data.remote.ForgotPasswordRequest
+import com.servicescout.app.data.remote.ForgotPasswordResponse
+import com.servicescout.app.data.remote.ResetPasswordRequest
+import com.servicescout.app.data.remote.VerifyResetCodeRequest
 import com.servicescout.app.data.remote.UpdateMeRequest
 import com.servicescout.app.data.remote.LoginRequest
 import com.servicescout.app.data.remote.MeResponse
@@ -63,6 +67,11 @@ class AuthRepository @Inject constructor(
         val response = api.changePassword(ChangePasswordRequest(current, new))
         if (!response.isSuccessful) throw retrofit2.HttpException(response)
     }
+
+    // Forgot password (A5): no login involved, the user logs in with the new password afterwards
+    suspend fun forgotPassword(email: String): ForgotPasswordResponse = api.forgotPassword(ForgotPasswordRequest(email))
+    suspend fun verifyResetCode(email: String, code: String): String = api.verifyResetCode(VerifyResetCodeRequest(email, code)).resetToken
+    suspend fun resetPassword(resetToken: String, newPassword: String): String = api.resetPassword(ResetPasswordRequest(resetToken, newPassword)).email
 
     suspend fun logout() {
         dataStore.edit { preferences ->

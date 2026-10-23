@@ -17,6 +17,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import com.servicescout.app.ui.components.ToastHost
+import com.servicescout.app.ui.components.ToastTone
+import com.servicescout.app.ui.components.rememberToastState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +53,21 @@ import com.servicescout.app.ui.util.Formatters
 fun LoginScreen(
     viewModel: AuthViewModel,
     onNavigateToRegister: () -> Unit,
-    onLoginSuccess: (String) -> Unit
+    onLoginSuccess: (String) -> Unit,
+    onForgotPassword: (String) -> Unit = {},
+    /** Email whose password was just reset (A5): prefilled, with a toast. Consumed by [onResetShown]. */
+    resetEmail: String? = null,
+    onResetShown: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val toastState = rememberToastState()
+    val resetText = stringResource(R.string.reset_done_toast)
+    LaunchedEffect(resetEmail) {
+        if (resetEmail != null) {
+            toastState.show(resetText, ToastTone.Primary)
+            onResetShown()
+        }
+    }
 
     LaunchedEffect(uiState) {
         if (uiState is AuthUiState.Success) {
@@ -59,6 +75,7 @@ fun LoginScreen(
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     LoginContent(
         loading = uiState is AuthUiState.Loading,
         apiError = when (val s = uiState) {
@@ -70,18 +87,25 @@ fun LoginScreen(
         },
         onLogin = { emailOrPhone, password -> viewModel.login(LoginRequest(emailOrPhone, password)) },
         onNavigateToRegister = onNavigateToRegister,
+        onForgotPassword = onForgotPassword,
+        prefillEmail = resetEmail,
     )
+        ToastHost(toastState, Modifier.align(Alignment.BottomCenter).padding(bottom = 180.dp))
+    }
 }
 
-/** A3 Login: logo, serif welcome line, email/phone + password, Register link above the CTA. */
+/** A3 Login: logo, serif welcome line, email/phone + password with "Forgot password?", Register link above the CTA. */
 @Composable
 private fun LoginContent(
     loading: Boolean,
     apiError: String?,
     onLogin: (String, String) -> Unit,
     onNavigateToRegister: () -> Unit,
+    onForgotPassword: (String) -> Unit = {},
+    prefillEmail: String? = null,
 ) {
     var emailOrPhone by remember { mutableStateOf("") }
+    LaunchedEffect(prefillEmail) { if (prefillEmail != null) emailOrPhone = prefillEmail }
     var password by remember { mutableStateOf("") }
     var showEmptyError by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -130,7 +154,16 @@ private fun LoginContent(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
             )
-            Spacer(Modifier.height(24.dp))
+            Text(
+                stringResource(R.string.forgot_password_link),
+                style = AppType.Body.copy(fontWeight = FontWeight.SemiBold),
+                color = AppColors.Primary,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .clickable(enabled = !loading) { onForgotPassword(emailOrPhone.trim()) }
+                    .padding(vertical = 12.dp, horizontal = 4.dp),
+            )
+            Spacer(Modifier.height(12.dp))
         }
         BottomActionPanel {
             if (errorText != null) {

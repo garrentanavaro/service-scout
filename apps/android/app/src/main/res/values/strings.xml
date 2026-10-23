@@ -937,4 +937,44 @@
     <string name="resume_signups">Resume sign-ups</string>
     <string name="plan_saved">Plan saved.</string>
     <string name="plan_name_taken">A plan with this name already exists</string>
+
+    <!-- Phase 8: forgot password (A5) -->
+    <string name="forgot_password_link">Forgot password?</string>
+    <string name="reset_email_title">Reset your password</string>
+    <string name="reset_email_body">Enter the email you signed up with. We’ll send you a 6-digit code.</string>
+    <string name="reset_send_code">Send code</string>
+    <string name="reset_code_title">Check your email</string>
+    <string name="reset_code_body">We sent a 6-digit code to %1$s. It expires in %2$d minutes.</string>
+    <string name="reset_code_demo">Demo: there is no email service yet, so the code is printed in the server log.</string>
+    <string name="reset_code_label">6-digit code</string>
+    <string name="reset_didnt_get">Didn’t get it?</string>
+    <string name="reset_resend_in">Resend in %1$s</string>
+    <string name="reset_resend">Resend code</string>
+    <string name="reset_code_resent">New code sent.</string>
+    <string name="reset_verify">Verify</string>
+    <string name="reset_new_title">Set a new password</string>
+    <string name="reset_new_body">Use at least 6 characters.</string>
+    <string name="field_confirm_new_password">Confirm new password</string>
+    <string name="reset_mismatch">The passwords don’t match</string>
+    <string name="reset_too_short">Use at least 6 characters</string>
+    <string name="reset_save">Save and log in</string>
+    <string name="reset_done_toast">Password updated. Log in with your new password.</string>
+
+    <!-- C2 Pick repair location -->
+    <string name="pick_search_hint">Search address or place</string>
+    <string name="pick_title">Where should the technician come?</string>
+    <string name="pick_finding_address">Finding the address…</string>
+    <string name="pick_unknown_address">Pinned on the map</string>
+    <string name="pick_note_label">Details for the technician</string>
+    <string name="pick_note_hint">e.g. Apartment 12B, ask security at the lobby</string>
+    <string name="pick_confirm">Confirm location</string>
+    <string name="pick_use_current">Use my current location</string>
+    <string name="pick_current_hint">Move the map to where you are</string>
+    <string name="pick_results">Results</string>
+    <string name="pick_no_results">No places found. Try a street name or a landmark.</string>
+    <string name="pick_search_failed">Address search is busy. Try again in a moment.</string>
+    <string name="pick_min_chars">Type at least 3 letters</string>
+    <string name="cd_my_location">Go to my location</string>
+    <string name="pick_map_attribution">© OpenStreetMap contributors</string>
+    <string name="location_change">Change</string>
 </resources>
