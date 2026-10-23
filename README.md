@@ -83,6 +83,7 @@ What goes in `.env`:
 - `JWT_SECRET`: any long random string.
 - **Midtrans**: sandbox keys from the Midtrans dashboard (Settings → Access Keys). For the webhook, set `https://<your-public-api>/payments/midtrans/notification` as the Payment Notification URL; without a public URL, payments still complete because the app asks the server to check when you return.
 - `NOMINATIM_USER_AGENT`: identifies the app to OpenStreetMap's address search.
+- `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL` (optional): the team's contacts on the app's Help screen. Left empty, Help shows only the common questions.
 
 **Forgot password (demo):** there's no email service yet, so the 6-digit code is printed in the API's terminal, e.g. `[password reset] code for rina@demo.servicescout.id: 481920`.
 

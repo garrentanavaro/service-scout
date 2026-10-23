@@ -490,7 +490,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | Method | Path | Who | What |
 |---|---|---|---|
 | GET | `/health` | anyone | API and DB status |
-| GET | `/config` | anyone | Business rules the app shows: `serviceFeeRate`, `checkFee`, `maxTimeProposals`, `planMinRating`. The app loads them on start (`RemoteConfig`) and keeps its own defaults only for when the API can't be reached |
+| GET | `/config` | anyone | Business rules the app shows: `serviceFeeRate`, `checkFee`, `maxTimeProposals`, `planMinRating`, plus `defaultLocation` (where the map starts without GPS) and `support` (Help screen contacts, null when not set). The app loads them on start (`RemoteConfig`) and keeps its own defaults only for when the API can't be reached |
 | GET | `/notifications` | customer or technician | The last 60 days of what the other side did on your bookings (from `BookingEvent`), newest first, max 50: `{ type, actorRole, createdAt, bookingId, requestId, categoryName, name }`. Customers see the technician's and admin's actions, technicians the customer's (new requests, answers, payments) |
 | POST | `/auth/register` | anyone | Create a CUSTOMER or TECHNICIAN account (technicians also get a `PENDING` profile) |
 | POST | `/auth/login` | anyone | Email or phone + password → token |
@@ -590,6 +590,7 @@ Mind the two prefixes: `/technicians/...` (plural) is the public, customer-facin
 | `MIDTRANS_CLIENT_KEY` | `SB-Mid-client-…` | Not used by the server yet; kept with the server key for a future in-app Snap |
 | `MIDTRANS_FINISH_URL` | `servicescout://payment/finish` | Optional. Where the Snap page sends the customer when done; the default deep link reopens the app (`MainActivity` is `singleTask` with a `servicescout://payment` intent filter) |
 | `NOMINATIM_USER_AGENT` | `ServiceScout/1.0 (...)` | Identifies the app to OpenStreetMap's Nominatim (required by its usage policy). `NOMINATIM_URL` points to another Nominatim server if needed |
+| `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL` | empty | Contacts on the app's Help screen (WhatsApp in international format, e.g. `6281234567890`). Empty hides that button |
 | `MIDTRANS_IS_PRODUCTION` | `false` | `true` switches to production URLs and real money (needs an approved merchant account) |
 
 ---
@@ -669,7 +670,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | A1–A4 | Splash, onboarding, login (with "Forgot password?"), register | `auth/*Screen.kt` | `splash`, `onboarding`, `login`, `register` |
 | A5 | Forgot password: email, 6-digit code, new password, back to login with a toast | `auth/ForgotPasswordScreen.kt` | `forgot_password?email=` |
 | C1 | Customer home | `customer/CustomerHomeScreen.kt` | `customer_home` |
-| C2 | New repair request, and Pick location (map + search, full-screen over C2) | `customer/RepairRequestScreen.kt`, `customer/LocationPicker.kt` | `repair_request_new`, `repair_request/{categoryJson}` |
+| C2 | New repair request, and Pick location (map + search, full-screen over C2; without GPS it starts at the customer's latest request, else `defaultLocation` from `/config`) | `customer/RepairRequestScreen.kt`, `customer/LocationPicker.kt` | `repair_request_new`, `repair_request/{categoryJson}` |
 | C3–C4 | Finding technicians / matches, with Filter & sort (on the phone, `MatchFilters.kt`) | `customer/MatchingScreen.kt` | `matching/{requestId}` |
 | C5–C6 | Technician detail + booking sheet, save heart | `customer/TechnicianDetailScreen.kt` | `technician_detail/{requestId}/{matchJson}` (`requestId` = `none` when opened from Saved technicians: no distance, no booking) |
 | C7 | Request sent | `customer/BookingConfirmationScreen.kt` | `booking_confirmation` |
@@ -690,6 +691,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | T5 | Job detail | `technician/JobDetailScreen.kt` | `tech_job_detail/{id}` |
 | T6 | Earnings | `technician/EarningsScreen.kt` | `tech_earnings` |
 | T7 | Profile, with "Grow your business" and "Your prices" | `technician/TechnicianProfileScreen.kt` | `tech_profile` |
+| Help | Common questions for the role (numbers from `/config`) and the support contacts; opened from both profiles | `help/HelpScreen.kt` | `help/{customer or technician}` |
 | T8 | Verification documents | `technician/VerificationDocumentsScreen.kt` | `tech_documents` |
 | T9 | Boost your profile, Pay for promotion (Midtrans), Promotion active | `technician/BoostScreen.kt` | `tech_boost` |
 | AD1 | Admin dashboard (today, verification queue, revenue and GMV, platform counts) | `admin/AdminHomeScreen.kt` | `admin_home` |
@@ -708,6 +710,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 ### Conventions
 
 - **All user-facing text lives in `res/values/strings.xml`.** No hardcoded strings in Kotlin. The UI language is English.
+- **Counts use `<plurals>`** with `pluralStringResource` ("1 job", "2 jobs"), never a string with "%d jobs". Relative times come from `relativeAgo()` (`ui/util/RelativeTime.kt`); `Formatters.ago()` only works out the hours or days, so it stays testable.
 - **Errors shown to users go through `userMessage(e)`** (`ui/util/ErrorText.kt`): the API's own message, "can't reach ServiceScout" for network problems, or a generic error, all from `strings.xml` via `AppText` (set up in `ServiceScoutApp`). Never put `e.message` in UI state: it reads like "Failed to connect to /10.0.2.2:4000".
 - **Business numbers come from the API.** Use `SERVICE_FEE_RATE`, `CHECK_FEE`, `MAX_TIME_PROPOSALS` and `feePercentText` / `planMinRatingText` (backed by `RemoteConfig`), never a literal 5% or Rp 50.000.
 - **Colors, type and spacing come from `AppColors`, `AppType`, `AppShapes` and `AppSpacing`.** Don't write `Color(0xFF…)` in screens. Read tokens when drawing, not once at startup: an `enum` or top-level `val` that stores `AppColors.X` keeps the light color in dark mode (see `DisplayStatus`, which looks its color up on use).

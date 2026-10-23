@@ -72,6 +72,7 @@ Buka `.env` dan isi:
 | `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY` | Key **Sandbox** dari dashboard Midtrans (Settings → Access Keys). Boleh dikosongkan kalau tidak mencoba pembayaran: tombol bayar akan bilang pembayaran belum disiapkan |
 | `MIDTRANS_IS_PRODUCTION` | `false` |
 | `NOMINATIM_USER_AGENT` | Biarkan |
+| `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL` | Opsional. Nomor WhatsApp (format `62812...`, tanpa +) dan email tim untuk layar Help. Kalau kosong, tombol kontaknya tidak muncul |
 
 > `.env` berisi rahasia dan sudah di-gitignore. Jangan pernah di-commit atau dikirim ke chat.
 
