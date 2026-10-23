@@ -129,7 +129,7 @@ export class BookingService {
 
     return prisma.booking.update({
       where: { id: bookingId },
-      data: { status: 'SCHEDULED', events: logEvent('ACCEPTED', 'TECHNICIAN') },
+      data: { status: 'SCHEDULED', events: logEvent('ACCEPTED', 'TECHNICIAN'), repairRequest: { update: { status: 'ACCEPTED' } } },
       include: bookingInclude
     });
   }
@@ -258,6 +258,7 @@ export class BookingService {
         completionNote: report.note?.trim() || null,
         photos: { create: (report.photos ?? []).map(p => ({ url: p.url, label: p.label ?? null })) },
         events: logEvent('COMPLETED', 'TECHNICIAN'),
+        repairRequest: { update: { status: 'COMPLETED' } },
       },
       include: bookingInclude
     });
@@ -298,7 +299,7 @@ export class BookingService {
 
     return prisma.booking.update({
       where: { id: bookingId },
-      data: { events: logEvent('CHECK_CLOSED', 'TECHNICIAN') },
+      data: { events: logEvent('CHECK_CLOSED', 'TECHNICIAN'), repairRequest: { update: { status: 'COMPLETED' } } },
       include: bookingInclude,
     });
   }
@@ -407,6 +408,7 @@ export class BookingService {
         proposedBy: null,
         status: 'SCHEDULED',
         events: logEvent('PROPOSAL_ACCEPTED', 'CUSTOMER'),
+        repairRequest: { update: { status: 'ACCEPTED' } },
       },
       include: bookingInclude
     });

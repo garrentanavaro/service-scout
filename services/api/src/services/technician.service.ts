@@ -188,7 +188,9 @@ export class TechnicianService {
       include: {
         customer: { select: { name: true } },
         repairRequest: { include: { category: true } },
-        review: { select: { rating: true } }
+        review: { select: { rating: true } },
+        // When the job actually ended (updatedAt also moves when the customer pays later)
+        events: { where: { type: { in: ['COMPLETED', 'STOPPED'] } }, orderBy: { createdAt: 'asc' }, take: 1, select: { createdAt: true } }
       },
       orderBy: { updatedAt: 'desc' }
     });
@@ -202,7 +204,7 @@ export class TechnicianService {
     const bookingsList = [
       ...completedBookings.map(b => ({
         id: b.id,
-        completedAt: b.updatedAt.toISOString(),
+        completedAt: (b.events[0]?.createdAt ?? b.updatedAt).toISOString(),
         totalPrice: b.totalPrice,
         earned: technicianShare(b.totalPrice),
         checkVisit: b.status === 'STOPPED',

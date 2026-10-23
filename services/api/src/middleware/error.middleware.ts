@@ -40,6 +40,14 @@ export const errorHandler = (err: any, req: Request, res: Response, next: NextFu
     return res.status(err.code === 'PAYMENT_UNAVAILABLE' ? 503 : 502).json({ error: { code: err.code, message: err.message } });
   }
 
+  if (err.code === 'TOO_MANY_REQUESTS') {
+    return res.status(429).json({ error: { code: err.code, message: err.message } });
+  }
+
+  if (err.code === 'GEO_UNAVAILABLE') {
+    return res.status(503).json({ error: { code: err.code, message: err.message } });
+  }
+
   if (err.code === 'NOT_FOUND') {
     return res.status(404).json({ error: { code: 'NOT_FOUND', message: err.message || 'Not Found' } });
   }

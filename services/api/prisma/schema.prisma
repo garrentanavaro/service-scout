@@ -19,11 +19,13 @@ enum VerificationStatus {
   REJECTED
 }
 
+// PENDING (open) → MATCHED (booked) → ACCEPTED (technician confirmed) → COMPLETED (job done or check visit closed)
 enum RequestStatus {
   PENDING
   MATCHED
   ACCEPTED
   CANCELLED
+  COMPLETED
 }
 
 enum BookingStatus {
@@ -72,6 +74,23 @@ model User {
   messagesSent      Message[]
   favoriteTechnicians FavoriteTechnician[]
   subscriptions     CustomerSubscription[]
+  passwordResets    PasswordReset[]
+}
+
+// "Forgot password" (A5): a 6-digit code (stored as a hash) valid for 10 minutes, 5 tries
+model PasswordReset {
+  id         String    @id @default(uuid())
+  userId     String
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  verifiedAt DateTime? // code entered correctly; the new password can be set
+  usedAt     DateTime? // password changed (or replaced by a newer code)
+  createdAt  DateTime  @default(now())
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Technician {
@@ -289,6 +308,8 @@ model RepairRequest {
   photoUrl    String?
   latitude    Float         
   longitude   Float         
+  address     String?       // picked on the map (C2), e.g. "Jl. Senopati No. 42, Kebayoran Baru"
+  addressNote String?       // details for the technician: unit, gate, landmark
   status      RequestStatus @default(PENDING)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt

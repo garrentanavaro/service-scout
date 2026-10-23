@@ -11,6 +11,8 @@ export class RepairRequestService {
       data: {
         customerId,
         categoryId: data.categoryId,
+        address: data.address?.trim() || null,
+        addressNote: data.addressNote?.trim() || null,
         description: data.description,
         photoUrl: data.photoUrl,
         latitude: data.latitude,

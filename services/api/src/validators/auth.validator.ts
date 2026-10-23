@@ -25,6 +25,24 @@ export const changePasswordSchema = z.object({
   })
 });
 
+export const forgotPasswordSchema = z.object({
+  body: z.object({ email: z.string().trim().email('Enter a valid email') })
+});
+
+export const verifyResetCodeSchema = z.object({
+  body: z.object({
+    email: z.string().trim().email(),
+    code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+  })
+});
+
+export const resetPasswordSchema = z.object({
+  body: z.object({
+    resetToken: z.string().min(10),
+    newPassword: z.string().min(6, 'Use at least 6 characters'),
+  })
+});
+
 export const loginSchema = z.object({
   body: z.object({
     emailOrPhone: z.string().min(1),

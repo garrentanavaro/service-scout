@@ -7,6 +7,9 @@ export const createRepairRequestSchema = z.object({
     photoUrl: z.string().optional(),
     latitude: z.number(),
     longitude: z.number(),
+    // From the map picker; both optional (older app versions only send coordinates)
+    address: z.string().trim().max(200).nullable().optional(),
+    addressNote: z.string().trim().max(200).nullable().optional(),
   })
 });
 
