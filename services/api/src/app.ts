@@ -1,0 +1,58 @@
+/** The Express app with every route. index.ts starts it; tests call it directly (supertest). */
+import express from 'express';
+import cors from 'cors';
+import path from 'path';
+import { PrismaClient } from '@prisma/client';
+import authRoutes from './routes/auth.routes';
+import categoryRoutes from './routes/category.routes';
+import repairRequestRoutes from './routes/repairRequest.routes';
+import bookingRoutes from './routes/booking.routes';
+import technicianRoutes from './routes/technician.routes';
+import technicianDashboardRoutes from './routes/technicianDashboard.routes';
+import uploadRoutes from './routes/upload.routes';
+import adminRoutes from './routes/admin.routes';
+import favoriteRoutes from './routes/favorite.routes';
+import subscriptionRoutes, { planRoutes } from './routes/subscription.routes';
+import geoRoutes from './routes/geo.routes';
+import { configRoutes, notificationRoutes } from './routes/meta.routes';
+import paymentRoutes from './routes/payment.routes';
+import { errorHandler } from './middleware/error.middleware';
+
+const app = express();
+const prisma = new PrismaClient();
+
+app.use(cors());
+app.use(express.json());
+
+// Serve uploaded photos as static files
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+
+// Routes
+app.use('/auth', authRoutes);
+app.use('/categories', categoryRoutes);
+app.use('/repair-requests', repairRequestRoutes);
+app.use('/bookings', bookingRoutes);
+app.use('/technician', technicianDashboardRoutes); // TECHNICIAN-only dashboard (Phase 4)
+app.use('/technicians', technicianRoutes);         // Public technician matching (Phase 3)
+app.use('/upload', uploadRoutes);
+app.use('/payments', paymentRoutes);                 // Midtrans notifications (public, signed)
+app.use('/favorites', favoriteRoutes);               // CUSTOMER saved technicians
+app.use('/plans', planRoutes);                       // Maintenance plans open for sign-up
+app.use('/subscriptions', subscriptionRoutes);       // CUSTOMER maintenance plan
+app.use('/config', configRoutes);                   // Business rules the app shows (fee, check fee, limits)
+app.use('/notifications', notificationRoutes);       // What the other side did on your bookings
+app.use('/geo', geoRoutes);                         // Address search for the map picker (Nominatim proxy)
+app.use('/admin', adminRoutes);                    // ADMIN-only management
+
+app.get('/health', async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'Backend OK', db: 'Connected' });
+  } catch (error) {
+    res.status(500).json({ status: 'Backend Error', db: 'Disconnected', error: String(error) });
+  }
+});
+
+app.use(errorHandler);
+
+export default app;
