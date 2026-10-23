@@ -146,5 +146,11 @@ dependencies {
 
     // OpenStreetMap tiles for the live tracking map (free, no API key)
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+
+    // Unit tests on the JVM, no emulator: ./gradlew :app:testDebugUnitTest
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
+    // The real org.json (android.jar only has stubs that throw in unit tests)
+    testImplementation("org.json:json:20240303")
     
 }

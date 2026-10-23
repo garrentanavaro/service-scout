@@ -12,11 +12,14 @@ import java.io.IOException
  * ServiceScoutApp.onCreate; reading through it follows the phone's current language.
  */
 object AppText {
-    private var resources: Resources? = null
+    private var lookup: ((Int) -> String)? = null
 
-    fun init(res: Resources) { resources = res }
+    fun init(res: Resources) { lookup = res::getString }
 
-    fun get(@StringRes id: Int): String = resources?.getString(id).orEmpty()
+    /** Unit tests have no Resources; they pass their own lookup. */
+    internal fun init(lookup: (Int) -> String) { this.lookup = lookup }
+
+    fun get(@StringRes id: Int): String = lookup?.invoke(id).orEmpty()
 }
 
 /**
