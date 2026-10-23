@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -56,6 +55,7 @@ import androidx.lifecycle.viewModelScope
 import com.servicescout.app.R
 import com.servicescout.app.data.remote.AppNotification
 import com.servicescout.app.data.remote.NotificationApi
+import com.servicescout.app.data.repository.NOTIFICATIONS_SEEN_AT
 import com.servicescout.app.ui.components.CenteredState
 import com.servicescout.app.ui.components.CircleIconButton
 import com.servicescout.app.ui.components.EmptyState
@@ -76,8 +76,6 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val SEEN_AT = stringPreferencesKey("notifications_seen_at")
-
 /** Booking updates from GET /notifications, plus which ones are new (newer than the last visit, kept on the phone). */
 @Singleton
 class NotificationRepository @Inject constructor(
@@ -87,10 +85,10 @@ class NotificationRepository @Inject constructor(
     suspend fun list(): List<AppNotification> = api.list()
 
     /** ISO time of the newest update the user has seen, or null. ISO strings in UTC sort like times. */
-    suspend fun seenAt(): String? = dataStore.data.first()[SEEN_AT]
+    suspend fun seenAt(): String? = dataStore.data.first()[NOTIFICATIONS_SEEN_AT]
 
     suspend fun markSeen(newest: String) {
-        dataStore.edit { it[SEEN_AT] = newest }
+        dataStore.edit { it[NOTIFICATIONS_SEEN_AT] = newest }
     }
 
     suspend fun hasUnseen(): Boolean {

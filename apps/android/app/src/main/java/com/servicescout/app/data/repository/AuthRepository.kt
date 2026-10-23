@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** When the signed-in account last opened its notifications. Reset on every login, so a new account starts fresh. */
+val NOTIFICATIONS_SEEN_AT = stringPreferencesKey("notifications_seen_at")
+
 @Singleton
 class AuthRepository @Inject constructor(
     private val api: AuthApi,
@@ -82,6 +85,7 @@ class AuthRepository @Inject constructor(
     private suspend fun saveToken(token: String) {
         dataStore.edit { preferences ->
             preferences[AUTH_TOKEN] = token
+            preferences.remove(NOTIFICATIONS_SEEN_AT)
         }
     }
 
