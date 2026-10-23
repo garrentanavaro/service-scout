@@ -122,6 +122,7 @@ erDiagram
     Booking ||--o| Payment : "Midtrans payment"
     User ||--o{ PasswordReset : "forgot password codes"
     User ||--o{ FavoriteTechnician : "saves (customer)"
+    User ||--o{ SavedAddress : "Home, Office... (customer)"
     Technician ||--o{ FavoriteTechnician : "saved by"
     Technician ||--o{ TechnicianDocument : "ID card, certificate, selfie"
     Technician ||--o{ Promotion : "paid boosts"
@@ -140,6 +141,17 @@ erDiagram
         datetime suspendedUntil "end of a timed suspension"
         bool suspendedIndefinitely
         string suspensionReason
+        string avatarUrl "profile photo, /uploads/..."
+    }
+    SavedAddress {
+        uuid id
+        uuid userId
+        string label "Home, Office..."
+        string address
+        string note "details for the technician"
+        float latitude
+        float longitude
+        bool isDefault "one per customer; the picker starts here"
     }
     Technician {
         uuid id
@@ -345,9 +357,10 @@ sequenceDiagram
 2. Keep only those who are `APPROVED`, `isAvailable` (online) and have a saved location, and drop anyone who already declined this request.
 3. Compute the distance from the request's location with the Haversine formula (`src/utils/haversine.ts`).
 4. Price each technician with the pricing rules (below): the category's standard price plus their adjustments. Each match carries `basePrice` (the result) and `pricing` (the breakdown).
-5. Sort **saved technicians first** (the customer's hearts, `FavoriteTechnician`), then by **rating (highest first)**, then **promoted before not promoted** (a boost only breaks ties), then **distance (closest first)**, and return the **top 3**. Each match carries `isFavorite`, `isCertified` and `isPromoted`.
+5. Keep only technicians within the radius: `MATCH_RADIUS_KM` (10 km) by default, or `?radiusKm=` up to `WIDEN_RADIUS_KM` (25 km). Both are in `/config`.
+6. Sort **saved technicians first** (the customer's hearts, `FavoriteTechnician`), then by **rating (highest first)**, then **promoted before not promoted** (a boost only breaks ties), then **distance (closest first)**, and return the **top 3**. Each match carries `isFavorite`, `isCertified`, `isPromoted` and the technician's `avatarUrl`.
 
-There is no maximum distance: a technician 40 km away can still appear if they are rated higher.
+When nothing is within 10 km, C4 shows "No technicians nearby right now" with **Widen to 25 km**, which asks again with `?radiusKm=25`.
 
 ### How the price is computed
 
@@ -495,7 +508,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | POST | `/auth/register` | anyone | Create a CUSTOMER or TECHNICIAN account (technicians also get a `PENDING` profile) |
 | POST | `/auth/login` | anyone | Email or phone + password → token |
 | GET | `/auth/me` | logged in | Current user, including phone (the app uses this to pick the home screen) |
-| PATCH | `/auth/me` | logged in | Update `name` (min 2) and `phone` (min 8, unique → 409). Email can't be changed |
+| PATCH | `/auth/me` | logged in | Update `name` (min 2), `phone` (min 8, unique → 409) and `avatarUrl` (a `/uploads/...` path from `/upload`, or null to remove; outside URLs are refused). Email can't be changed |
 | PATCH | `/auth/password` | logged in | `currentPassword` + `newPassword` (min 6). Wrong current password → 400 |
 | POST | `/auth/forgot-password` | anyone | `email` → a 6-digit code (printed in the server log for now). Same answer whether or not the email exists: `{ sentTo (masked), expiresInMinutes, resendInSeconds }`. 429 within a minute of the last code |
 | POST | `/auth/verify-reset-code` | anyone | `email` + `code` → `{ resetToken }` (15 minutes). Wrong code → 400; after 5 wrong tries the code stops working |
@@ -508,7 +521,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/repair-requests` | customer | Own requests, each with its bookings (newest first) |
 | GET | `/repair-requests/:id` | owner | One request with bookings |
 | PATCH | `/repair-requests/:id/cancel` | customer | Cancel a `PENDING` request |
-| GET | `/repair-requests/:id/matches` | customer | Top 3 matched technicians |
+| GET | `/repair-requests/:id/matches` | customer | Top 3 matched technicians within 10 km; `?radiusKm=` widens it (25 km at most) |
 | POST | `/bookings` | customer | Book a technician (`scheduledAt` must be in the future) |
 | GET | `/bookings` | customer | Own bookings |
 | GET | `/bookings/:id` | logged in | One booking |
@@ -542,6 +555,10 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/favorites` | customer | Saved technicians, newest first, with `completedWithYou` (finished jobs for this customer) |
 | PUT | `/favorites/:technicianId` | customer | Save an approved technician (saving twice is fine) |
 | DELETE | `/favorites/:technicianId` | customer | Remove a saved technician |
+| GET | `/addresses` | customer | Saved addresses, default first |
+| POST | `/addresses` | customer | Add `{ label, address, note?, latitude, longitude, isDefault? }` (at most 10; the first one becomes the default) |
+| PATCH | `/addresses/:id` | customer | Rename, move the pin (both coordinates together) or make it the default |
+| DELETE | `/addresses/:id` | customer | Delete; deleting the default hands it to the oldest address left |
 | GET | `/technician/profile` | technician | Own profile with services, `documents`, `isPromoted` / `promotedUntil`, and `pricing` (the adjustments that apply and each service's standard and own price) |
 | PATCH | `/technician/profile` | technician | Update bio, service areas, categories, and work location (`latitude` + `longitude`, sent together). Prices aren't set here |
 | GET | `/technician/plan-visits` | technician | `eligible` (approved and rated 4.7+), each plan's next visit, and plans still looking for a technician |
@@ -670,15 +687,16 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | A1–A4 | Splash, onboarding, login (with "Forgot password?"), register | `auth/*Screen.kt` | `splash`, `onboarding`, `login`, `register` |
 | A5 | Forgot password: email, 6-digit code, new password, back to login with a toast | `auth/ForgotPasswordScreen.kt` | `forgot_password?email=` |
 | C1 | Customer home | `customer/CustomerHomeScreen.kt` | `customer_home` |
-| C2 | New repair request, and Pick location (map + search, full-screen over C2; without GPS it starts at the customer's latest request, else `defaultLocation` from `/config`) | `customer/RepairRequestScreen.kt`, `customer/LocationPicker.kt` | `repair_request_new`, `repair_request/{categoryJson}` |
-| C3–C4 | Finding technicians / matches, with Filter & sort (on the phone, `MatchFilters.kt`) | `customer/MatchingScreen.kt` | `matching/{requestId}` |
+| C2 | New repair request, and Pick location (map + search, full-screen over C2; without GPS it starts at the customer's latest request, else `defaultLocation` from `/config`) | `customer/RepairRequestScreen.kt`, `location/LocationPicker.kt` (also used for saved addresses and the technician's work location) | `repair_request_new`, `repair_request/{categoryJson}` |
+| C3–C4 | Finding technicians / matches, with Filter & sort (on the phone, `MatchFilters.kt`); when nothing is within 10 km, "No technicians nearby" with Widen to 25 km | `customer/MatchingScreen.kt` | `matching/{requestId}` |
 | C5–C6 | Technician detail + booking sheet, save heart | `customer/TechnicianDetailScreen.kt` | `technician_detail/{requestId}/{matchJson}` (`requestId` = `none` when opened from Saved technicians: no distance, no booking) |
 | C7 | Request sent | `customer/BookingConfirmationScreen.kt` | `booking_confirmation` |
 | C8 | My requests | `customer/BookingHistoryScreen.kt` | `booking_history` |
 | C9 | Request detail | `customer/RepairRequestDetailScreen.kt` | `repair_request_detail/{requestId}` |
 | C10–C11 | Notifications (booking updates, new ones marked), profile | `customer/CustomerAccountScreens.kt`, `notifications/Notifications.kt` | `customer_notifications`, `customer_profile` |
 | T1 bell | Technician notifications (new requests, answers, payments) | `notifications/Notifications.kt` | `tech_notifications` |
-| C11 | Edit profile (name, phone, change password) | `customer/EditProfileScreen.kt` | `customer_edit_profile` |
+| C11 | Edit profile (change photo, name, phone, change password, saved addresses) | `customer/EditProfileScreen.kt`, `profile/ProfilePhoto.kt` | `customer_edit_profile` |
+| C11 | Saved addresses (add and edit on the map, make default, delete) | `customer/SavedAddressesScreen.kt` | `saved_addresses` |
 | C13 / T5 chat | Booking chat, shared by both roles | `chat/ChatScreen.kt` | `chat/{bookingId}?name=` |
 | C14 | Pay sheet and "Finish paying" card (on C9), Midtrans page in a Custom Tab, Success incl. check fee | `customer/PaymentScreens.kt` | `payment_success/{requestId}` |
 | C15 | Maintenance plans / My plan (active), Plan checkout, Subscribed | `customer/MaintenancePlanScreens.kt` | `maintenance_plans`, `plan_checkout/{planId}`, `plan_subscribed` |
@@ -690,7 +708,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | T10 | Plans tab and Plan visit detail | `technician/PlanVisitScreens.kt` | `tech_plan_visit/{id}` |
 | T5 | Job detail | `technician/JobDetailScreen.kt` | `tech_job_detail/{id}` |
 | T6 | Earnings | `technician/EarningsScreen.kt` | `tech_earnings` |
-| T7 | Profile, with "Grow your business" and "Your prices" | `technician/TechnicianProfileScreen.kt` | `tech_profile` |
+| T7 | Profile, with "Grow your business" and "Your prices"; tap the avatar to change the photo, Work location "Update" opens the map picker | `technician/TechnicianProfileScreen.kt` | `tech_profile` |
 | Help | Common questions for the role (numbers from `/config`) and the support contacts; opened from both profiles | `help/HelpScreen.kt` | `help/{customer or technician}` |
 | T8 | Verification documents | `technician/VerificationDocumentsScreen.kt` | `tech_documents` |
 | T9 | Boost your profile, Pay for promotion (Midtrans), Promotion active | `technician/BoostScreen.kt` | `tech_boost` |
@@ -797,7 +815,6 @@ Verified against the current code.
 **Not built yet**
 
 - Plan renewal, rescheduling or cancelling (a plan simply expires), and the "Reschedule" / "Chat" buttons on My plan.
-- A map picker for a technician's work location (it comes from the phone's GPS).
 - The admin's "Send password reset email" action (Figma AD7), and creating admins from the app (only the seeds create them).
 - Push notifications: the notification list and its bell dot refresh when a screen opens (they come from booking history, "seen" is kept on the phone), and other screens poll while open. Nothing arrives while the app is closed.
 

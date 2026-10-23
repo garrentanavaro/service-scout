@@ -19,17 +19,18 @@ ServiceScout connects homeowners in Jakarta with verified repair technicians for
 
 ### Customers
 - **New request**: pick a category, describe the problem, add a photo, and pick the location on a map (search an address, add details for the technician).
-- **Matching**: up to three technicians, saved technicians first, then by rating; filter and sort by distance, price and rating. Badges show Verified, Certified and Promoted.
+- **Matching**: up to three technicians within 10 km (widen to 25 km when nobody is near), saved technicians first, then by rating; filter and sort by distance, price and rating. Badges show Verified, Certified and Promoted, with the technician's photo.
 - **Clear prices**: each technician's price is the category's standard price plus rule-based adjustments (certified, top rated, new), with the 5% fee shown before booking.
 - **Booking**: choose a time; the technician accepts, declines or suggests another time (at most 3 times). Cancel with a reason.
 - **On the job**: status history, live tracking while the technician is on the way, chat, extra charges to approve or decline (a declined required part stops the job at the Rp 50.000 check fee), and a finish-job report with photos.
 - **Pay and review**: pay through Midtrans (QRIS, e-wallet, bank transfer, card), then rate the job.
 - **Maintenance plans**: prepaid plans (for example 4 visits a year) served by a technician rated 4.7★ or higher.
 - **Notifications**: every update from the technician (accepted, new time, on the way, extra charge, done) in one list, with a dot on the bell for new ones.
-- **Account**: edit profile, saved technicians, appearance (light, dark, system), forgot password.
+- **Account**: edit profile with a profile photo, saved addresses (Home, Office...; the default starts the map), saved technicians, appearance (light, dark, system), forgot password.
 
 ### Technicians
 - Go online or offline, accept new requests, suggest a time, go on the way (shares location), start, add extra charges, finish with a report.
+- **Profile**: profile photo (customers see it in matching and on their booking), work location picked on the map.
 - **Notifications** (bell on Home): new requests, customers' answers to new times and extra charges, payments.
 - **Earnings**: what they keep (without the platform fee), per job and per plan visit.
 - **Grow your business**: upload ID, certificate and selfie for verification (an accepted certificate gives the Certified badge and a higher price), and buy a boost to be promoted in matching.
@@ -48,7 +49,7 @@ ServiceScout connects homeowners in Jakarta with verified repair technicians for
 
 | Account | Role | What you'll see |
 |---|---|---|
-| `rina@demo.servicescout.id` | Customer | A booking tomorrow with chat, a job in progress waiting for an extra-charge answer, a new time proposed, a finished job to pay, a paid and reviewed job, a Family plan, a saved technician |
+| `rina@demo.servicescout.id` | Customer | Home and Office saved addresses, a booking tomorrow with chat, a job in progress waiting for an extra-charge answer, a new time proposed, a finished job to pay, a paid and reviewed job, a Family plan, a saved technician |
 | `budi@demo.servicescout.id` | Technician | Certified and top rated (25 reviews), a new request to accept, a job later today, a plan visit, earnings |
 | `andi@demo.servicescout.id` | Technician | A boost running (Promoted) |
 | `admin@demo.servicescout.id` | Admin | Two technicians waiting for verification (one with documents), a suspended customer, revenue |

@@ -146,18 +146,20 @@ Mau mengulang demo dari awal? Jalankan lagi `npm run seed:demo`. Hanya akun `@de
 ## 7. Skenario demo (sekitar 10 menit)
 
 **Customer (Rina)**
-1. **Home → Services → AC**, tulis keluhan, ketuk chip **Location** → geser peta atau cari "Senopati" → isi detail untuk teknisi → **Confirm location** → kirim.
+1. **Home → Services → AC**, tulis keluhan, ketuk chip **Location** → peta langsung mulai di alamat **Home** (alamat tersimpan Rina; ada juga chip **Office**) → **Confirm location** → kirim.
+   - Mau coba radius? Cari "Margonda" (Depok, sekitar 16 km) → kirim → muncul **No technicians nearby right now** → **Widen to 25 km** → teknisi muncul.
 2. Lihat **Matches**: Budi paling atas (teknisi favorit, Certified), Andi dengan badge **Promoted**. Buka Budi untuk melihat rincian harga (harga standar + penyesuaian).
 3. Kembali ke **My requests**:
    - **Washing Machine**: ada permintaan biaya tambahan (kapasitor Rp 85.000) → **Approve** dan lihat total yang berubah.
    - **Refrigerator**: Andi mengusulkan jam baru → terima atau pertahankan jam awal.
    - **Water Heater**: job selesai → **Pay** → Midtrans Sandbox → kartu test `4811 1111 1111 1114`, expiry bebas di masa depan (misalnya `12/30`), CVV `123` → kembali ke aplikasi, status berubah jadi lunas → beri review.
 4. **Profile → Maintenance plan**: paket Family dengan kunjungan berikutnya.
+5. **Profile → Edit profile**: **Change photo** (pilih foto dari galeri) dan **Saved addresses**.
 
 **Teknisi (Budi)**
 1. **Home**: request baru dari Hendra → **Accept**.
 2. **Jobs → Plans**: kunjungan paket Rina → Start visit → Finish visit dengan catatan.
-3. **Earnings** dan **Profile** (Your prices, dokumen verifikasi, boost).
+3. **Earnings** dan **Profile** (Your prices, dokumen verifikasi, boost). Ketuk avatar untuk ganti foto, dan **Work location → Update** untuk memindah pin lokasi kerja di peta.
 
 **Admin**
 1. **Dashboard**: kartu **Revenue** (fee, boost, paket) dan GMV.
