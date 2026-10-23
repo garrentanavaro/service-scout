@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,6 +7,25 @@ plugins {
     id("com.google.dagger.hilt.android")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
+
+/*
+ * Machine-specific settings, read from apps/android/local.properties (never committed) or -P on the command line:
+ *   servicescout.devApiUrl=http://192.168.1.20:4000/   debug builds on a phone on the same Wi-Fi (default: the emulator)
+ *   servicescout.apiUrl=https://api.example.com/        release builds; must be HTTPS
+ * Release signing comes from apps/android/keystore.properties (see keystore.properties.example).
+ */
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val keystoreProps = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun setting(name: String): String? = (project.findProperty(name) as String?) ?: localProps.getProperty(name)
+
+val devApiUrl = setting("servicescout.devApiUrl") ?: "http://10.0.2.2:4000/"
+// A placeholder that can't resolve, so a release built without a real address fails loudly instead of calling a dev server
+val releaseApiUrl = setting("servicescout.apiUrl") ?: "https://api.servicescout.invalid/"
+require(releaseApiUrl.startsWith("https://")) { "servicescout.apiUrl must start with https:// (release builds block plain HTTP)" }
 
 android {
     namespace = "com.servicescout.app"
@@ -23,8 +44,26 @@ android {
         }
     }
 
+    signingConfigs {
+        if (!keystoreProps.isEmpty) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"$devApiUrl\"")
+        }
         release {
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiUrl\"")
+            // Unsigned until keystore.properties exists (Play Store needs a signed bundle)
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+            // R8 stays off: Retrofit + kotlinx.serialization need keep rules that haven't been tested yet
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -108,11 +147,4 @@ dependencies {
     // OpenStreetMap tiles for the live tracking map (free, no API key)
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     
-    // Socket.io
-    implementation("io.socket:socket.io-client:2.1.0") {
-        exclude(group = "org.json", module = "json")
-    }
-    
-    // Midtrans placeholder (To be implemented in Phase 6)
-    // implementation("com.midtrans:uikit:2.12.0")
 }

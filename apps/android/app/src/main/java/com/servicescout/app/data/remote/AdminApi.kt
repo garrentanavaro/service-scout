@@ -79,8 +79,19 @@ data class AdminCategoryDto(
     val technicianCount: Int,
 )
 
+/** AD1 Platform: counts plus money paid through Midtrans ([gmv] = customers' spend, [revenue] = ServiceScout's share). */
 @Serializable
-data class AdminPlatformDto(val customers: Int, val technicians: Int, val categories: Int)
+data class AdminPlatformDto(
+    val customers: Int,
+    val technicians: Int,
+    val categories: Int,
+    val paidJobs: Int = 0,
+    val gmv: Double = 0.0,
+    val revenue: Double = 0.0,
+    val revenueFees: Double = 0.0,
+    val revenueBoosts: Double = 0.0,
+    val revenuePlans: Double = 0.0,
+)
 
 /** A customer or technician on the admin Users screen (AD7). */
 @Serializable

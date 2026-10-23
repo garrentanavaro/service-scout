@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.data.repository.AdminPlatform
+import com.servicescout.app.ui.customer.PriceRow
 import com.servicescout.app.data.repository.FakeAdminRepository
 import com.servicescout.app.ui.components.BrandLogo
 import com.servicescout.app.ui.components.CenteredState
@@ -220,6 +222,7 @@ private fun AdminDashboard(
                     }
                 }
             }
+            state.platform?.let { platform -> RevenueCard(platform) }
             state.platform?.let { platform ->
                 FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.platform)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -230,6 +233,23 @@ private fun AdminDashboard(
                 }
             }
             Spacer(Modifier.height(AppSpacing.NavListEnd))
+        }
+    }
+}
+
+/** What customers paid (GMV) and what ServiceScout keeps: fees on paid jobs, boosts, plan margins. */
+@Composable
+private fun RevenueCard(platform: AdminPlatform) {
+    FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.revenue_title), horizontalAlignment = Alignment.Start) {
+        Text(Formatters.rupiah(platform.revenue), style = AppType.SerifName.copy(fontSize = 28.sp), color = AppColors.HeroInk)
+        Text(stringResource(R.string.revenue_caption), style = AppType.BodyMuted)
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PriceRow(stringResource(R.string.revenue_fees), Formatters.rupiah(platform.revenueFees))
+            PriceRow(stringResource(R.string.revenue_boosts), Formatters.rupiah(platform.revenueBoosts))
+            PriceRow(stringResource(R.string.revenue_plans), Formatters.rupiah(platform.revenuePlans))
+            HorizontalDivider(color = AppColors.Hairline)
+            PriceRow(stringResource(R.string.revenue_gmv, platform.paidJobs), Formatters.rupiah(platform.gmv), bold = true)
         }
     }
 }

@@ -977,4 +977,12 @@
     <string name="cd_my_location">Go to my location</string>
     <string name="pick_map_attribution">© OpenStreetMap contributors</string>
     <string name="location_change">Change</string>
+
+    <!-- Phase 9: AD1 revenue -->
+    <string name="revenue_title">Revenue</string>
+    <string name="revenue_caption">What ServiceScout kept from payments so far</string>
+    <string name="revenue_fees">Service fees (5% of jobs)</string>
+    <string name="revenue_boosts">Profile boosts</string>
+    <string name="revenue_plans">Maintenance plans (after visit pay)</string>
+    <string name="revenue_gmv">Customers paid · %1$d jobs + plans</string>
 </resources>

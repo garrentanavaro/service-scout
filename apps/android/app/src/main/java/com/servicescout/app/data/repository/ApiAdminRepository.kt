@@ -64,7 +64,9 @@ class ApiAdminRepository @Inject constructor(
         if (id == null) api.createPlan(plan) else api.updatePlan(id, plan)
 
     override suspend fun platform(): AdminPlatform =
-        api.getPlatform().let { AdminPlatform(it.customers, it.technicians, it.categories) }
+        api.getPlatform().let {
+            AdminPlatform(it.customers, it.technicians, it.categories, it.paidJobs, it.gmv, it.revenue, it.revenueFees, it.revenueBoosts, it.revenuePlans)
+        }
 }
 
 private fun AdminTechnicianDto.toModel() = AdminTechnician(
