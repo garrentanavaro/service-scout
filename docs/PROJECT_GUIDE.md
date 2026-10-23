@@ -725,7 +725,7 @@ The visual rules come from `DESIGN.md` (in the project root folder) and the Figm
 
 ## 10. Running and testing locally
 
-The short version (full commands in the [README](../README.md)):
+The short version (full commands in the [README](../README.md), step by step with troubleshooting in the [run tutorial](TUTORIAL_RUN.md)):
 
 1. Start Docker Desktop, then `docker compose up -d` in the repo root to run PostgreSQL.
 2. In `services/api`: copy `.env.example` to `.env` and fill it in, `npm install`, `npx prisma migrate deploy`, `npm run prisma:seed`, `npm run seed:demo`, `npm run dev`. Check `http://localhost:4000/health`.

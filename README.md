@@ -4,6 +4,8 @@ ServiceScout connects homeowners in Jakarta with verified repair technicians for
 
 📖 **New to the code?** Read the [Project Guide](docs/PROJECT_GUIDE.md): architecture, data model, booking flow, every API endpoint, the Android structure and the known gaps.
 
+🛠️ **Running it for the first time?** Follow the step-by-step [run tutorial](docs/TUTORIAL_RUN.md) (Bahasa Indonesia): installs, setup, demo accounts, a demo script and troubleshooting.
+
 ---
 
 ## 📱 Tech stack
@@ -54,6 +56,8 @@ Running it again rebuilds these accounts with fresh dates. Other accounts are le
 ---
 
 ## ⚙️ Running locally
+
+The short version is below. The [run tutorial](docs/TUTORIAL_RUN.md) walks through it step by step, including a phone instead of the emulator and fixes for common errors.
 
 ### 1. Database
 Start Docker Desktop, then in the repo root:
