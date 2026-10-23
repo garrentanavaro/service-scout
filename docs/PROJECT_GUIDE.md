@@ -487,6 +487,8 @@ utils/         jwt, password hashing (bcrypt), haversine
 | Method | Path | Who | What |
 |---|---|---|---|
 | GET | `/health` | anyone | API and DB status |
+| GET | `/config` | anyone | Business rules the app shows: `serviceFeeRate`, `checkFee`, `maxTimeProposals`, `planMinRating`. The app loads them on start (`RemoteConfig`) and keeps its own defaults only for when the API can't be reached |
+| GET | `/notifications` | customer or technician | The last 60 days of what the other side did on your bookings (from `BookingEvent`), newest first, max 50: `{ type, actorRole, createdAt, bookingId, requestId, categoryName, name }`. Customers see the technician's and admin's actions, technicians the customer's (new requests, answers, payments) |
 | POST | `/auth/register` | anyone | Create a CUSTOMER or TECHNICIAN account (technicians also get a `PENDING` profile) |
 | POST | `/auth/login` | anyone | Email or phone + password → token |
 | GET | `/auth/me` | logged in | Current user, including phone (the app uses this to pick the home screen) |
@@ -670,7 +672,8 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | C7 | Request sent | `customer/BookingConfirmationScreen.kt` | `booking_confirmation` |
 | C8 | My requests | `customer/BookingHistoryScreen.kt` | `booking_history` |
 | C9 | Request detail | `customer/RepairRequestDetailScreen.kt` | `repair_request_detail/{requestId}` |
-| C10–C11 | Notifications, profile | `customer/CustomerAccountScreens.kt` | `customer_notifications`, `customer_profile` |
+| C10–C11 | Notifications (booking updates, new ones marked), profile | `customer/CustomerAccountScreens.kt`, `notifications/Notifications.kt` | `customer_notifications`, `customer_profile` |
+| T1 bell | Technician notifications (new requests, answers, payments) | `notifications/Notifications.kt` | `tech_notifications` |
 | C11 | Edit profile (name, phone, change password) | `customer/EditProfileScreen.kt` | `customer_edit_profile` |
 | C13 / T5 chat | Booking chat, shared by both roles | `chat/ChatScreen.kt` | `chat/{bookingId}?name=` |
 | C14 | Pay sheet and "Finish paying" card (on C9), Midtrans page in a Custom Tab, Success incl. check fee | `customer/PaymentScreens.kt` | `payment_success/{requestId}` |
@@ -702,6 +705,8 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 ### Conventions
 
 - **All user-facing text lives in `res/values/strings.xml`.** No hardcoded strings in Kotlin. The UI language is English.
+- **Errors shown to users go through `userMessage(e)`** (`ui/util/ErrorText.kt`): the API's own message, "can't reach ServiceScout" for network problems, or a generic error, all from `strings.xml` via `AppText` (set up in `ServiceScoutApp`). Never put `e.message` in UI state: it reads like "Failed to connect to /10.0.2.2:4000".
+- **Business numbers come from the API.** Use `SERVICE_FEE_RATE`, `CHECK_FEE`, `MAX_TIME_PROPOSALS` and `feePercentText` / `planMinRatingText` (backed by `RemoteConfig`), never a literal 5% or Rp 50.000.
 - **Colors, type and spacing come from `AppColors`, `AppType`, `AppShapes` and `AppSpacing`.** Don't write `Color(0xFF…)` in screens. Read tokens when drawing, not once at startup: an `enum` or top-level `val` that stores `AppColors.X` keeps the light color in dark mode (see `DisplayStatus`, which looks its color up on use).
 - **Times:** pickers produce local time; convert with `Formatters.toIsoUtc` before sending. Parse API times with `Formatters.parseIso`.
 - **Navigation arguments** that are objects (a category, a match) are passed as URL-encoded JSON strings, e.g. `technician_detail/{requestId}/{matchJson}`.
@@ -775,7 +780,7 @@ Verified against the current code.
 - Plan renewal, rescheduling or cancelling (a plan simply expires), and the "Reschedule" / "Chat" buttons on My plan.
 - A map picker for a technician's work location (it comes from the phone's GPS).
 - The admin's "Send password reset email" action (Figma AD7), and creating admins from the app (only the seeds create them).
-- Push notifications: screens refresh by polling while they are open.
+- Push notifications: the notification list and its bell dot refresh when a screen opens (they come from booking history, "seen" is kept on the phone), and other screens poll while open. Nothing arrives while the app is closed.
 
 **Behaviour to know**
 

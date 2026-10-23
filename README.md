@@ -25,10 +25,12 @@ ServiceScout connects homeowners in Jakarta with verified repair technicians for
 - **On the job**: status history, live tracking while the technician is on the way, chat, extra charges to approve or decline (a declined required part stops the job at the Rp 50.000 check fee), and a finish-job report with photos.
 - **Pay and review**: pay through Midtrans (QRIS, e-wallet, bank transfer, card), then rate the job.
 - **Maintenance plans**: prepaid plans (for example 4 visits a year) served by a technician rated 4.7★ or higher.
+- **Notifications**: every update from the technician (accepted, new time, on the way, extra charge, done) in one list, with a dot on the bell for new ones.
 - **Account**: edit profile, saved technicians, appearance (light, dark, system), forgot password.
 
 ### Technicians
 - Go online or offline, accept new requests, suggest a time, go on the way (shares location), start, add extra charges, finish with a report.
+- **Notifications** (bell on Home): new requests, customers' answers to new times and extra charges, payments.
 - **Earnings**: what they keep (without the platform fee), per job and per plan visit.
 - **Grow your business**: upload ID, certificate and selfie for verification (an accepted certificate gives the Certified badge and a higher price), and buy a boost to be promoted in matching.
 - **Plan visits**: take plans, run each visit with a checklist and leave notes for the next one.
