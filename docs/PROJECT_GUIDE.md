@@ -92,7 +92,7 @@ flowchart LR
 ```
 
 - The phone never talks to the database. Everything goes through the API.
-- `10.0.2.2` is how the Android emulator reaches `localhost` on your computer. A physical phone needs your computer's LAN IP instead (see [§11](#11-known-gaps-and-gotchas)).
+- `10.0.2.2` is how the Android emulator reaches `localhost` on your computer. A phone on the same Wi-Fi uses your computer's LAN IP instead, set as `servicescout.devApiUrl` (see [§10](#10-running-and-testing-locally)).
 - The API is stateless. The only session state is the JWT stored on the phone.
 
 ---
@@ -566,7 +566,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/admin/plans/:id` | admin | Edit a plan or pause sign-ups (`active: false`). Existing subscribers keep what they paid |
 | GET | `/admin/pricing` | admin | The pricing rules |
 | PATCH | `/admin/pricing` | admin | Change any of `certifiedPct`, `topRatedPct`, `topRatedMinRating`, `topRatedMinReviews`, `newTechPct`, `newTechMaxJobs`, `maxTotalPct` |
-| GET | `/admin/platform` | admin | Counts of customers, approved technicians and categories |
+| GET | `/admin/platform` | admin | Counts of customers, approved technicians and categories, plus money paid through Midtrans: `gmv` (paid jobs + plans), `revenue` = `revenueFees` (5% of paid jobs) + `revenueBoosts` + `revenuePlans` (plan prices minus visit pay), and `paidJobs` |
 | GET | `/admin/users` | admin | All customers and technicians, with suspension state, booking/job count and (technicians) verification, rating and area |
 | GET | `/admin/users/:id` | admin | One user plus stats (customers: total spent, reviews written) and the latest 3 bookings |
 | PATCH | `/admin/users/:id/suspend` | admin | `durationMinutes` (1 minute to 5 years) or `indefinite: true`, optional `reason`. A suspended technician goes offline. Admins can't be suspended |
@@ -686,7 +686,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | T7 | Profile, with "Grow your business" and "Your prices" | `technician/TechnicianProfileScreen.kt` | `tech_profile` |
 | T8 | Verification documents | `technician/VerificationDocumentsScreen.kt` | `tech_documents` |
 | T9 | Boost your profile, Pay for promotion (Midtrans), Promotion active | `technician/BoostScreen.kt` | `tech_boost` |
-| AD1 | Admin dashboard | `admin/AdminHomeScreen.kt` | `admin_home` |
+| AD1 | Admin dashboard (today, verification queue, revenue and GMV, platform counts) | `admin/AdminHomeScreen.kt` | `admin_home` |
 | AD2 | Technicians | `admin/AdminTechniciansScreen.kt` | `admin_technicians` |
 | AD3 | Technician review, documents with preview (accept / ask to re-upload) | `admin/AdminTechnicianReviewScreen.kt` | `admin_technician/{id}` |
 | AD4 | Bookings | `admin/AdminBookingsScreen.kt` | `admin_bookings` |
@@ -728,18 +728,32 @@ The visual rules come from `DESIGN.md` (in the project root folder) and the Figm
 The short version (full commands in the [README](../README.md)):
 
 1. Start Docker Desktop, then `docker compose up -d` in the repo root to run PostgreSQL.
-2. In `services/api`: copy `.env.example` to `.env`, `npm install`, `npx prisma migrate dev`, `npm run prisma:seed`, `npm run dev`. Check `http://localhost:4000/health`.
-3. Open `apps/android` in Android Studio and run on an **emulator**.
+2. In `services/api`: copy `.env.example` to `.env` and fill it in, `npm install`, `npx prisma migrate deploy`, `npm run prisma:seed`, `npm run seed:demo`, `npm run dev`. Check `http://localhost:4000/health`.
+3. Open `apps/android` in Android Studio and run on an **emulator** (or a phone, see below).
 
-**Test accounts:** `npm run prisma:seed` creates one customer, one approved technician (located in central Jakarta, offering all four categories) and one admin. The emails and the shared password are in `services/api/prisma/seed.ts`.
+**Accounts**
+
+- `npm run seed:demo` (`prisma/seed-demo.ts`) builds the Figma story with accounts ending in `@demo.servicescout.id`, password `demo1234`: Rina (customer, bookings in every state, a Family plan), Budi (certified, top-rated technician with a new request), Andi (promoted technician), technicians waiting for verification, a suspended customer, and an admin. Running it again deletes only those accounts and rebuilds them with dates relative to now. The README lists what each account shows.
+- `npm run prisma:seed` (`prisma/seed.ts`) creates the categories and the older test accounts (`customer@`, `technician@`, `admin@servicescout.com`, password `password123`).
+
+**API address in the app** (`app/build.gradle.kts`, read into `BuildConfig.API_BASE_URL`)
+
+| Build | Default | Change it with (`apps/android/local.properties` or `-P`) |
+|---|---|---|
+| debug | `http://10.0.2.2:4000/` (the emulator's name for the computer) | `servicescout.devApiUrl=http://<computer's LAN IP>:4000/` for a phone on the same Wi-Fi |
+| release | `https://api.servicescout.invalid/` (fails on purpose) | `servicescout.apiUrl=https://…` (must be HTTPS) |
+
+Plain HTTP is allowed only in debug builds (`src/debug/res/xml/network_security_config.xml`); release builds are HTTPS-only. Release signing reads `apps/android/keystore.properties` (template in `keystore.properties.example`); both it and the `.jks` are gitignored. The README's "Release build" section has the Play Store steps.
 
 **Tips**
 
-- To test the whole loop, log in as the customer and book the seed technician, then log out and log in as the technician to accept it.
-- The seed technician must be **online** to appear in matches. If matches are empty, log in as the technician and tap the center button.
-- `prisma studio` (`npx prisma studio` in `services/api`) gives you a browser view of the database.
-- **To onboard a new technician end to end:** register as a technician, then log in as the admin and approve them (Review next). Back as the technician, tap **Set location** on Home (or **Use my location** in Profile), pick categories, and go online.
-- On the emulator, set a GPS position first (Extended controls → Location, or `adb emu geo fix <lng> <lat>`). The app waits up to 10 s for a fresh fix, then uses the last known one.
+- To test the whole loop, log in as the customer and book a technician, then log out and log in as the technician to accept it.
+- A technician must be **online** to appear in matches. If matches are empty, log in as the technician and tap the center button.
+- `npx prisma studio` in `services/api` gives you a browser view of the database.
+- **To onboard a new technician end to end:** register as a technician, upload documents in Profile → Verification documents, then log in as the admin and approve them. Back as the technician, set the work location, pick categories, and go online.
+- On the emulator, set a GPS position first (Extended controls → Location, or `adb emu geo fix <lng> <lat>`).
+- **Paying in the sandbox:** Midtrans's test card `4811 1111 1111 1114` (any future expiry, CVV `123`) or the simulators on docs.midtrans.com.
+- **Forgot password:** the 6-digit code is printed in the API's terminal.
 - Apply new migrations with `npx prisma migrate deploy`. It only runs pending migrations and never resets the database (`migrate dev` may offer a reset if it detects drift).
 - Never delete the Docker volume `servicescout_pgdata` unless you want to lose all local data.
 
@@ -747,38 +761,40 @@ The short version (full commands in the [README](../README.md)):
 
 ## 11. Known gaps and gotchas
 
-These are verified against the current code. Most are backend work that the new UI is waiting on.
+Verified against the current code.
 
-**Missing backend features**
+**Decisions the team still has to make**
 
-- **Admins can only be created by the seed.** The register validator allows `CUSTOMER` and `TECHNICIAN` only.
-- **Boost prices are examples** (Rp 49.000 a week, Rp 149.000 a month, in `PROMOTION_PLANS`) until the team decides. They are not editable in the app.
-- **Plan prices are examples** (Home Rp 540.000/year, Family Rp 1.290.000/year, Business Rp 450.000/month, seeded by the migration) until the team decides.
-- **No plan renewal, reschedule or cancel yet.** A plan simply expires; visit times can't be moved from the app, and the C15 "Reschedule" / "Chat" buttons from Figma aren't built.
-- **Documents don't gate approval.** An admin can approve a technician whose documents are still in review; only the Certified badge depends on a document.
-- **Reset codes are printed in the server log, not emailed.** There's no email service yet, and the admin user detail has no "Send password reset email" action (Figma AD7).
-- **A technician's work location comes from the phone's GPS only.** Customers pick their location on a map; technicians don't have the picker yet, so they set it while at their base.
+- **Prices are examples:** boosts (Rp 49.000 a week, Rp 149.000 a month, in `PROMOTION_PLANS`, not editable in the app) and plans (Home Rp 540.000/year, Family Rp 1.290.000/year, Business Rp 450.000/month, editable in AD10).
+- **Email:** reset codes are printed in the server log. Sending them needs an email service (for example SMTP with nodemailer).
+- **Do documents gate approval?** Today an admin can approve a technician whose documents are still in review; only the Certified badge depends on a document.
+- **Is a boost worth buying?** It only breaks ties after rating in matching, which keeps matching fair but makes the effect small.
 
-**Logic quirks**
+**Not built yet**
 
-- **Earnings "this month"** counts a job in the month it ended (its `COMPLETED` or `STOPPED` event), not the month it was scheduled or paid.
-- **Address search depends on Nominatim's public server**, limited to one request per second for the whole API. Many customers searching at once would queue; a busy server answers 503 and the app asks to try again.
-- **Start/complete have no time checks.** A technician can start a job days early.
-- **Live location only flows while the technician's Job screen (T5) is open.** There is no background location service, so a phone in a pocket with the app closed stops updating the customer's map. The map shows how old the last position is.
-- **Uploaded photos come back as `/uploads/...`.** The app turns them into full URLs with `mediaUrl()` (`data/remote/ApiUrls.kt`), next to `API_BASE_URL`.
-- **Chat polls** every 5 seconds while the chat screen is open (no push, no WebSocket), so messages arrive only when someone has it open.
-- **Midtrans can't reach a laptop.** The notification webhook only works on a public URL (deploy, or a tunnel such as ngrok, set as "Payment Notification URL" in the dashboard). Locally the app still gets the result: `/pay/refresh` asks Midtrans directly when the customer comes back to the booking and every 5 s while the page is open.
-- **Payment checks can arrive together** (the app's resume check, its 5 s poll and the webhook). Payments and boosts are only marked paid while the row is still pending, so a payment is applied once.
-- **Sandbox is test money.** In sandbox, pay with Midtrans's test tools (the QRIS / e-wallet / VA simulator on docs.midtrans.com). Production needs an approved merchant account and `MIDTRANS_IS_PRODUCTION=true`.
-- **The native date and time pickers stay light** in dark mode. They come from the XML theme (`Theme.Material.Light`), which follows neither the in-app Appearance choice nor Compose.
-- **The first screen color comes from XML.** `values-night/colors.xml` gives the window a dark canvas when the phone is dark; if the app is set to Light on a dark phone, the first frame before Compose draws is dark.
-- **Only technicians who declined are skipped in matching.** After a customer cancel, that technician can still be suggested again, on purpose: the customer may just want another time.
+- Plan renewal, rescheduling or cancelling (a plan simply expires), and the "Reschedule" / "Chat" buttons on My plan.
+- A map picker for a technician's work location (it comes from the phone's GPS).
+- The admin's "Send password reset email" action (Figma AD7), and creating admins from the app (only the seeds create them).
+- Push notifications: screens refresh by polling while they are open.
+
+**Behaviour to know**
+
+- **Start/complete have no time checks.** A technician can start a job days early (handy for demos).
+- **Live location only flows while the technician's Job screen (T5) is open.** There is no background location service; the customer's map shows how old the last position is.
+- **Chat and payment status poll** every 5 seconds while their screen is open (no WebSocket, no push).
+- **Midtrans can't reach a laptop.** The notification webhook needs a public URL (deploy, or a tunnel such as ngrok). Locally the app still gets the result: `/pay/refresh` asks Midtrans directly when the customer comes back and every 5 s while a payment page is open.
+- **Payment checks can arrive together** (resume check, 5 s poll, webhook). Bookings, boosts and plans are only marked paid while the row is still pending, so a payment is applied once.
+- **Address search uses Nominatim's public server**, one request per second for the whole API (with a cache). Many people searching at once would queue; a busy server answers 503 and the app asks to try again.
+- **Earnings "this month"** counts a job in the month it ended (its `COMPLETED` or `STOPPED` event).
+- **Only technicians who declined are skipped in matching.** After a customer cancel, that technician can be suggested again, on purpose.
+- **Uploaded photos come back as `/uploads/...`.** The app turns them into full URLs with `mediaUrl()` (`data/remote/ApiUrls.kt`), and they are stored on the API's disk (`services/api/uploads`), so a deployed API needs persistent storage.
+- **The native date and time pickers stay light** in dark mode (they come from the XML theme), and the first frame before Compose draws follows the phone's theme, not the in-app Appearance choice.
 
 **Setup gotchas**
 
-- **Base URL is hardcoded** to `http://10.0.2.2:4000/` in `di/NetworkModule.kt`, which only works on the emulator. For a physical phone on the same Wi-Fi, change it to your computer's LAN IP. Plain HTTP is already allowed (`usesCleartextTraffic="true"` in the manifest), which is fine for development but must change before release.
 - **`JWT_SECRET` falls back to `fallback-secret`** if `.env` is missing it. Fine locally, never in production.
-- **Unused dependency:** `socket.io-client` is in `app/build.gradle.kts` for future chat but nothing uses it yet.
+- **R8 (minify) is off** for release builds: Retrofit and kotlinx.serialization need keep rules that haven't been tested yet, so the release APK is larger than it could be.
+- Docker Desktop must be running before `docker compose up -d`; after a reboot, start it and the `servicescout-db` container comes back on its own.
 
 ---
 
