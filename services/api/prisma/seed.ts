@@ -1,4 +1,4 @@
-import { PrismaClient, Role, VerificationStatus } from '@prisma/client';
+import { PrismaClient, Role, ServiceCategory, VerificationStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -31,7 +31,7 @@ async function main() {
     { name: 'Refrigerator', basePrice: 130000, description: 'Refrigerator and freezer repair' },
     { name: 'Water Heater', basePrice: 100000, description: 'Water heater installation and repair' },
   ];
-  const categories = [];
+  const categories: ServiceCategory[] = [];
   for (const cat of categoriesData) {
     const created = await prisma.serviceCategory.upsert({
       where: { name: cat.name },
@@ -39,6 +39,18 @@ async function main() {
       create: cat,
     });
     categories.push(created);
+  }
+
+  // On a fresh database the plans migration runs before these categories exist, so its example plans
+  // cover nothing yet. Give each one its services (only plans that still have none are touched).
+  const categoryId = (name: string) => categories.find(c => c.name === name)!.id;
+  const planServices: Record<string, string[]> = {
+    Home: ['AC'],
+    Family: ['AC', 'Water Heater'],
+    Business: ['AC', 'Washing Machine', 'Refrigerator', 'Water Heater'],
+  };
+  for (const [name, services] of Object.entries(planServices)) {
+    await prisma.subscriptionPlan.updateMany({ where: { name, categoryIds: { isEmpty: true } }, data: { categoryIds: services.map(categoryId) } });
   }
 
   // Technician Profile with Jakarta coordinates (-6.2615, 106.8106 = Menteng area)
