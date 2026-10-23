@@ -12,8 +12,23 @@ const prisma = new PrismaClient();
  * value here changes the app without a new release (it keeps its own copy only as a fallback).
  */
 export const configRoutes = Router();
+
+// Where the map starts when the phone has no location yet: the service area (central Jakarta)
+export const DEFAULT_LOCATION = { latitude: -6.2088, longitude: 106.8456, label: 'Jakarta' };
+
 configRoutes.get('/', (_req, res) => {
-  res.json({ serviceFeeRate: SERVICE_FEE_RATE, checkFee: CHECK_FEE, maxTimeProposals: MAX_TIME_PROPOSALS, planMinRating: PLAN_MIN_RATING });
+  res.json({
+    serviceFeeRate: SERVICE_FEE_RATE,
+    checkFee: CHECK_FEE,
+    maxTimeProposals: MAX_TIME_PROPOSALS,
+    planMinRating: PLAN_MIN_RATING,
+    defaultLocation: DEFAULT_LOCATION,
+    // Help screen contacts; the app hides a button whose contact isn't set
+    support: {
+      whatsapp: process.env.SUPPORT_WHATSAPP?.replace(/\D/g, '') || null,
+      email: process.env.SUPPORT_EMAIL?.trim() || null,
+    },
+  });
 });
 
 // What the other side did on your bookings, newest first (C10 / technician bell). Built from the

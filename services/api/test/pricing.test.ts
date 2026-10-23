@@ -52,7 +52,19 @@ describe('app config', () => {
   it('serves the fee, check fee and limits the app shows', async () => {
     const res = await api().get('/config');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ serviceFeeRate: 0.05, checkFee: 50_000, maxTimeProposals: 3, planMinRating: 4.7 });
+    expect(res.body).toMatchObject({ serviceFeeRate: 0.05, checkFee: 50_000, maxTimeProposals: 3, planMinRating: 4.7 });
+    expect(res.body.defaultLocation).toEqual({ latitude: -6.2088, longitude: 106.8456, label: 'Jakarta' });
+  });
+
+  it('only lists the support contacts that are set', async () => {
+    const before = { ...process.env };
+    try {
+      process.env.SUPPORT_WHATSAPP = '+62 812-3456-7890';
+      delete process.env.SUPPORT_EMAIL;
+      expect((await api().get('/config')).body.support).toEqual({ whatsapp: '6281234567890', email: null });
+    } finally {
+      process.env = before;
+    }
   });
 });
 
