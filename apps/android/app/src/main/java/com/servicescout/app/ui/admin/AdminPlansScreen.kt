@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -299,7 +300,7 @@ private fun PlansContent(
                     Icon(Icons.Outlined.Group, null, tint = AppColors.InkSecondary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        if (plan.subscribers == 1) stringResource(R.string.plan_subscriber_one) else stringResource(R.string.plan_subscribers, plan.subscribers),
+                        pluralStringResource(R.plurals.plan_subscribers, plan.subscribers, plan.subscribers),
                         style = AppType.Label,
                         color = AppColors.InkPrimary,
                     )

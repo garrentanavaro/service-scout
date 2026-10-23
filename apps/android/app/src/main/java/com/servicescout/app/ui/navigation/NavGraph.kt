@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.servicescout.app.R
+import com.servicescout.app.ui.help.HelpScreen
 import com.servicescout.app.ui.components.TopBar
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.notifications.NotificationsList
@@ -171,6 +172,7 @@ fun ServiceScoutNavGraph() {
                 onEditProfile = { navController.navigate(CustomerRoutes.EDIT_PROFILE) },
                 onSavedTechnicians = { navController.navigate(CustomerRoutes.SAVED_TECHNICIANS) },
                 onMaintenancePlan = { navController.navigate(CustomerRoutes.PLANS) },
+                onHelp = { navController.navigate("help/customer") },
             )
         }
 
@@ -365,6 +367,14 @@ fun ServiceScoutNavGraph() {
                 onLogout = { logoutToLogin(authViewModel) },
                 onOpenDocuments = { navController.navigate("tech_documents") },
                 onOpenBoost = { navController.navigate("tech_boost") },
+                onOpenHelp = { navController.navigate("help/technician") },
+            )
+        }
+
+        composable("help/{role}", arguments = listOf(navArgument("role") { type = NavType.StringType })) { backStackEntry ->
+            HelpScreen(
+                forTechnician = backStackEntry.arguments?.getString("role") == "technician",
+                onBack = { navController.popBackStack() },
             )
         }
 

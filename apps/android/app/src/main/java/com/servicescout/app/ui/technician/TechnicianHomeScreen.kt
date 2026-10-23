@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -211,7 +212,7 @@ private fun TechnicianHomeContent(
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        if (today.isEmpty()) stringResource(R.string.no_jobs_today) else stringResource(R.string.jobs_done_of, doneToday, today.size),
+                        if (today.isEmpty()) stringResource(R.string.no_jobs_today) else pluralStringResource(R.plurals.jobs_done_of, today.size, doneToday, today.size),
                         style = AppType.Micro.copy(fontSize = 12.sp),
                         color = AppColors.InkSecondary,
                         textAlign = TextAlign.Center,

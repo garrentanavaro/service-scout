@@ -52,14 +52,14 @@ class FormattersTest {
     }
 
     @Test
-    fun relativeAgo_countsHoursAndDaysThenShowsTheDate() {
-        assertEquals("just now", Formatters.relativeAgo(ago(5)))
-        assertEquals("1 hour ago", Formatters.relativeAgo(ago(61)))
-        assertEquals("5 hours ago", Formatters.relativeAgo(ago(5 * 60 + 10)))
-        assertEquals("1 day ago", Formatters.relativeAgo(ago(25 * 60)))
-        assertEquals("3 days ago", Formatters.relativeAgo(ago(3 * 24 * 60 + 5)))
-        assertEquals("29 Sep 2026", Formatters.relativeAgo("2026-09-29T05:00:00.000Z"))
-        assertEquals("–", Formatters.relativeAgo(null))
+    fun ago_countsHoursAndDaysThenShowsTheDate() {
+        assertEquals(Formatters.Ago.JustNow, Formatters.ago(ago(5)))
+        assertEquals(Formatters.Ago.Hours(1), Formatters.ago(ago(61)))
+        assertEquals(Formatters.Ago.Hours(5), Formatters.ago(ago(5 * 60 + 10)))
+        assertEquals(Formatters.Ago.Days(1), Formatters.ago(ago(25 * 60)))
+        assertEquals(Formatters.Ago.Days(3), Formatters.ago(ago(3 * 24 * 60 + 5)))
+        assertEquals(Formatters.Ago.OnDate("29 Sep 2026"), Formatters.ago("2026-09-29T05:00:00.000Z"))
+        assertNull(Formatters.ago(null))
     }
 
     @Test

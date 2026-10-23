@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +65,8 @@ import androidx.lifecycle.viewModelScope
 import com.servicescout.app.R
 import com.servicescout.app.data.remote.GeoApi
 import com.servicescout.app.data.remote.Place
+import com.servicescout.app.data.repository.CustomerRepository
+import com.servicescout.app.data.repository.RemoteConfig
 import com.servicescout.app.ui.components.CircleIconButton
 import com.servicescout.app.ui.components.CircleSurface
 import com.servicescout.app.ui.components.InputField
@@ -96,9 +99,6 @@ import javax.inject.Inject
 /** What the picker hands back: the pin, its address (if found) and the customer's details for the technician. */
 data class PickedLocation(val latitude: Double, val longitude: Double, val address: String?, val shortName: String?, val note: String?)
 
-/** Central Jakarta, for when there's no GPS fix (emulators, location off). */
-private val FALLBACK = GeoPoint(-6.2088, 106.8456)
-
 data class PickerState(
     /** The address under the pin; null while unknown. */
     val place: Place? = null,
@@ -110,7 +110,10 @@ data class PickerState(
 )
 
 @HiltViewModel
-class LocationPickerViewModel @Inject constructor(private val geo: GeoApi) : ViewModel() {
+class LocationPickerViewModel @Inject constructor(
+    private val geo: GeoApi,
+    private val customers: CustomerRepository,
+) : ViewModel() {
     private val _state = MutableStateFlow(PickerState())
     val state: StateFlow<PickerState> = _state
     private var reverseJob: Job? = null
@@ -124,6 +127,15 @@ class LocationPickerViewModel @Inject constructor(private val geo: GeoApi) : Vie
             val place = runCatching { geo.reverse(lat, lng) }.getOrNull()
             _state.value = _state.value.copy(resolving = false, place = place?.takeIf { it.name.isNotBlank() } ?: Place(latitude = lat, longitude = lng))
         }
+    }
+
+    /**
+     * Where to start without the phone's location: the customer's latest request (most people book
+     * from the same home), else the service area from the server's config.
+     */
+    suspend fun startPoint(): GeoPoint {
+        val latest = runCatching { customers.getMyRepairRequests() }.getOrDefault(emptyList()).maxByOrNull { it.createdAt }
+        return latest?.let { GeoPoint(it.latitude, it.longitude) } ?: defaultPoint()
     }
 
     /** A search result was chosen: its address is already known. */
@@ -163,22 +175,42 @@ fun LocationPicker(initial: PickedLocation?, onDismiss: () -> Unit, onConfirm: (
     var searchMode by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var note by remember { mutableStateOf(initial?.note.orEmpty()) }
-    var center by remember { mutableStateOf(initial?.let { GeoPoint(it.latitude, it.longitude) } ?: FALLBACK) }
+    var center by remember { mutableStateOf(initial?.let { GeoPoint(it.latitude, it.longitude) } ?: defaultPoint()) }
     // Set when the map should jump (my location, a search result); the map then reports where it settled
     var moveTo by remember { mutableStateOf<GeoPoint?>(null) }
     var locating by remember { mutableStateOf(false) }
+    var hasLocation by remember { mutableStateOf(context.hasFineLocation()) }
+    val scope = rememberCoroutineScope()
 
-    val goToMyLocation = {
+    // Without a GPS fix: the latest request, else the service area
+    val goToStartPoint = {
+        scope.launch {
+            val start = viewModel.startPoint()
+            if (start == center) viewModel.reverse(start.latitude, start.longitude) else moveTo = start
+        }
+    }
+    val goToMyLocation = { fallBack: Boolean ->
         locating = true
-        fetchCurrentLocation(context, onResult = { lat, lng -> locating = false; moveTo = GeoPoint(lat, lng); searchMode = false }, onFailure = { locating = false })
+        fetchCurrentLocation(
+            context,
+            onResult = { lat, lng -> locating = false; moveTo = GeoPoint(lat, lng); searchMode = false },
+            onFailure = { locating = false; if (fallBack) goToStartPoint() },
+        )
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) goToMyLocation() }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasLocation = granted
+        if (granted) goToMyLocation(false)
+    }
     val requestMyLocation = {
-        if (context.hasFineLocation()) goToMyLocation() else permission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (context.hasFineLocation()) goToMyLocation(false) else permission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
     }
-    // First open without a previous pin: start at the phone's location when allowed
+    // First open without a previous pin: the phone's location when allowed, else the start point
     LaunchedEffect(Unit) {
-        if (initial == null && context.hasFineLocation()) goToMyLocation() else viewModel.reverse(center.latitude, center.longitude)
+        when {
+            initial != null -> viewModel.reverse(center.latitude, center.longitude)
+            hasLocation -> goToMyLocation(true)
+            else -> goToStartPoint()
+        }
     }
     BackHandler { if (searchMode) searchMode = false else onDismiss() }
 
@@ -212,6 +244,19 @@ fun LocationPicker(initial: PickedLocation?, onDismiss: () -> Unit, onConfirm: (
                 Icon(Icons.Outlined.Search, null, tint = AppColors.InkSecondary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.pick_search_hint), style = AppType.Body, color = AppColors.InkTertiary)
+            }
+        }
+        // Location is off: say why the map isn't where they are, and offer to turn it on
+        if (!hasLocation && !searchMode) {
+            Row(
+                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp, start = AppSpacing.ScreenMargin, end = AppSpacing.ScreenMargin)
+                    .clip(AppShapes.Pill).background(AppColors.Surface.copy(alpha = 0.92f)).clickable { requestMyLocation() }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.MyLocation, null, tint = AppColors.Primary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.pick_location_off), style = AppType.Label, color = AppColors.InkPrimary)
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
@@ -419,6 +464,9 @@ private fun PickerMap(start: GeoPoint, moveTo: GeoPoint?, onMoved: () -> Unit, o
     }
     AndroidView(factory = { map }, modifier = modifier)
 }
+
+/** The service area from the server's config (the app's own copy until it loads). */
+private fun defaultPoint() = RemoteConfig.current.defaultLocation.let { GeoPoint(it.latitude, it.longitude) }
 
 private fun Context.hasFineLocation() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED

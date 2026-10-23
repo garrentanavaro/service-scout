@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -161,7 +162,7 @@ private fun BoostContent(
                         val name = stringResource(if (p.plan == "WEEK") R.string.boost_plan_WEEK else R.string.boost_plan_MONTH)
                         SelectableOption(
                             title = if (p.plan == "MONTH") "$name · ${stringResource(R.string.boost_best_value)}" else name,
-                            hint = "${stringResource(R.string.boost_plan_days, p.days)} · ${Formatters.rupiah(p.price)}",
+                            hint = "${pluralStringResource(R.plurals.boost_plan_days, p.days, p.days)} · ${Formatters.rupiah(p.price)}",
                             selected = p.plan == plan?.plan,
                             onClick = { selected = p.plan },
                             icon = Icons.Rounded.Bolt,

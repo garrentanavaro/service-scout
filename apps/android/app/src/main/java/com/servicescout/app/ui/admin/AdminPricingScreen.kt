@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -201,10 +202,10 @@ private fun PricingContent(
             RuleRow(stringResource(R.string.rule_certified), stringResource(R.string.rule_certified_desc), settings.certifiedPct, { onEdit(PricingRule.Certified) }, divider = true)
             RuleRow(
                 stringResource(R.string.rule_top_rated),
-                stringResource(R.string.rule_top_rated_desc, Formatters.rating(settings.topRatedMinRating), settings.topRatedMinReviews),
+                pluralStringResource(R.plurals.rule_top_rated_desc, settings.topRatedMinReviews, Formatters.rating(settings.topRatedMinRating), settings.topRatedMinReviews),
                 settings.topRatedPct, { onEdit(PricingRule.TopRated) }, divider = true,
             )
-            RuleRow(stringResource(R.string.rule_new), stringResource(R.string.rule_new_desc, settings.newTechMaxJobs), settings.newTechPct, { onEdit(PricingRule.New) }, divider = true)
+            RuleRow(stringResource(R.string.rule_new), pluralStringResource(R.plurals.rule_new_desc, settings.newTechMaxJobs, settings.newTechMaxJobs), settings.newTechPct, { onEdit(PricingRule.New) }, divider = true)
             RuleRow(stringResource(R.string.rule_cap), stringResource(R.string.rule_cap_desc), settings.maxTotalPct, { onEdit(PricingRule.Cap) })
         }
         if (example != null) {

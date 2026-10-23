@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -163,7 +164,7 @@ private fun AdminDashboard(
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        if (today.isEmpty()) stringResource(R.string.no_bookings_today) else stringResource(R.string.bookings_done_of, doneToday, today.size),
+                        if (today.isEmpty()) stringResource(R.string.no_bookings_today) else pluralStringResource(R.plurals.bookings_done_of, today.size, doneToday, today.size),
                         style = AppType.Micro.copy(fontSize = 12.sp),
                         color = AppColors.InkSecondary,
                         textAlign = TextAlign.Center,
@@ -186,8 +187,7 @@ private fun AdminDashboard(
                     Text(
                         when (pending.size) {
                             0 -> stringResource(R.string.note_all_caught_up)
-                            1 -> stringResource(R.string.note_pending_one)
-                            else -> stringResource(R.string.note_pending_many, pending.size)
+                            else -> pluralStringResource(R.plurals.note_pending, pending.size, pending.size)
                         },
                         style = AppType.SerifHeadline,
                         color = AppColors.AccentInk,
@@ -250,7 +250,7 @@ private fun RevenueCard(platform: AdminPlatform) {
             PriceRow(stringResource(R.string.revenue_boosts), Formatters.rupiah(platform.revenueBoosts))
             PriceRow(stringResource(R.string.revenue_plans), Formatters.rupiah(platform.revenuePlans))
             HorizontalDivider(color = AppColors.Hairline)
-            PriceRow(stringResource(R.string.revenue_gmv, platform.paidJobs), Formatters.rupiah(platform.gmv), bold = true)
+            PriceRow(pluralStringResource(R.plurals.revenue_gmv, platform.paidJobs, platform.paidJobs), Formatters.rupiah(platform.gmv), bold = true)
         }
     }
 }

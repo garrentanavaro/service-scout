@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.servicescout.app.R
+import com.servicescout.app.ui.util.relativeAgo
 import com.servicescout.app.data.repository.AdminTechnician
 import com.servicescout.app.ui.components.AvatarSphere
 import com.servicescout.app.ui.components.BottomNav
@@ -136,7 +137,7 @@ fun AdminTechnicianRow(
                     listOf(
                         technician.services.joinToString(", ") { it.first.name },
                         technician.serviceAreas.firstOrNull().orEmpty(),
-                        Formatters.relativeAgo(technician.joinedAt),
+                        relativeAgo(technician.joinedAt),
                     ).filter { it.isNotBlank() }.joinToString(" · "),
                     style = AppType.Micro.copy(fontSize = 12.sp),
                     color = AppColors.InkSecondary,
@@ -165,7 +166,7 @@ fun AdminTechnicianRow(
                 Text(
                     listOfNotNull(
                         technician.serviceAreas.firstOrNull(),
-                        stringResource(R.string.joined_ago, Formatters.relativeAgo(technician.joinedAt)),
+                        stringResource(R.string.joined_ago, relativeAgo(technician.joinedAt)),
                     ).joinToString(" · "),
                     style = AppType.Micro.copy(fontSize = 12.sp),
                     color = AppColors.InkSecondary,

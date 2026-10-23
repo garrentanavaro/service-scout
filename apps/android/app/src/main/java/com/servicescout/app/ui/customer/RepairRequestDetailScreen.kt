@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
@@ -877,7 +878,7 @@ private fun TimelineCard(request: RepairRequest, status: DisplayStatus, first: S
             stringResource(R.string.step_sent),
             subtitle = when (status) {
                 DisplayStatus.AwaitingConfirmation ->
-                    if ((booking?.proposalCount ?: 0) >= MAX_TIME_PROPOSALS) stringResource(R.string.sub_proposals_used, first, MAX_TIME_PROPOSALS)
+                    if ((booking?.proposalCount ?: 0) >= MAX_TIME_PROPOSALS) pluralStringResource(R.plurals.sub_proposals_used, MAX_TIME_PROPOSALS, first, MAX_TIME_PROPOSALS)
                     else stringResource(R.string.sub_waiting_for, first)
                 DisplayStatus.NewTimeProposed -> stringResource(R.string.sub_suggested, first)
                 else -> doneAt(2, eventAt("BOOKED") ?: booking?.createdAt)

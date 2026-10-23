@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -196,7 +197,7 @@ private fun ResetContent(
     val emailValid = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     val (title, body) = when (state.step) {
         ResetStep.Email -> stringResource(R.string.reset_email_title) to stringResource(R.string.reset_email_body)
-        ResetStep.Code -> stringResource(R.string.reset_code_title) to stringResource(R.string.reset_code_body, state.sentTo, state.expiresInMinutes)
+        ResetStep.Code -> stringResource(R.string.reset_code_title) to pluralStringResource(R.plurals.reset_code_body, state.expiresInMinutes, state.sentTo, state.expiresInMinutes)
         ResetStep.NewPassword -> stringResource(R.string.reset_new_title) to stringResource(R.string.reset_new_body)
     }
     val submit: () -> Unit = {

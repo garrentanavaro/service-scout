@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -144,7 +145,7 @@ private fun CategoriesContent(
                     leading = { CategoryIcon(item.category.name, size = 40.dp) },
                     meta = {
                         Text(
-                            stringResource(R.string.category_meta, Formatters.rupiah(item.category.basePrice), item.technicianCount),
+                            pluralStringResource(R.plurals.category_meta, item.technicianCount, Formatters.rupiah(item.category.basePrice), item.technicianCount),
                             style = AppType.Micro.copy(fontSize = 12.sp),
                             color = AppColors.InkPrimary,
                         )

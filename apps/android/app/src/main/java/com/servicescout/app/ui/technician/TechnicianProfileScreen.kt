@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.ui.help.HelpMenuRow
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.model.ProfilePricing
 import com.servicescout.app.data.model.TechnicianProfile
@@ -99,6 +101,7 @@ fun TechnicianProfileScreen(
     onLogout: () -> Unit,
     onOpenDocuments: () -> Unit = {},
     onOpenBoost: () -> Unit = {},
+    onOpenHelp: () -> Unit = {},
 ) {
     val viewModel: TechnicianProfileViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
@@ -157,6 +160,7 @@ fun TechnicianProfileScreen(
                 onOpenDocuments = onOpenDocuments,
                 onOpenBoost = onOpenBoost,
                 appearanceRow = { AppearanceRow() },
+                onOpenHelp = onOpenHelp,
             )
         }
     }
@@ -208,6 +212,7 @@ private fun ProfileForm(
     onOpenBoost: () -> Unit = {},
     /** Slot so previews can leave out the Hilt-backed row. */
     appearanceRow: @Composable () -> Unit = {},
+    onOpenHelp: () -> Unit = {},
 ) {
     val initialCategories = profile.services.orEmpty().map { it.categoryId }.toSet()
     var bio by remember(profile.id) { mutableStateOf(profile.bio.orEmpty()) }
@@ -255,6 +260,8 @@ private fun ProfileForm(
             // The row brings its own 14dp vertical padding; the card adds the rest so it lines up at 20dp
             FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, contentPadding = AppSpacing.CardPadding - AppSpacing.RowVertical) {
                 Box(Modifier.padding(horizontal = AppSpacing.RowVertical)) { appearanceRow() }
+                HorizontalDivider(color = AppColors.Hairline, modifier = Modifier.padding(horizontal = AppSpacing.RowVertical))
+                HelpMenuRow(onOpenHelp, Modifier.padding(horizontal = AppSpacing.RowVertical))
             }
             FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                 InputField(bio, { bio = it }, label = stringResource(R.string.field_bio), singleLine = false, minLines = 3)
@@ -353,7 +360,7 @@ private fun GrowCard(profile: TechnicianProfile, onOpenDocuments: () -> Unit, on
     val accepted = docs.count { it.status == "ACCEPTED" }
     val documentsStatus = when {
         docs.isEmpty() -> stringResource(R.string.grow_documents_start)
-        toFix > 0 -> stringResource(R.string.grow_documents_fix, toFix)
+        toFix > 0 -> pluralStringResource(R.plurals.grow_documents_fix, toFix, toFix)
         docs.any { it.status == "PENDING" } -> stringResource(R.string.grow_documents_review)
         else -> stringResource(R.string.grow_documents_count, accepted)
     }

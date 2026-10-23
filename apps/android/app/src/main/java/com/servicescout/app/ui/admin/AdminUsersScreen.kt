@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.ui.util.relativeAgo
 import com.servicescout.app.data.remote.AdminUser
 import com.servicescout.app.data.remote.AdminUserBooking
 import com.servicescout.app.data.remote.AdminUserDetail
@@ -175,16 +177,16 @@ private fun userMeta(user: AdminUser): String =
         stringResource(R.string.user_meta_customer, user.email, Formatters.monthYear(user.joinedAt))
     } else {
         listOfNotNull(
-            if (user.verificationStatus == "APPROVED" && (user.totalReviews ?: 0) > 0) stringResource(R.string.user_meta_jobs, Formatters.rating(user.rating ?: 0.0), user.bookingCount)
-            else if (user.verificationStatus == "APPROVED") stringResource(R.string.user_meta_new, user.bookingCount)
-            else stringResource(R.string.joined_ago, Formatters.relativeAgo(user.joinedAt)),
+            if (user.verificationStatus == "APPROVED" && (user.totalReviews ?: 0) > 0) pluralStringResource(R.plurals.user_meta_jobs, user.bookingCount, Formatters.rating(user.rating ?: 0.0), user.bookingCount)
+            else if (user.verificationStatus == "APPROVED") pluralStringResource(R.plurals.user_meta_new, user.bookingCount, user.bookingCount)
+            else stringResource(R.string.joined_ago, relativeAgo(user.joinedAt)),
             user.serviceArea,
         ).joinToString(" · ")
     }
 
 @Composable
 private fun bookingsLabel(count: Int): String =
-    if (count == 1) stringResource(R.string.bookings_count_one) else stringResource(R.string.bookings_count_many, count)
+    pluralStringResource(R.plurals.bookings_count, count, count)
 
 @Composable
 private fun VerificationChip(status: String?) {

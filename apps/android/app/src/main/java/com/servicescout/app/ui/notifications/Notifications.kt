@@ -53,6 +53,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.R
+import com.servicescout.app.ui.util.relativeAgo
 import com.servicescout.app.data.remote.AppNotification
 import com.servicescout.app.data.remote.NotificationApi
 import com.servicescout.app.data.repository.NOTIFICATIONS_SEEN_AT
@@ -66,7 +67,6 @@ import com.servicescout.app.ui.customer.firstName
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
-import com.servicescout.app.ui.util.Formatters
 import com.servicescout.app.ui.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -205,7 +205,7 @@ private fun NotificationsContent(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(notificationText(n, forTechnician), style = AppType.RowTitle.copy(fontWeight = if (isNew) FontWeight.SemiBold else FontWeight.Normal), color = AppColors.InkPrimary, maxLines = 3)
-                        Text(Formatters.relativeAgo(n.createdAt), style = AppType.BodyMuted)
+                        Text(relativeAgo(n.createdAt), style = AppType.BodyMuted)
                     }
                     if (isNew) {
                         Spacer(Modifier.width(10.dp))

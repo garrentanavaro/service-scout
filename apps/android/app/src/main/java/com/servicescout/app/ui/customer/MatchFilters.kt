@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.servicescout.app.R
@@ -116,7 +117,7 @@ fun MatchFilterSheet(
     val count = draft.apply(matches).size
     ConfirmSheet(
         title = stringResource(R.string.filter_and_sort),
-        confirmText = if (count == 1) stringResource(R.string.show_technicians_one) else stringResource(R.string.show_technicians_many, count),
+        confirmText = pluralStringResource(R.plurals.show_technicians, count, count),
         onConfirm = { onApply(draft) },
         onDismiss = onDismiss,
         dismissText = stringResource(R.string.reset_filters),

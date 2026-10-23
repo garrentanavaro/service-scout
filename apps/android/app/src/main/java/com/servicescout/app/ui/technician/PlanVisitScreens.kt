@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
@@ -161,7 +162,7 @@ private fun PlanPill(text: String) {
 
 @Composable
 private fun unitsText(count: Int) =
-    if (count == 1) stringResource(R.string.plan_unit_count_one) else stringResource(R.string.plan_units_count, count)
+    pluralStringResource(R.plurals.plan_units_count, count, count)
 
 @Composable
 private fun MetaLine(icon: ImageVector, text: String) {
@@ -210,7 +211,7 @@ private fun OpenPlanCard(plan: OpenPlan, taking: Boolean, enabled: Boolean, onTa
             MetaLine(Icons.Outlined.AcUnit, unitsText(plan.units))
         }
         Spacer(Modifier.height(6.dp))
-        Text(stringResource(R.string.plan_open_meta, plan.visitsTotal, Formatters.rupiah(plan.payout)), style = AppType.BodyMuted)
+        Text(pluralStringResource(R.plurals.plan_open_meta, plan.visitsTotal, plan.visitsTotal, Formatters.rupiah(plan.payout)), style = AppType.BodyMuted)
         Spacer(Modifier.height(12.dp))
         PillButton(stringResource(R.string.plan_take), onTake, Modifier.fillMaxWidth(), size = ButtonSize.Small, loading = taking, enabled = enabled)
     }

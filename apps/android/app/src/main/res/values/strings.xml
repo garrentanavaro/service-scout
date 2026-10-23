@@ -7,7 +7,6 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_try_again">Try again</string>
     <string name="action_dismiss">Dismiss</string>
-    <string name="cd_loading">Loading</string>
     <string name="error_generic_title">Something went wrong</string>
     <string name="error_generic_body">Check your connection and try again.</string>
 
@@ -47,8 +46,6 @@
 
     <!-- Creation / input dock -->
     <string name="dock_placeholder">What needs fixing?</string>
-    <string name="dock_add_photo">Add photo</string>
-    <string name="dock_pin_location">Pin location</string>
     <string name="dock_location_pinned">Location pinned</string>
     <string name="dock_submit">Submit</string>
     <string name="dock_remove_photo">Remove photo</string>
@@ -112,7 +109,6 @@
     <string name="tip_scheduled">Your %1$s technician arrives %2$s at %3$s.</string>
     <string name="tip_in_progress">%1$s is on it. We’ll let you know when it’s done.</string>
     <string name="tip_awaiting">Request sent. %1$s will confirm your time soon.</string>
-    <string name="tip_declined">%1$s couldn’t take it. Pick someone else nearby.</string>
     <string name="home_services">Services</string>
     <string name="home_my_requests">My requests</string>
     <string name="home_no_requests_title">No requests yet</string>
@@ -129,7 +125,6 @@
     <string name="dock_hint_category">Choose a category to continue.</string>
     <string name="dock_hint_short">Add a few more words (at least 10 characters).</string>
     <string name="dock_hint_location">Pin your location to continue. Photo is optional.</string>
-    <string name="dock_hint_ready">Looks good. Tap ✓ to find technicians.</string>
     <string name="location_locating">Locating…</string>
     <string name="location_default">Using Jakarta (default)</string>
     <string name="location_denied">Location permission is needed to find technicians near you.</string>
@@ -137,8 +132,10 @@
 
     <!-- Customer: matching (C3/C4) -->
     <string name="matching_status">Finding technicians near you…</string>
-    <string name="matches_title_one">1 technician matched</string>
-    <string name="matches_title_many">%1$d technicians matched</string>
+    <plurals name="matches_title">
+        <item quantity="one">%1$d technician matched</item>
+        <item quantity="other">%1$d technicians matched</item>
+    </plurals>
     <string name="matches_subtitle">Best-rated first, then closest.</string>
     <string name="action_book">Book</string>
     <string name="matches_empty_title">No technicians nearby right now</string>
@@ -164,8 +161,6 @@
     <string name="booking_note">%1$s confirms the time first. Nothing is locked until then.</string>
     <string name="send_request">Send request</string>
     <string name="change_time">Change time</string>
-    <string name="pick_date">Pick a date</string>
-    <string name="pick_time">Pick a time</string>
     <string name="book_title">Book %1$s</string>
 
     <!-- Customer: request sent (C7) -->
@@ -209,7 +204,6 @@
     <string name="sub_waiting_for">Waiting for %1$s to confirm</string>
     <string name="sub_suggested">%1$s suggested a new time</string>
     <string name="cost">Cost</string>
-    <string name="payment_soon">Pay in the app is coming soon.</string>
     <string name="line_awaiting">Waiting for %1$s to confirm.</string>
     <string name="line_original_time">Your original time</string>
     <string name="line_scheduled">%1$s will arrive around this time.</string>
@@ -229,7 +223,6 @@
     <string name="chat">Chat</string>
     <string name="original_time">Your original time: %1$s</string>
     <string name="cd_call">Call</string>
-    <string name="error_action_failed">That didn’t go through. Try again.</string>
 
     <!-- Customer: notifications & profile (C10/C11) -->
     <string name="notifications_title">Notifications</string>
@@ -237,7 +230,41 @@
     <string name="notifications_empty_body">We’ll let you know when your technician responds.</string>
     <string name="profile_title">Profile</string>
     <string name="help">Help</string>
-    <string name="soon">Soon</string>
+
+    <!-- Help -->
+    <string name="help_faq_title">Common questions</string>
+    <string name="help_contact_title">Still need help?</string>
+    <string name="help_contact_body">Contact the ServiceScout team.</string>
+    <string name="help_whatsapp">Chat on WhatsApp</string>
+    <string name="help_email">Send an email</string>
+    <string name="help_email_subject">ServiceScout help</string>
+    <string name="help_no_app">No app on this phone can open that.</string>
+    <string name="cd_expand">Show answer</string>
+    <string name="cd_collapse">Hide answer</string>
+    <string name="faq_c_book_q">How do I book a technician?</string>
+    <string name="faq_c_book_a">Tap +, pick the service, describe the problem and pin the location on the map. You see up to 3 matched technicians with their prices. Pick one and a time, and the technician accepts it or suggests another time.</string>
+    <string name="faq_c_fee_q">What is the service fee?</string>
+    <string name="faq_c_fee_a">ServiceScout adds a %1$s service fee on top of the technician\'s price, and on extra charges you approve. You see the full price before you book.</string>
+    <string name="faq_c_extra_q">What if the technician needs extra parts?</string>
+    <string name="faq_c_extra_a">They send you an extra charge to approve or decline. If you decline a part the job can\'t go on without, the visit ends and you only pay the check fee of %1$s plus the %2$s service fee.</string>
+    <string name="faq_c_pay_q">How do I pay?</string>
+    <string name="faq_c_pay_a">When the job is done, tap Pay on the request. You choose QRIS, an e-wallet, bank transfer or a card on Midtrans\'s secure page, and the request updates once the payment goes through.</string>
+    <string name="faq_c_cancel_q">Can I cancel a booking?</string>
+    <string name="faq_c_cancel_a">Yes, while the technician hasn\'t confirmed your time yet or has suggested a new one. Once the visit is confirmed, chat with the technician to sort it out.</string>
+    <string name="faq_c_plan_q">What is a maintenance plan?</string>
+    <string name="faq_c_plan_a">A prepaid plan with regular visits, for example 4 a year for your AC, served by a technician rated %1$s★ or higher. You find it in Profile, Maintenance plan.</string>
+    <string name="faq_t_verify_q">How do I get verified?</string>
+    <string name="faq_t_verify_a">Upload your ID card, certificate and a selfie in Profile, Verification documents, and an admin checks them. An accepted certificate gives you the Certified badge and a higher price.</string>
+    <string name="faq_t_price_q">How is my price set?</string>
+    <string name="faq_t_price_a">It starts from the service\'s standard price. Rules then adjust it: more for certified and top rated technicians, a little less while you\'re new. Customers see the same breakdown.</string>
+    <string name="faq_t_earn_q">What do I earn?</string>
+    <string name="faq_t_earn_a">Your full price plus the extra charges the customer approves. The %1$s service fee is paid by the customer on top. If a customer declines a part the job needs, you earn the check fee of %2$s.</string>
+    <string name="faq_t_boost_q">What does a boost do?</string>
+    <string name="faq_t_boost_a">A boost shows a Promoted badge on your profile in matching for the days you pick. Rating still decides the order first, so good reviews matter most.</string>
+    <string name="faq_t_plan_q">How do I get plan visits?</string>
+    <string name="faq_t_plan_a">Technicians rated %1$s★ or higher can take maintenance plans in Jobs, Plans, and earn for every visit.</string>
+    <string name="faq_t_online_q">Why am I not getting requests?</string>
+    <string name="faq_t_online_a">Customers only find you while you\'re online and have a work location. Go online with the middle button on the bottom bar, and set your work location in Profile.</string>
     <string name="log_out">Log out</string>
     <string name="log_out_confirm_title">Log out of ServiceScout?</string>
     <string name="log_out_confirm_body">You can log back in any time.</string>
@@ -258,7 +285,10 @@
     <string name="rejected_body">Check your details in Profile, or contact support.</string>
     <string name="offline_line">You’re offline. Customers can’t find you.</string>
     <string name="today">Today</string>
-    <string name="jobs_done_of">%1$d of %2$d jobs done</string>
+    <plurals name="jobs_done_of">
+        <item quantity="one">%1$d of %2$d job done</item>
+        <item quantity="other">%1$d of %2$d jobs done</item>
+    </plurals>
     <string name="no_jobs_today">No jobs today</string>
     <string name="next_job">Next job</string>
     <string name="no_jobs_lined_up">No jobs lined up</string>
@@ -302,13 +332,10 @@
     <string name="job">Job</string>
     <string name="line_job_scheduled">Visit %1$s at this time.</string>
     <string name="line_job_in_progress">Job in progress.</string>
-    <string name="line_job_completed">Job completed.</string>
     <string name="total_amount">Total %1$s</string>
     <string name="open_in_maps">Open in Maps</string>
     <string name="start_job">Start job</string>
     <string name="mark_complete">Mark complete</string>
-    <string name="complete_confirm_title">Mark this job complete?</string>
-    <string name="complete_confirm_body">%1$s will see the job as done.</string>
 
     <!-- Technician: earnings (T6) -->
     <string name="earnings_title">Earnings</string>
@@ -342,11 +369,16 @@
     <!-- Admin (AD1–AD8). Admin data is sample data until the backend has admin endpoints. -->
     <string name="sample_data_note">Sample data. The admin API isn’t connected yet.</string>
     <string name="cd_pending_reviews">Technicians waiting for review</string>
-    <string name="bookings_done_of">%1$d of %2$d bookings done</string>
+    <plurals name="bookings_done_of">
+        <item quantity="one">%1$d of %2$d booking done</item>
+        <item quantity="other">%1$d of %2$d bookings done</item>
+    </plurals>
     <string name="no_bookings_today">No bookings today</string>
     <string name="scout_note">Scout note</string>
-    <string name="note_pending_one">One technician is waiting for review.</string>
-    <string name="note_pending_many">%1$d technicians are waiting for review.</string>
+    <plurals name="note_pending">
+        <item quantity="one">One technician is waiting for review.</item>
+        <item quantity="other">%1$d technicians are waiting for review.</item>
+    </plurals>
     <string name="note_all_caught_up">No one waiting for review. All caught up.</string>
     <string name="technicians">Technicians</string>
     <string name="status_pending">Pending</string>
@@ -374,8 +406,6 @@
     <string name="services">Services</string>
     <string name="details">Details</string>
     <string name="availability">Availability</string>
-    <string name="id_document">ID document</string>
-    <string name="not_available_yet">Not available yet</string>
     <string name="performance">Performance</string>
     <string name="approve_anyway">Approve anyway</string>
     <string name="revoke">Revoke approval</string>
@@ -400,7 +430,10 @@
     <string name="add_category">Add category</string>
     <string name="edit_category">Edit category</string>
     <string name="field_description">Description</string>
-    <string name="category_meta">Base %1$s · %2$d technicians</string>
+    <plurals name="category_meta">
+        <item quantity="one">Base %1$s · %2$d technician</item>
+        <item quantity="other">Base %1$s · %2$d technicians</item>
+    </plurals>
     <string name="users">Users</string>
     <string name="admin">Admin</string>
     <string name="toast_saved">Saved</string>
@@ -429,6 +462,15 @@
     <string name="review_thanks">Thanks for your review!</string>
     <string name="review_failed">Couldn’t send your review. Check your connection and try again.</string>
     <string name="your_review">Your review</string>
+    <string name="time_just_now">just now</string>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
     <plurals name="cd_rating_stars">
         <item quantity="one">%1$d out of 5 stars</item>
         <item quantity="other">%1$d out of 5 stars</item>
@@ -444,7 +486,10 @@
     <string name="proposal_round">Proposal %1$d/%2$d</string>
     <string name="proposal_last">Last proposal. If you keep your time, %1$s can only accept or decline.</string>
     <string name="line_no_proposals_left">No proposals left. %1$s can accept or decline.</string>
-    <string name="sub_proposals_used">%1$s used all %2$d time proposals</string>
+    <plurals name="sub_proposals_used">
+        <item quantity="one">%1$s used their %2$d time proposal</item>
+        <item quantity="other">%1$s used all %2$d time proposals</item>
+    </plurals>
     <string name="suggest_round">This is proposal %1$d of %2$d.</string>
     <string name="proposals_used_up_title">No time proposals left</string>
     <string name="proposals_used_up">You’ve used all %1$d. Accept %2$s’s time or decline.</string>
@@ -477,10 +522,14 @@
     <string name="filtered_empty_title">No technicians match these filters</string>
     <string name="filtered_empty_body">Try a wider distance, price or rating.</string>
     <!-- Plain strings, not plurals: the UI is English-only, but plural rules follow the device language (0 counts as "one" in French) -->
-    <string name="show_technicians_one">Show 1 technician</string>
-    <string name="show_technicians_many">Show %1$d technicians</string>
-    <string name="technicians_match_one">1 technician matches</string>
-    <string name="technicians_match_many">%1$d technicians match</string>
+    <plurals name="show_technicians">
+        <item quantity="one">Show %1$d technician</item>
+        <item quantity="other">Show %1$d technicians</item>
+    </plurals>
+    <plurals name="technicians_match">
+        <item quantity="one">%1$d technician matches</item>
+        <item quantity="other">%1$d technicians match</item>
+    </plurals>
 
     <!-- Edit profile (C11) -->
     <string name="edit_profile">Edit profile</string>
@@ -495,11 +544,19 @@
     <!-- Admin users and suspension (AD7) -->
     <string name="customers_count">Customers · %1$d</string>
     <string name="technicians_count">Technicians · %1$d</string>
-    <string name="bookings_count_one">1 booking</string>
-    <string name="bookings_count_many">%1$d bookings</string>
+    <plurals name="bookings_count">
+        <item quantity="one">%1$d booking</item>
+        <item quantity="other">%1$d bookings</item>
+    </plurals>
     <string name="user_meta_customer">%1$s · joined %2$s</string>
-    <string name="user_meta_new">New · %1$d jobs</string>
-    <string name="user_meta_jobs">★ %1$s · %2$d jobs</string>
+    <plurals name="user_meta_new">
+        <item quantity="one">New · %1$d job</item>
+        <item quantity="other">New · %1$d jobs</item>
+    </plurals>
+    <plurals name="user_meta_jobs">
+        <item quantity="one">★ %1$s · %2$d job</item>
+        <item quantity="other">★ %1$s · %2$d jobs</item>
+    </plurals>
     <string name="suspended">Suspended</string>
     <string name="user_active_since">Active · joined %1$s</string>
     <string name="suspended_until">Suspended until %1$s</string>
@@ -736,7 +793,10 @@
     <string name="grow_documents">Verification documents</string>
     <string name="grow_documents_start">Upload your ID, certificate and selfie</string>
     <string name="grow_documents_count">%1$d of 3 accepted</string>
-    <string name="grow_documents_fix">%1$d need a new photo</string>
+    <plurals name="grow_documents_fix">
+        <item quantity="one">%1$d needs a new photo</item>
+        <item quantity="other">%1$d need a new photo</item>
+    </plurals>
     <string name="grow_documents_review">In review</string>
     <string name="grow_boost">Boost your profile</string>
     <string name="grow_boost_idle">Stand out in matching</string>
@@ -767,7 +827,10 @@
     <string name="boost_hero_body">Promoted technicians get a badge and come first when ratings are tied. Better-rated technicians still come first, so it stays fair.</string>
     <string name="boost_plan_WEEK">1 week</string>
     <string name="boost_plan_MONTH">1 month</string>
-    <string name="boost_plan_days">%1$d days of Promoted</string>
+    <plurals name="boost_plan_days">
+        <item quantity="one">%1$d day of Promoted</item>
+        <item quantity="other">%1$d days of Promoted</item>
+    </plurals>
     <string name="boost_best_value">Best value</string>
     <string name="boost_buy">Boost for %1$s</string>
     <string name="boost_extend">Add more days for %1$s</string>
@@ -789,7 +852,6 @@
     <string name="doc_note_label">Note</string>
     <string name="doc_reupload_placeholder">e.g. The photo is blurry, please retake it in daylight</string>
     <string name="doc_send_note">Send note</string>
-    <string name="doc_no_image">No image</string>
     <string name="toast_doc_accepted">Document accepted.</string>
     <string name="toast_doc_reupload">Asked for a new upload.</string>
     <string name="promoted_until">Promoted until %1$s</string>
@@ -803,9 +865,15 @@
     <string name="rule_certified">Certified technician</string>
     <string name="rule_certified_desc">Has an accepted certificate</string>
     <string name="rule_top_rated">Top rated</string>
-    <string name="rule_top_rated_desc">%1$s★ or higher with at least %2$d reviews</string>
+    <plurals name="rule_top_rated_desc">
+        <item quantity="one">%1$s★ or higher with at least %2$d review</item>
+        <item quantity="other">%1$s★ or higher with at least %2$d reviews</item>
+    </plurals>
     <string name="rule_new">New technician</string>
-    <string name="rule_new_desc">Fewer than %1$d finished jobs</string>
+    <plurals name="rule_new_desc">
+        <item quantity="one">Fewer than %1$d finished job</item>
+        <item quantity="other">Fewer than %1$d finished jobs</item>
+    </plurals>
     <string name="rule_cap">Maximum total</string>
     <string name="rule_cap_desc">Adjustments together never add more than this</string>
     <string name="pricing_example">Example: a certified technician on %1$s %2$s charges %3$s.</string>
@@ -826,10 +894,18 @@
     <string name="plans_perk_upfront">Pay once upfront</string>
     <string name="plan_per_YEAR">/ year</string>
     <string name="plan_per_MONTH">/ month</string>
-    <string name="plan_visits_YEAR">%1$d visits a year</string>
-    <string name="plan_visits_MONTH">%1$d visit a month</string>
-    <string name="plan_units_one">1 unit</string>
-    <string name="plan_units_many">up to %1$d units</string>
+    <plurals name="plan_visits_YEAR">
+        <item quantity="one">%1$d visit a year</item>
+        <item quantity="other">%1$d visits a year</item>
+    </plurals>
+    <plurals name="plan_visits_MONTH">
+        <item quantity="one">%1$d visit a month</item>
+        <item quantity="other">%1$d visits a month</item>
+    </plurals>
+    <plurals name="plan_units">
+        <item quantity="one">%1$d unit</item>
+        <item quantity="other">up to %1$d units</item>
+    </plurals>
     <string name="plan_choose">Choose %1$s · %2$s</string>
     <string name="plans_empty">No plans are open for sign-up right now.</string>
     <string name="checkout_title">Checkout</string>
@@ -841,16 +917,24 @@
     <string name="checkout_unit_service">Service</string>
     <string name="cd_remove_unit">Remove %1$s</string>
     <string name="checkout_first_visit">First visit: %1$s</string>
-    <string name="checkout_first_visit_pick">Pick the first visit</string>
-    <string name="checkout_then_every">Then every %1$d months</string>
+    <plurals name="checkout_then_every">
+        <item quantity="one">Then every month</item>
+        <item quantity="other">Then every %1$d months</item>
+    </plurals>
     <string name="checkout_monthly">Then once a month</string>
     <string name="checkout_address">Address for the visits</string>
     <string name="checkout_address_hint">Street, number, unit</string>
     <string name="checkout_location_pinned">Location pinned, so we can find a technician near you</string>
     <string name="checkout_location_hint">Pin your location to get a technician nearby</string>
     <string name="checkout_regular">%1$s × %2$s</string>
-    <string name="checkout_regular_visits">%1$d visits</string>
-    <string name="checkout_regular_units">%1$d units</string>
+    <plurals name="checkout_regular_visits">
+        <item quantity="one">%1$d visit</item>
+        <item quantity="other">%1$d visits</item>
+    </plurals>
+    <plurals name="checkout_regular_units">
+        <item quantity="one">%1$d unit</item>
+        <item quantity="other">%1$d units</item>
+    </plurals>
     <string name="checkout_discount">Plan discount (%1$d%%)</string>
     <string name="checkout_pay_today">Pay today</string>
     <string name="checkout_pay">Pay %1$s</string>
@@ -869,7 +953,10 @@
     <string name="go_to_my_plan">Go to my plan</string>
     <string name="my_plan_title">My plan</string>
     <string name="plan_name">%1$s plan</string>
-    <string name="plan_visits_used">%1$d of %2$d visits used</string>
+    <plurals name="plan_visits_used">
+        <item quantity="one">%1$d of %2$d visit used</item>
+        <item quantity="other">%1$d of %2$d visits used</item>
+    </plurals>
     <string name="plan_active_until">Active until %1$s</string>
     <string name="plan_status_active">Active</string>
     <string name="plan_visits">Visits</string>
@@ -886,14 +973,19 @@
     <string name="plan_visits_info">Plan visits are prepaid by the customer. You earn the amount shown after each finished visit.</string>
     <string name="plan_not_eligible">Plan visits go to technicians rated %1$s★ or higher. Keep up the good reviews to get them.</string>
     <string name="plan_open_title">Plans looking for a technician</string>
-    <string name="plan_open_meta">%1$d visits · %2$s per visit</string>
+    <plurals name="plan_open_meta">
+        <item quantity="one">%1$d visit · %2$s per visit</item>
+        <item quantity="other">%1$d visits · %2$s per visit</item>
+    </plurals>
     <string name="plan_take">Take plan</string>
     <string name="plan_taken">Plan taken. The visits are in your Plans tab.</string>
     <string name="plan_take_failed">Another technician took this plan first.</string>
     <string name="plan_badge">Plan</string>
     <string name="plan_visit_of">%1$s plan · visit %2$d of %3$d</string>
-    <string name="plan_units_count">%1$d units</string>
-    <string name="plan_unit_count_one">1 unit</string>
+    <plurals name="plan_units_count">
+        <item quantity="one">%1$d unit</item>
+        <item quantity="other">%1$d units</item>
+    </plurals>
     <string name="no_plan_visits_title">No plan visits yet</string>
     <string name="no_plan_visits_body">Plans you take show up here with every visit.</string>
     <string name="plan_visit_title">Plan visit</string>
@@ -920,8 +1012,10 @@
     <string name="add_plan">Add plan</string>
     <string name="edit_plan">Edit %1$s plan</string>
     <string name="new_plan">New plan</string>
-    <string name="plan_subscribers">%1$d subscribers</string>
-    <string name="plan_subscriber_one">1 subscriber</string>
+    <plurals name="plan_subscribers">
+        <item quantity="one">%1$d subscriber</item>
+        <item quantity="other">%1$d subscribers</item>
+    </plurals>
     <string name="plan_paused">Paused for new sign-ups</string>
     <string name="plan_rule">Plan visits go only to technicians rated %1$s★ or higher.</string>
     <string name="field_price">Price (Rp)</string>
@@ -944,7 +1038,10 @@
     <string name="reset_email_body">Enter the email you signed up with. We’ll send you a 6-digit code.</string>
     <string name="reset_send_code">Send code</string>
     <string name="reset_code_title">Check your email</string>
-    <string name="reset_code_body">We sent a 6-digit code to %1$s. It expires in %2$d minutes.</string>
+    <plurals name="reset_code_body">
+        <item quantity="one">We sent a 6-digit code to %1$s. It expires in %2$d minute.</item>
+        <item quantity="other">We sent a 6-digit code to %1$s. It expires in %2$d minutes.</item>
+    </plurals>
     <string name="reset_code_demo">Demo: there is no email service yet, so the code is printed in the server log.</string>
     <string name="reset_code_label">6-digit code</string>
     <string name="reset_didnt_get">Didn’t get it?</string>
@@ -962,6 +1059,7 @@
 
     <!-- C2 Pick repair location -->
     <string name="pick_search_hint">Search address or place</string>
+    <string name="pick_location_off">Turn on location to start from where you are</string>
     <string name="pick_title">Where should the technician come?</string>
     <string name="pick_finding_address">Finding the address…</string>
     <string name="pick_unknown_address">Pinned on the map</string>
@@ -976,7 +1074,6 @@
     <string name="pick_min_chars">Type at least 3 letters</string>
     <string name="cd_my_location">Go to my location</string>
     <string name="pick_map_attribution">© OpenStreetMap contributors</string>
-    <string name="location_change">Change</string>
 
     <!-- Phase 9: AD1 revenue -->
     <string name="revenue_title">Revenue</string>
@@ -984,7 +1081,10 @@
     <string name="revenue_fees">Service fees (%1$s of jobs)</string>
     <string name="revenue_boosts">Profile boosts</string>
     <string name="revenue_plans">Maintenance plans (after visit pay)</string>
-    <string name="revenue_gmv">Customers paid · %1$d jobs + plans</string>
+    <plurals name="revenue_gmv">
+        <item quantity="one">Customers paid · %1$d job + plans</item>
+        <item quantity="other">Customers paid · %1$d jobs + plans</item>
+    </plurals>
 
     <!-- Error messages built in ViewModels (ui/util/ErrorText.kt) -->
     <string name="error_network">Can’t reach ServiceScout. Check your internet connection and try again.</string>

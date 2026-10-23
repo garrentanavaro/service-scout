@@ -83,6 +83,7 @@ fun CustomerProfileScreen(
     onEditProfile: () -> Unit = {},
     onSavedTechnicians: () -> Unit = {},
     onMaintenancePlan: () -> Unit = {},
+    onHelp: () -> Unit = {},
 ) {
     val authViewModel: AuthViewModel = hiltViewModel()
     var user by remember { mutableStateOf<UserDto?>(null) }
@@ -97,6 +98,7 @@ fun CustomerProfileScreen(
             onMyRequests = { onNavigateTab(CustomerRoutes.REQUESTS) },
             onSavedTechnicians = onSavedTechnicians,
             onMaintenancePlan = onMaintenancePlan,
+            onHelp = onHelp,
             appearanceRow = { AppearanceRow() },
             onLogout = { confirmLogout = true },
         )
@@ -113,7 +115,7 @@ fun CustomerProfileScreen(
     }
 }
 
-/** C11 Profile: account card, Edit profile, My requests, Saved technicians, Maintenance plan, Appearance, Help (soon), Log out. */
+/** C11 Profile: account card, Edit profile, My requests, Saved technicians, Maintenance plan, Appearance, Help, Log out. */
 @Composable
 private fun ProfileContent(
     user: UserDto?,
@@ -122,6 +124,7 @@ private fun ProfileContent(
     onLogout: () -> Unit,
     onSavedTechnicians: () -> Unit = {},
     onMaintenancePlan: () -> Unit = {},
+    onHelp: () -> Unit = {},
     /** Slot so previews can leave out the Hilt-backed row. */
     appearanceRow: @Composable () -> Unit = {},
 ) {
@@ -155,7 +158,7 @@ private fun ProfileContent(
             HorizontalDivider(color = AppColors.Hairline)
             appearanceRow()
             HorizontalDivider(color = AppColors.Hairline)
-            MenuRow(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.help), trailing = stringResource(R.string.soon))
+            MenuRow(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.help), trailing = "›", onClick = onHelp)
             HorizontalDivider(color = AppColors.Hairline)
             MenuRow(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.log_out), tint = AppColors.Ember[0], onClick = onLogout)
         }

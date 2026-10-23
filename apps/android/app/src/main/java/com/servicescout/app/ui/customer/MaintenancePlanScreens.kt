@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -101,8 +102,8 @@ private fun perPeriod(period: String) = stringResource(if (period == "MONTH") R.
 /** "4 visits a year · up to 3 units · AC and Water Heater". */
 @Composable
 fun planSummary(plan: MaintenancePlan): String = listOfNotNull(
-    stringResource(if (plan.period == "MONTH") R.string.plan_visits_MONTH else R.string.plan_visits_YEAR, plan.visits),
-    if (plan.maxUnits == 1) stringResource(R.string.plan_units_one) else stringResource(R.string.plan_units_many, plan.maxUnits),
+    pluralStringResource(if (plan.period == "MONTH") R.plurals.plan_visits_MONTH else R.plurals.plan_visits_YEAR, plan.visits, plan.visits),
+    pluralStringResource(R.plurals.plan_units, plan.maxUnits, plan.maxUnits),
     plan.categories.joinToString(" · ") { it.name }.takeIf { it.isNotBlank() },
 ).joinToString(" · ")
 
@@ -250,7 +251,7 @@ private fun MyPlanContent(sub: CustomerSubscription, categories: List<ServiceCat
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(stringResource(R.string.plan_name, sub.plan.name), style = AppType.SerifName.copy(fontSize = 24.sp), color = AppColors.HeroInk)
-                    Text(stringResource(R.string.plan_visits_used, used, sub.visitsTotal), style = AppType.Title.copy(fontSize = 16.sp), color = AppColors.InkPrimary)
+                    Text(pluralStringResource(R.plurals.plan_visits_used, sub.visitsTotal, used, sub.visitsTotal), style = AppType.Title.copy(fontSize = 16.sp), color = AppColors.InkPrimary)
                     sub.endsAt?.let { Text(stringResource(R.string.plan_active_until, Formatters.fullDate(it)), style = AppType.BodyMuted) }
                 }
             }
@@ -417,7 +418,7 @@ fun PlanCheckoutScreen(planId: String, onBack: () -> Unit, onSubscribed: () -> U
                                 Icons.Outlined.Event,
                                 stringResource(R.string.checkout_first_visit, Formatters.dateTime(firstVisit.time)),
                                 if (plan.period == "MONTH") stringResource(R.string.checkout_monthly)
-                                else stringResource(R.string.checkout_then_every, (12 / plan.visits.coerceAtLeast(1)).coerceAtLeast(1)),
+                                else (12 / plan.visits.coerceAtLeast(1)).coerceAtLeast(1).let { pluralStringResource(R.plurals.checkout_then_every, it, it) },
                                 onClick = { pickBookingDateTime(context, firstVisit) { firstVisit = it } },
                             )
                             HorizontalDivider(color = AppColors.Hairline)
@@ -536,7 +537,7 @@ private fun PriceCard(plan: MaintenancePlan, units: List<PlanUnit>) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (discount > 0) {
                 PriceRow(
-                    stringResource(R.string.checkout_regular, stringResource(R.string.checkout_regular_visits, plan.visits), stringResource(R.string.checkout_regular_units, units.size)),
+                    stringResource(R.string.checkout_regular, pluralStringResource(R.plurals.checkout_regular_visits, plan.visits, plan.visits), pluralStringResource(R.plurals.checkout_regular_units, units.size, units.size)),
                     Formatters.rupiah(regular),
                 )
                 PriceRow(stringResource(R.string.checkout_discount, discount), "− " + Formatters.rupiah(regular - plan.price), valueColor = AppColors.Primary)

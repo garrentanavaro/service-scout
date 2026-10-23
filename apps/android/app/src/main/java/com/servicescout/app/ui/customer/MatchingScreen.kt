@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -182,10 +183,8 @@ private fun MatchesContent(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     when {
-                        !filters.isDefault && shown.size == 1 -> stringResource(R.string.technicians_match_one)
-                        !filters.isDefault -> stringResource(R.string.technicians_match_many, shown.size)
-                        matches.size == 1 -> stringResource(R.string.matches_title_one)
-                        else -> stringResource(R.string.matches_title_many, matches.size)
+                        !filters.isDefault -> pluralStringResource(R.plurals.technicians_match, shown.size, shown.size)
+                        else -> pluralStringResource(R.plurals.matches_title, matches.size, matches.size)
                     },
                     style = AppType.Title.copy(fontSize = 24.sp, lineHeight = 30.sp),
                     color = AppColors.InkPrimary,

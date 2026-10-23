@@ -114,15 +114,23 @@ object Formatters {
         return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
     }
 
-    /** "just now", "5 hours ago", "1 day ago", "3 days ago"; older dates fall back to "29 Sep 2026". */
-    fun relativeAgo(iso: String?): String {
-        val date = parseIso(iso) ?: return "–"
+    /** How long ago something happened. The words ("5 hours ago") come from strings.xml, see [relativeAgo]. */
+    sealed interface Ago {
+        data object JustNow : Ago
+        data class Hours(val count: Int) : Ago
+        data class Days(val count: Int) : Ago
+        /** A week or more: shown as the date, "29 Sep 2026". */
+        data class OnDate(val date: String) : Ago
+    }
+
+    fun ago(iso: String?): Ago? {
+        val date = parseIso(iso) ?: return null
         val minutes = (System.currentTimeMillis() - date.time) / 60_000
         return when {
-            minutes < 60 -> "just now"
-            minutes < 24 * 60 -> (minutes / 60).let { if (it == 1L) "1 hour ago" else "$it hours ago" }
-            minutes < 7 * 24 * 60 -> (minutes / (24 * 60)).let { if (it == 1L) "1 day ago" else "$it days ago" }
-            else -> fullDate(date)
+            minutes < 60 -> Ago.JustNow
+            minutes < 24 * 60 -> Ago.Hours((minutes / 60).toInt())
+            minutes < 7 * 24 * 60 -> Ago.Days((minutes / (24 * 60)).toInt())
+            else -> Ago.OnDate(fullDate(date))
         }
     }
 
