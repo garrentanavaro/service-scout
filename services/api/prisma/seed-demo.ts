@@ -6,7 +6,7 @@
  * deletes those accounts with everything they own and builds them fresh, with dates relative to now.
  * The categories, pricing rules and plans from the migrations are reused.
  *
- *   Customer   rina@demo.servicescout.id   bookings in every state, a Family plan, a saved technician
+ *   Customer   rina@demo.servicescout.id   bookings in every state, a Family plan, a saved technician, Home and Office addresses
  *   Technician budi@demo.servicescout.id   certified, top rated (25 reviews), new request waiting
  *   Technician andi@demo.servicescout.id   promoted (boost running)
  *   Admin      admin@demo.servicescout.id  technicians to verify, a suspended account, revenue
@@ -235,6 +235,11 @@ async function main() {
   }
   // Rina saved Budi
   await prisma.favoriteTechnician.create({ data: { customerId: rina.id, technicianId: budi.tech.id, createdAt: ago(20 * DAY) } });
+  // Saved addresses (C11): Home is the default, so the map picker starts there
+  await prisma.savedAddress.createMany({ data: [
+    { userId: rina.id, label: 'Home', address: location.address, note: location.addressNote, latitude: location.latitude, longitude: location.longitude, isDefault: true, createdAt: ago(30 * DAY) },
+    { userId: rina.id, label: 'Office', address: 'Jalan Jenderal Sudirman Kav. 52, Senayan, Jakarta Selatan', note: 'Tower A, 15th floor', latitude: -6.2253, longitude: 106.8086, createdAt: ago(29 * DAY) },
+  ] });
 
   // Family plan with Budi: paid two weeks ago, first visit done
   {

@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { RepairRequestService } from '../services/repairRequest.service';
+import { MATCH_RADIUS_KM, RepairRequestService, WIDEN_RADIUS_KM } from '../services/repairRequest.service';
 
 export class RepairRequestController {
   static async create(req: Request, res: Response, next: NextFunction) {
@@ -40,7 +40,10 @@ export class RepairRequestController {
 
   static async getMatches(req: Request, res: Response, next: NextFunction) {
     try {
-      const matches = await RepairRequestService.getMatches(req.params.id, req.user.id);
+      // ?radiusKm= widens the search, never past WIDEN_RADIUS_KM
+      const asked = Number(req.query.radiusKm);
+      const radiusKm = Number.isFinite(asked) && asked > 0 ? Math.min(asked, WIDEN_RADIUS_KM) : MATCH_RADIUS_KM;
+      const matches = await RepairRequestService.getMatches(req.params.id, req.user.id, radiusKm);
       res.json(matches);
     } catch (error) { next(error); }
   }

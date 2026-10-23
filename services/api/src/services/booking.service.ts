@@ -9,8 +9,8 @@ export const CHECK_FEE = 50_000;
 export const MAX_TIME_PROPOSALS = 3;
 
 export const bookingInclude = {
-  technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } },
-  customer: { select: { id: true, name: true, email: true, phone: true } },
+  technician: { include: { user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } } } },
+  customer: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } },
   repairRequest: { include: { category: true } },
   review: true,
   events: { orderBy: { createdAt: 'asc' as const } },

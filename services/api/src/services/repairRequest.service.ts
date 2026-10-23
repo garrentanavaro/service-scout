@@ -5,6 +5,10 @@ import { PricingService } from './pricing.service';
 import { PromotionService } from './promotion.service';
 const prisma = new PrismaClient();
 
+// Matching looks this far from the request; the customer can widen it once (C4 "Widen to 25 km")
+export const MATCH_RADIUS_KM = 10;
+export const WIDEN_RADIUS_KM = 25;
+
 export class RepairRequestService {
   static async create(customerId: string, data: any) {
     return prisma.repairRequest.create({
@@ -31,7 +35,7 @@ export class RepairRequestService {
         category: true,
         bookings: {
           include: {
-            technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } },
+            technician: { include: { user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } } } },
             review: true,
             events: { orderBy: { createdAt: 'asc' } },
             photos: { orderBy: { createdAt: 'asc' } },
@@ -52,7 +56,7 @@ export class RepairRequestService {
         customer: { select: { id: true, name: true, email: true } },
         bookings: {
           include: {
-            technician: { include: { user: { select: { id: true, name: true, email: true, phone: true } } } },
+            technician: { include: { user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } } } },
             review: true,
             events: { orderBy: { createdAt: 'asc' } },
             photos: { orderBy: { createdAt: 'asc' } },
@@ -73,7 +77,8 @@ export class RepairRequestService {
     return prisma.repairRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
   }
 
-  static async getMatches(id: string, customerId: string) {
+  /** Technicians within [radiusKm] of the request (MATCH_RADIUS_KM by default, WIDEN_RADIUS_KM at most). */
+  static async getMatches(id: string, customerId: string, radiusKm: number = MATCH_RADIUS_KM) {
     const request = await prisma.repairRequest.findUnique({
       where: { id },
       include: {
@@ -94,7 +99,7 @@ export class RepairRequestService {
       include: {
         technician: {
           include: {
-            user: { select: { id: true, name: true } },
+            user: { select: { id: true, name: true, avatarUrl: true } },
             services: { include: { category: true } },
           }
         }
@@ -144,9 +149,10 @@ export class RepairRequestService {
         isPromoted: promoted.has(t.id),
         distanceKm: distance,
         serviceCategories: t.services.map(s => s.category.name),
+        avatarUrl: t.user.avatarUrl,
         isFavorite: favorites.has(t.id),
       };
-    });
+    }).filter(m => m.distanceKm <= radiusKm);
 
     // Saved technicians first, then rating desc; a running boost only breaks ties, then distance asc. Top 3.
     return results

@@ -15,7 +15,7 @@ export interface PlanUnit { name: string; categoryId: string }
 
 const subscriptionInclude = {
   plan: true,
-  technician: { include: { user: { select: { name: true, phone: true } } } },
+  technician: { include: { user: { select: { name: true, phone: true, avatarUrl: true } } } },
   visits: { orderBy: { number: 'asc' as const } },
 } satisfies Prisma.CustomerSubscriptionInclude;
 
@@ -103,7 +103,7 @@ export class SubscriptionService {
     return {
       ...rest,
       sandbox: !isProduction(),
-      technician: technician && { id: technician.id, name: technician.user.name, rating: technician.rating, totalReviews: technician.totalReviews },
+      technician: technician && { id: technician.id, name: technician.user.name, avatarUrl: technician.user.avatarUrl, rating: technician.rating, totalReviews: technician.totalReviews },
     };
   }
 

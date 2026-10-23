@@ -14,6 +14,7 @@ import adminRoutes from './routes/admin.routes';
 import favoriteRoutes from './routes/favorite.routes';
 import subscriptionRoutes, { planRoutes } from './routes/subscription.routes';
 import geoRoutes from './routes/geo.routes';
+import addressRoutes from './routes/address.routes';
 import { configRoutes, notificationRoutes } from './routes/meta.routes';
 import paymentRoutes from './routes/payment.routes';
 import { errorHandler } from './middleware/error.middleware';
@@ -37,6 +38,7 @@ app.use('/technicians', technicianRoutes);         // Public technician matching
 app.use('/upload', uploadRoutes);
 app.use('/payments', paymentRoutes);                 // Midtrans notifications (public, signed)
 app.use('/favorites', favoriteRoutes);               // CUSTOMER saved technicians
+app.use('/addresses', addressRoutes);                // CUSTOMER saved addresses
 app.use('/plans', planRoutes);                       // Maintenance plans open for sign-up
 app.use('/subscriptions', subscriptionRoutes);       // CUSTOMER maintenance plan
 app.use('/config', configRoutes);                   // Business rules the app shows (fee, check fee, limits)

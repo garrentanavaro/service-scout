@@ -35,8 +35,8 @@ export class AuthService {
     };
   }
 
-  // Customers and technicians edit their name and phone. Email is the login id, so it can't be changed here.
-  static async updateMe(userId: string, data: { name?: string; phone?: string }) {
+  // Customers and technicians edit their name, phone and photo. Email is the login id, so it can't be changed here.
+  static async updateMe(userId: string, data: { name?: string; phone?: string; avatarUrl?: string | null }) {
     const phone = data.phone?.trim();
     if (phone) {
       const taken = await prisma.user.findFirst({ where: { phone, NOT: { id: userId } } });
@@ -44,8 +44,8 @@ export class AuthService {
     }
     return prisma.user.update({
       where: { id: userId },
-      data: { name: data.name?.trim() || undefined, phone: phone || undefined },
-      select: { id: true, email: true, phone: true, name: true, role: true },
+      data: { name: data.name?.trim() || undefined, phone: phone || undefined, avatarUrl: data.avatarUrl },
+      select: { id: true, email: true, phone: true, name: true, role: true, avatarUrl: true },
     });
   }
 
@@ -79,7 +79,7 @@ export class AuthService {
 
     return {
       token,
-      user: { id: user.id, email: user.email, name: user.name, role: user.role }
+      user: { id: user.id, email: user.email, name: user.name, role: user.role, avatarUrl: user.avatarUrl }
     };
   }
 }

@@ -4,6 +4,7 @@ import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
 import { SERVICE_FEE_RATE, CHECK_FEE, MAX_TIME_PROPOSALS } from '../services/booking.service';
 import { PLAN_MIN_RATING } from '../services/subscription.service';
+import { MATCH_RADIUS_KM, WIDEN_RADIUS_KM } from '../services/repairRequest.service';
 
 const prisma = new PrismaClient();
 
@@ -22,6 +23,8 @@ configRoutes.get('/', (_req, res) => {
     checkFee: CHECK_FEE,
     maxTimeProposals: MAX_TIME_PROPOSALS,
     planMinRating: PLAN_MIN_RATING,
+    matchRadiusKm: MATCH_RADIUS_KM,
+    widenRadiusKm: WIDEN_RADIUS_KM,
     defaultLocation: DEFAULT_LOCATION,
     // Help screen contacts; the app hides a button whose contact isn't set
     support: {

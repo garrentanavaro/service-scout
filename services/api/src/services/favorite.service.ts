@@ -11,7 +11,7 @@ export class FavoriteService {
       include: {
         technician: {
           include: {
-            user: { select: { id: true, name: true } },
+            user: { select: { id: true, name: true, avatarUrl: true } },
             services: { include: { category: true } },
             bookings: { where: { customerId, status: 'COMPLETED' }, select: { id: true } },
           },
@@ -31,6 +31,7 @@ export class FavoriteService {
       id: t.id,
       userId: t.userId,
       name: t.user.name,
+      avatarUrl: t.user.avatarUrl,
       bio: t.bio,
       rating: t.rating,
       totalReviews: t.totalReviews,

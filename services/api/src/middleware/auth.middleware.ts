@@ -26,7 +26,7 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
-      select: { id: true, email: true, phone: true, name: true, role: true, suspendedUntil: true, suspendedIndefinitely: true }
+      select: { id: true, email: true, phone: true, name: true, role: true, avatarUrl: true, suspendedUntil: true, suspendedIndefinitely: true }
     });
 
     if (!user) {

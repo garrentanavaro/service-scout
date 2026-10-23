@@ -64,6 +64,7 @@ model User {
   suspendedUntil        DateTime?
   suspendedIndefinitely Boolean   @default(false)
   suspensionReason      String?
+  avatarUrl    String?      // profile photo from /upload ("/uploads/..."), null shows initials
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
@@ -75,6 +76,25 @@ model User {
   favoriteTechnicians FavoriteTechnician[]
   subscriptions     CustomerSubscription[]
   passwordResets    PasswordReset[]
+  savedAddresses    SavedAddress[]
+}
+
+// A customer's saved places (Home, Office...) for new requests; one is the default start of the map picker
+model SavedAddress {
+  id        String   @id @default(uuid())
+  userId    String
+  label     String
+  address   String
+  note      String?  // details for the technician: unit, gate, landmark
+  latitude  Float
+  longitude Float
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // "Forgot password" (A5): a 6-digit code (stored as a hash) valid for 10 minutes, 5 tries

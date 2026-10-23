@@ -7,7 +7,7 @@ import { DocumentService } from './document.service';
 const prisma = new PrismaClient();
 
 const technicianInclude = {
-  user: { select: { id: true, name: true, email: true, phone: true } },
+  user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } },
   services: { include: { category: true } },
   documents: { orderBy: { type: 'asc' as const } },
   promotions: { where: { status: 'PAID' as const }, orderBy: { endsAt: 'desc' as const }, take: 1 },
@@ -24,6 +24,7 @@ function toAdminTechnician(t: any, settings: Awaited<ReturnType<typeof PricingSe
     name: t.user.name,
     email: t.user.email,
     phone: t.user.phone,
+    avatarUrl: t.user.avatarUrl,
     bio: t.bio,
     serviceAreas: t.serviceAreas,
     basePrice: t.basePrice,
@@ -73,6 +74,7 @@ function toAdminUser(u: any) {
     name: u.name,
     email: u.email,
     phone: u.phone,
+    avatarUrl: u.avatarUrl,
     role: u.role,
     joinedAt: u.createdAt,
     isSuspended: isSuspended(u),

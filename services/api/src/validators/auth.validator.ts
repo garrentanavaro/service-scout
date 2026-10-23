@@ -15,6 +15,8 @@ export const updateMeSchema = z.object({
   body: z.object({
     name: z.string().trim().min(2).optional(),
     phone: z.string().trim().min(8).optional(),
+    // A photo uploaded through /upload, or null to remove it. Only our own uploads, so no outside image is shown to others
+    avatarUrl: z.string().regex(/^\/uploads\/[\w.-]+$/, 'Upload the photo first').max(200).nullable().optional(),
   })
 });
 

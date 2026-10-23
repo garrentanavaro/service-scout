@@ -28,7 +28,7 @@ export class TechnicianService {
     const tech = await prisma.technician.findUnique({
       where: { id },
       include: {
-        user: { select: { id: true, name: true } },
+        user: { select: { id: true, name: true, avatarUrl: true } },
         services: { include: { category: true } }
       }
     });
@@ -62,7 +62,7 @@ export class TechnicianService {
     const tech = await prisma.technician.findUnique({
       where: { userId },
       include: {
-        user: { select: { id: true, name: true, email: true, phone: true } },
+        user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } },
         services: { include: { category: true } },
         documents: true,
       }
@@ -133,7 +133,7 @@ export class TechnicianService {
       where: { id: tech.id },
       data: { isAvailable },
       include: {
-        user: { select: { id: true, name: true, email: true, phone: true } },
+        user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } },
         services: { include: { category: true } }
       }
     });
@@ -146,7 +146,7 @@ export class TechnicianService {
       where: { technicianId: tech.id },
       orderBy: { scheduledAt: 'desc' },
       include: {
-        customer: { select: { id: true, name: true, email: true, phone: true } },
+        customer: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } },
         repairRequest: { include: { category: true } },
         review: true,
         events: { orderBy: { createdAt: 'asc' } },
@@ -163,7 +163,7 @@ export class TechnicianService {
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
       include: {
-        customer: { select: { id: true, name: true, email: true, phone: true } },
+        customer: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } },
         repairRequest: { include: { category: true } },
         review: true,
         events: { orderBy: { createdAt: 'asc' } },
