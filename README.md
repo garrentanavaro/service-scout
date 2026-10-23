@@ -1,6 +1,6 @@
 # ServiceScout
 
-ServiceScout connects homeowners in Jakarta with verified repair technicians for ACs, washing machines, refrigerators and water heaters. Customers describe the problem, see up to three matched technicians with clear prices, book a time, follow the technician on a map and pay in the app. Technicians get jobs near them, and the platform earns a 5% service fee plus profile boosts and maintenance plans.
+ServiceScout connects homeowners in Jakarta with verified repair technicians for ACs, washing machines, refrigerators and water heaters. Customers describe the problem, see up to three matched technicians with clear prices, book a time, follow the technician on a map and pay in the app. Technicians get jobs near them. Customers pay the technician's price with no booking fee; ServiceScout earns a 12% commission from the technician's share (8% on a check fee), plus profile boosts and maintenance plans.
 
 📖 **New to the code?** Read the [Project Guide](docs/PROJECT_GUIDE.md): architecture, data model, booking flow, every API endpoint, the Android structure and the known gaps.
 
@@ -20,7 +20,7 @@ ServiceScout connects homeowners in Jakarta with verified repair technicians for
 ### Customers
 - **New request**: pick a category, describe the problem, add a photo, and pick the location on a map (search an address, add details for the technician).
 - **Matching**: up to three technicians within 10 km (widen to 25 km when nobody is near), saved technicians first, then by rating; filter and sort by distance, price and rating. Badges show Verified, Certified and Promoted, with the technician's photo.
-- **Clear prices**: each technician's price is the category's standard price plus rule-based adjustments (certified, top rated, new), with the 5% fee shown before booking.
+- **Clear prices**: each technician's price is the category's standard price plus rule-based adjustments (certified, top rated, new), shown before booking, with no booking fee on top.
 - **Booking**: choose a time; the technician accepts, declines or suggests another time (at most 3 times). Cancel with a reason.
 - **On the job**: status history, live tracking while the technician is on the way, chat, extra charges to approve or decline (a declined required part stops the job at the Rp 50.000 check fee), and a finish-job report with photos.
 - **Pay and review**: pay through Midtrans (QRIS, e-wallet, bank transfer, card), then rate the job.
@@ -32,7 +32,7 @@ ServiceScout connects homeowners in Jakarta with verified repair technicians for
 - Go online or offline, accept new requests, suggest a time, go on the way (shares location), start, add extra charges, finish with a report.
 - **Profile**: profile photo (customers see it in matching and on their booking), work location picked on the map.
 - **Notifications** (bell on Home): new requests, customers' answers to new times and extra charges, payments.
-- **Earnings**: what they keep (without the platform fee), per job and per plan visit.
+- **Earnings**: what they keep after ServiceScout's commission (88% of a job and its extras, 92% of a check fee), per job and per plan visit.
 - **Grow your business**: upload ID, certificate and selfie for verification (an accepted certificate gives the Certified badge and a higher price), and buy a boost to be promoted in matching.
 - **Plan visits**: take plans, run each visit with a checklist and leave notes for the next one.
 

@@ -263,7 +263,7 @@ erDiagram
         BookingStatus status
         float totalPrice
         PaymentStatus paymentStatus
-        float servicePrice "before extras and the 5% fee"
+        float servicePrice "the technician's price, before extras"
         float techLatitude "live location while ON_THE_WAY"
         float techLongitude
         string[] completionWork "finish-job report"
@@ -330,7 +330,7 @@ sequenceDiagram
         App->>API: POST /bookings/:id/extra-charges
         C->>App: Approves or declines on the booking screen
         App->>API: PATCH /bookings/:id/extra-charges/:chargeId/approve or /decline
-        Note over API: Approved: total = (service + approved extras) × 1.05<br/>Declined and required: Booking = STOPPED, total = check fee × 1.05
+        Note over API: Approved: total = service + approved extras<br/>Declined and required: Booking = STOPPED, total = check fee
     end
     T->>App: Taps Mark complete (blocked while a charge waits for an answer)
     App->>API: PATCH /bookings/:id/complete
@@ -375,17 +375,17 @@ Prices come from rules, not from the technician (`PricingService`, `src/services
 
 The technician's price is `standard × (1 + total% / 100)`, rounded to the nearest Rp 1.000. Example: AC Rp 150.000, certified → Rp 172.500 → **Rp 173.000**. Changing a rule changes every price at once, including prices shown on T7, but not bookings already made (their `servicePrice` is stored).
 
-`BookingService.create` uses the same service price the customer saw in the matches (`PricingService.priceForTechnician`). Then `totalPrice = servicePrice × 1.05`; the 5% is the platform fee (`SERVICE_FEE_RATE`). `servicePrice` is stored on the booking so later totals can be rebuilt from it. The booking is rejected if the technician isn't `APPROVED` or doesn't offer that category. The app shows the same split in its price breakdown (`PriceSplit` in `ui/customer/CustomerUi.kt`).
+`BookingService.create` uses the same service price the customer saw in the matches (`PricingService.priceForTechnician`). There is **no booking fee**: `totalPrice = servicePrice`. ServiceScout earns a **commission taken from the technician's share**: `COMMISSION_RATE` (12%) on jobs, approved extras and plan visits, `CHECK_COMMISSION_RATE` (8%) on a check fee. `servicePrice` is stored on the booking so later totals can be rebuilt from it. The booking is rejected if the technician isn't `APPROVED` or doesn't offer that category. In the app, customers see "Booking fee: Free" (`PriceBreakdown`); technicians and admins see the commission and what the technician keeps (`EarningsBreakdown`, both in `ui/customer/CustomerUi.kt`).
 
-**Extra charges** (`ExtraCharge`). While a job is `IN_PROGRESS` the technician can add a part or extra work: `item`, `amount` (before the fee), an optional `note`, and `required` (the job can't finish without it). One charge waits at a time, and the job can't be completed while it waits.
+**Extra charges** (`ExtraCharge`). While a job is `IN_PROGRESS` the technician can add a part or extra work: `item`, `amount`, an optional `note`, and `required` (the job can't finish without it). One charge waits at a time, and the job can't be completed while it waits.
 
 | Customer answer | Result |
 |---|---|
-| Approve | `totalPrice = (servicePrice + approved extras) × 1.05`. Example: Rp 150.000 + Rp 85.000 → Rp 246.750 |
+| Approve | `totalPrice = servicePrice + approved extras`. Example: Rp 150.000 + Rp 85.000 → Rp 235.000 |
 | Decline an optional charge | Nothing changes; the job goes on |
-| Decline a required charge | Booking becomes `STOPPED` and `totalPrice = CHECK_FEE × 1.05` = Rp 52.500. The technician then taps "Close as check visit" (`PATCH /bookings/:id/close-check`, a `CHECK_CLOSED` event) and the job leaves their active list |
+| Decline a required charge | Booking becomes `STOPPED` and `totalPrice = CHECK_FEE` = Rp 50.000. The technician then taps "Close as check visit" (`PATCH /bookings/:id/close-check`, a `CHECK_CLOSED` event) and the job leaves their active list |
 
-**Technician earnings** are the total without the 5% fee: `totalPrice / 1.05` for `COMPLETED` and `STOPPED` bookings (Rp 50.000 for a check visit), plus finished plan visits.
+**Technician earnings** (`technicianEarning` in `booking.service.ts`) are the total minus the commission: 88% for `COMPLETED` bookings (Rp 150.000 → Rp 132.000), 92% for `STOPPED` ones (Rp 50.000 → Rp 46.000), plus finished plan visits.
 
 ### Maintenance plans
 
@@ -394,10 +394,10 @@ The technician's price is `standard × (1 + total% / 100)`, rounded to the neare
 1. **Subscribe** (`POST /subscriptions`): the customer sends the plan, units (up to `maxUnits`, each a service the plan covers), address, optional location and the first visit. The plan is saved as `PENDING_PAYMENT` with a Midtrans page (`PL-` order). One active plan per customer.
 2. **Paid** (refresh or webhook): the plan becomes `ACTIVE` for a year (or a month), and its visits are laid out evenly from the first visit (4 a year = every ~3 months). Only a row still pending is updated, so it activates once.
 3. **Technician**: the closest approved technician rated **4.7★ or higher** (`PLAN_MIN_RATING`) who offers one of the plan's services is assigned. With nobody eligible, the plan stays open and eligible technicians see it in T10 with "Take plan" (first come, first served).
-4. **Visits**: the technician starts visits in order and finishes them with an optional note, which the next visit shows. Each visit pays `price / visits / 1.05`, rounded to Rp 1.000 (Family Rp 1.290.000 / 4 → Rp 307.000).
+4. **Visits**: the technician starts visits in order and finishes them with an optional note, which the next visit shows. Each visit pays `price / visits × 88%`, rounded to Rp 1.000 (Family Rp 1.290.000 / 4 → Rp 284.000).
 5. **Expiry**: an `ACTIVE` plan past `endsAt` turns `EXPIRED` when read (no scheduled job).
 
-The checkout also shows what booking each visit would cost (standard prices × visits + 5% fee) and the plan discount against it.
+The checkout also shows what booking each visit would cost (standard prices × visits) and the plan discount against it.
 
 ---
 
@@ -503,7 +503,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | Method | Path | Who | What |
 |---|---|---|---|
 | GET | `/health` | anyone | API and DB status |
-| GET | `/config` | anyone | Business rules the app shows: `serviceFeeRate`, `checkFee`, `maxTimeProposals`, `planMinRating`, plus `defaultLocation` (where the map starts without GPS) and `support` (Help screen contacts, null when not set). The app loads them on start (`RemoteConfig`) and keeps its own defaults only for when the API can't be reached |
+| GET | `/config` | anyone | Business rules the app shows: `commissionRate`, `checkCommissionRate`, `checkFee`, `maxTimeProposals`, `planMinRating`, plus `defaultLocation` (where the map starts without GPS) and `support` (Help screen contacts, null when not set). The app loads them on start (`RemoteConfig`) and keeps its own defaults only for when the API can't be reached |
 | GET | `/notifications` | customer or technician | The last 60 days of what the other side did on your bookings (from `BookingEvent`), newest first, max 50: `{ type, actorRole, createdAt, bookingId, requestId, categoryName, name }`. Customers see the technician's and admin's actions, technicians the customer's (new requests, answers, payments) |
 | POST | `/auth/register` | anyone | Create a CUSTOMER or TECHNICIAN account (technicians also get a `PENDING` profile) |
 | POST | `/auth/login` | anyone | Email or phone + password → token |
@@ -574,7 +574,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/technician/availability` | technician | Go online/offline |
 | GET | `/technician/bookings` | technician | All own bookings |
 | GET | `/technician/bookings/:id` | technician | One own booking |
-| GET | `/technician/earnings` | technician | Totals for all time and this month (without the 5% fee), plus completed jobs and check visits (`earned`, `checkVisit`, the customer's rating if any) |
+| GET | `/technician/earnings` | technician | Totals for all time and this month (after ServiceScout's commission), plus completed jobs and check visits (`earned`, `checkVisit`, the customer's rating if any) |
 | GET | `/admin/technicians` | admin | All technicians with services, prices (from the rules), location flag, jobs done, documents, `isCertified` and `promotedUntil` |
 | PATCH | `/admin/technicians/:id/verification` | admin | Set `PENDING`, `APPROVED` or `REJECTED` (anything but approved also forces offline) |
 | GET | `/admin/bookings` | admin | All bookings, newest scheduled first |
@@ -588,7 +588,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/admin/plans/:id` | admin | Edit a plan or pause sign-ups (`active: false`). Existing subscribers keep what they paid |
 | GET | `/admin/pricing` | admin | The pricing rules |
 | PATCH | `/admin/pricing` | admin | Change any of `certifiedPct`, `topRatedPct`, `topRatedMinRating`, `topRatedMinReviews`, `newTechPct`, `newTechMaxJobs`, `maxTotalPct` |
-| GET | `/admin/platform` | admin | Counts of customers, approved technicians and categories, plus money paid through Midtrans: `gmv` (paid jobs + plans), `revenue` = `revenueFees` (5% of paid jobs) + `revenueBoosts` + `revenuePlans` (plan prices minus visit pay), and `paidJobs` |
+| GET | `/admin/platform` | admin | Counts of customers, approved technicians and categories, plus money paid through Midtrans: `gmv` (paid jobs + plans), `revenue` = `revenueCommission` (12% of paid jobs, 8% of paid check fees) + `revenueBoosts` + `revenuePlans` (plan prices minus visit pay), and `paidJobs` |
 | GET | `/admin/users` | admin | All customers and technicians, with suspension state, booking/job count and (technicians) verification, rating and area |
 | GET | `/admin/users/:id` | admin | One user plus stats (customers: total spent, reviews written) and the latest 3 bookings |
 | PATCH | `/admin/users/:id/suspend` | admin | `durationMinutes` (1 minute to 5 years) or `indefinite: true`, optional `reason`. A suspended technician goes offline. Admins can't be suspended |
@@ -730,7 +730,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 - **All user-facing text lives in `res/values/strings.xml`.** No hardcoded strings in Kotlin. The UI language is English.
 - **Counts use `<plurals>`** with `pluralStringResource` ("1 job", "2 jobs"), never a string with "%d jobs". Relative times come from `relativeAgo()` (`ui/util/RelativeTime.kt`); `Formatters.ago()` only works out the hours or days, so it stays testable.
 - **Errors shown to users go through `userMessage(e)`** (`ui/util/ErrorText.kt`): the API's own message, "can't reach ServiceScout" for network problems, or a generic error, all from `strings.xml` via `AppText` (set up in `ServiceScoutApp`). Never put `e.message` in UI state: it reads like "Failed to connect to /10.0.2.2:4000".
-- **Business numbers come from the API.** Use `SERVICE_FEE_RATE`, `CHECK_FEE`, `MAX_TIME_PROPOSALS` and `feePercentText` / `planMinRatingText` (backed by `RemoteConfig`), never a literal 5% or Rp 50.000.
+- **Business numbers come from the API.** Use `COMMISSION_RATE`, `CHECK_COMMISSION_RATE`, `CHECK_FEE`, `MAX_TIME_PROPOSALS`, `technicianEarning()` and `commissionPercentText` / `planMinRatingText` (backed by `RemoteConfig`), never a literal 12% or Rp 50.000.
 - **Colors, type and spacing come from `AppColors`, `AppType`, `AppShapes` and `AppSpacing`.** Don't write `Color(0xFF…)` in screens. Read tokens when drawing, not once at startup: an `enum` or top-level `val` that stores `AppColors.X` keeps the light color in dark mode (see `DisplayStatus`, which looks its color up on use).
 - **Times:** pickers produce local time; convert with `Formatters.toIsoUtc` before sending. Parse API times with `Formatters.parseIso`.
 - **Navigation arguments** that are objects (a category, a match) are passed as URL-encoded JSON strings, e.g. `technician_detail/{requestId}/{matchJson}`.
