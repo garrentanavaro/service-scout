@@ -46,6 +46,11 @@ ServiceScout is a trusted appliance repair platform that connects homeowners wit
 - **Filter & sort matches**: Sort by recommended, closest, lowest price or top rated, and filter by distance, price and rating.
 - **Edit profile**: Customers change their name, phone and password.
 
+### ✅ Forgot password & map picker (Figma v2, part 8)
+- **Forgot password**: "Forgot password?" on the login screen sends a 6-digit code (valid 10 minutes, 5 tries), then the user sets a new password and logs in. There's no email service yet: for the demo the code is printed in the API's log.
+- **Pick the repair location on a map**: The location chip on a new request opens an OpenStreetMap map with a pin in the middle. Drag the map or search an address; the address under the pin is shown, and the customer can add details for the technician (unit, gate). Customer and technician both see the address on the booking.
+- **Requests close when the job ends**: A request now goes Matched → Accepted (technician confirmed) → Completed (job done or check visit closed), instead of staying "matched" forever. Earnings use the time the job actually ended.
+
 ### ✅ Maintenance plans (Figma v2, part 7)
 - **Plans for customers**: Profile → Maintenance plan lists the plans (for example Home, Family, Business). The customer picks the units to cover, the first visit and the address, sees the saving against booking each visit, and pays once upfront through Midtrans.
 - **Top-rated technician**: Once paid, the visits are laid out over the year (4 a year = every 3 months) and the closest technician rated 4.7★ or higher is assigned. If nobody qualifies yet, the plan waits in the Plans tab of top-rated technicians, and the first to take it gets it.
@@ -103,8 +108,8 @@ The whole Android app now follows the ServiceScout design system (`DESIGN.md` in
 - Customers rate a completed job (1–5 stars, optional comment) from the booking detail screen.
 - A technician's rating and review count are recalculated from real reviews; technicians see each job's rating under Earnings.
 
-### ⏳ Forgot password, map picker, polish
-- Password reset with a 6-digit code, picking the repair location on a map, and the remaining Figma polish.
+### ⏳ Demo data and release
+- Demo seed data, a configurable API address for a release build, and the final guide.
 
 ---
 
@@ -123,6 +128,12 @@ MIDTRANS_SERVER_KEY=SB-Mid-server-...
 MIDTRANS_CLIENT_KEY=SB-Mid-client-...
 MIDTRANS_IS_PRODUCTION=false
 ```
+### Forgot password (demo)
+The 6-digit code is printed in the API's terminal, e.g. `[password reset] code for rina@example.com: 481920`. Sending it by email (for example SMTP with nodemailer) is still to be decided.
+
+### Address search
+The map picker searches through the API (`/geo`), which calls OpenStreetMap's Nominatim at most once per second and caches answers. Set `NOMINATIM_USER_AGENT` in `services/api/.env` to identify your deployment (Nominatim's usage policy asks for it).
+
 For the webhook, set `https://<your-public-api>/payments/midtrans/notification` as the Payment Notification URL in the Midtrans dashboard. Without a public URL, payments still complete: the app checks the status with the server when you return to the booking.
 
 ### Backend

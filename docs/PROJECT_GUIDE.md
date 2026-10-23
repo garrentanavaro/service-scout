@@ -117,6 +117,7 @@ erDiagram
     Booking ||--o{ JobPhoto : "report photos"
     Booking ||--o{ ExtraCharge : "parts added during the job"
     Booking ||--o| Payment : "Midtrans payment"
+    User ||--o{ PasswordReset : "forgot password codes"
     User ||--o{ FavoriteTechnician : "saves (customer)"
     Technician ||--o{ FavoriteTechnician : "saved by"
     Technician ||--o{ TechnicianDocument : "ID card, certificate, selfie"
@@ -221,7 +222,17 @@ erDiagram
         string photoUrl
         float latitude
         float longitude
+        string address "picked on the map"
+        string addressNote "details for the technician"
         RequestStatus status
+    }
+    PasswordReset {
+        uuid userId
+        string codeHash "bcrypt of the 6-digit code"
+        int attempts "max 5"
+        datetime expiresAt "10 minutes"
+        datetime verifiedAt
+        datetime usedAt
     }
     Booking {
         uuid id
@@ -407,9 +418,12 @@ Every transition is checked in `booking.service.ts`. For example, `accept` throw
 | Status | When |
 |---|---|
 | `PENDING` | Just created, or reopened after a technician declined or the customer cancelled the booking. Bookable and cancellable. |
-| `MATCHED` | A booking was created for it. Stays `MATCHED` through scheduling, the job and completion. |
+| `MATCHED` | A booking was created for it and waits for the technician (including a proposed new time). |
+| `ACCEPTED` | The technician accepted, or the customer took the technician's proposed time. Stays through on the way and the job. |
+| `COMPLETED` | The job was completed, or a stopped job was closed as a check visit. |
 | `CANCELLED` | The customer cancelled it while it was `PENDING`. |
-| `ACCEPTED` | Defined in the enum but never used by the API. |
+
+A decline or cancel of the booking reopens the request as `PENDING`. Requests from before this change were backfilled by the migration `20261026090100_close_finished_requests`.
 
 ### What the user actually sees (`DisplayStatus`)
 
@@ -478,9 +492,14 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/auth/me` | logged in | Current user, including phone (the app uses this to pick the home screen) |
 | PATCH | `/auth/me` | logged in | Update `name` (min 2) and `phone` (min 8, unique → 409). Email can't be changed |
 | PATCH | `/auth/password` | logged in | `currentPassword` + `newPassword` (min 6). Wrong current password → 400 |
+| POST | `/auth/forgot-password` | anyone | `email` → a 6-digit code (printed in the server log for now). Same answer whether or not the email exists: `{ sentTo (masked), expiresInMinutes, resendInSeconds }`. 429 within a minute of the last code |
+| POST | `/auth/verify-reset-code` | anyone | `email` + `code` → `{ resetToken }` (15 minutes). Wrong code → 400; after 5 wrong tries the code stops working |
+| POST | `/auth/reset-password` | anyone | `resetToken` + `newPassword` (min 6). Works once; the token can't be used to log in |
+| GET | `/geo/search` | logged in | `q` (3+ characters), optional `lat`/`lng` to prefer nearby places → `[{ name, area, latitude, longitude }]` (Nominatim, Indonesia only) |
+| GET | `/geo/reverse` | logged in | `lat`, `lng` → the address under the map pin |
 | GET | `/categories` | anyone | Service categories with base prices |
 | POST | `/upload` | logged in | Upload one photo (field `photo`, JPG/PNG, max 5 MB) → `{ url }` |
-| POST | `/repair-requests` | customer | Create a request |
+| POST | `/repair-requests` | customer | Create a request: `categoryId`, `description`, optional `photoUrl`, `latitude`, `longitude`, optional `address` and `addressNote` (max 200 each) |
 | GET | `/repair-requests` | customer | Own requests, each with its bookings (newest first) |
 | GET | `/repair-requests/:id` | owner | One request with bookings |
 | PATCH | `/repair-requests/:id/cancel` | customer | Cancel a `PENDING` request |
@@ -565,6 +584,7 @@ Mind the two prefixes: `/technicians/...` (plural) is the public, customer-facin
 | `MIDTRANS_SERVER_KEY` | `SB-Mid-server-…` | From the Midtrans dashboard (Settings → Access Keys). Without it, Pay answers 503. Never commit it |
 | `MIDTRANS_CLIENT_KEY` | `SB-Mid-client-…` | Not used by the server yet; kept with the server key for a future in-app Snap |
 | `MIDTRANS_FINISH_URL` | `servicescout://payment/finish` | Optional. Where the Snap page sends the customer when done; the default deep link reopens the app (`MainActivity` is `singleTask` with a `servicescout://payment` intent filter) |
+| `NOMINATIM_USER_AGENT` | `ServiceScout/1.0 (...)` | Identifies the app to OpenStreetMap's Nominatim (required by its usage policy). `NOMINATIM_URL` points to another Nominatim server if needed |
 | `MIDTRANS_IS_PRODUCTION` | `false` | `true` switches to production URLs and real money (needs an approved merchant account) |
 
 ---
@@ -641,9 +661,10 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 
 | ID | Screen | File (`ui/...`) | Route |
 |---|---|---|---|
-| A1–A4 | Splash, onboarding, login, register | `auth/*Screen.kt` | `splash`, `onboarding`, `login`, `register` |
+| A1–A4 | Splash, onboarding, login (with "Forgot password?"), register | `auth/*Screen.kt` | `splash`, `onboarding`, `login`, `register` |
+| A5 | Forgot password: email, 6-digit code, new password, back to login with a toast | `auth/ForgotPasswordScreen.kt` | `forgot_password?email=` |
 | C1 | Customer home | `customer/CustomerHomeScreen.kt` | `customer_home` |
-| C2 | New repair request | `customer/RepairRequestScreen.kt` | `repair_request_new`, `repair_request/{categoryJson}` |
+| C2 | New repair request, and Pick location (map + search, full-screen over C2) | `customer/RepairRequestScreen.kt`, `customer/LocationPicker.kt` | `repair_request_new`, `repair_request/{categoryJson}` |
 | C3–C4 | Finding technicians / matches, with Filter & sort (on the phone, `MatchFilters.kt`) | `customer/MatchingScreen.kt` | `matching/{requestId}` |
 | C5–C6 | Technician detail + booking sheet, save heart | `customer/TechnicianDetailScreen.kt` | `technician_detail/{requestId}/{matchJson}` (`requestId` = `none` when opened from Saved technicians: no distance, no booking) |
 | C7 | Request sent | `customer/BookingConfirmationScreen.kt` | `booking_confirmation` |
@@ -735,13 +756,13 @@ These are verified against the current code. Most are backend work that the new 
 - **Plan prices are examples** (Home Rp 540.000/year, Family Rp 1.290.000/year, Business Rp 450.000/month, seeded by the migration) until the team decides.
 - **No plan renewal, reschedule or cancel yet.** A plan simply expires; visit times can't be moved from the app, and the C15 "Reschedule" / "Chat" buttons from Figma aren't built.
 - **Documents don't gate approval.** An admin can approve a technician whose documents are still in review; only the Certified badge depends on a document.
-- **No password reset email.** The admin user detail has no "Send password reset email" action yet (Figma AD7).
-- **Work location comes from the phone's GPS only.** There's no map picker, so a technician sets it while at their base.
+- **Reset codes are printed in the server log, not emailed.** There's no email service yet, and the admin user detail has no "Send password reset email" action (Figma AD7).
+- **A technician's work location comes from the phone's GPS only.** Customers pick their location on a map; technicians don't have the picker yet, so they set it while at their base.
 
 **Logic quirks**
 
-- **Completing a job doesn't update the request** (it stays `MATCHED`), and `RequestStatus.ACCEPTED` is never set.
-- **Earnings "this month"** uses the completed booking's `updatedAt`, so it is the month the job was completed, not the month it was scheduled.
+- **Earnings "this month"** counts a job in the month it ended (its `COMPLETED` or `STOPPED` event), not the month it was scheduled or paid.
+- **Address search depends on Nominatim's public server**, limited to one request per second for the whole API. Many customers searching at once would queue; a busy server answers 503 and the app asks to try again.
 - **Start/complete have no time checks.** A technician can start a job days early.
 - **Live location only flows while the technician's Job screen (T5) is open.** There is no background location service, so a phone in a pocket with the app closed stops updating the customer's map. The map shows how old the last position is.
 - **Uploaded photos come back as `/uploads/...`.** The app turns them into full URLs with `mediaUrl()` (`data/remote/ApiUrls.kt`), next to `API_BASE_URL`.
