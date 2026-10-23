@@ -2,6 +2,7 @@ import { PrismaClient, VerificationStatus } from '@prisma/client';
 import { bookingInclude } from './booking.service';
 import { isSuspended } from '../utils/suspension';
 import { PricingService } from './pricing.service';
+import { SERVICE_FEE_RATE } from './booking.service';
 import { DocumentService } from './document.service';
 const prisma = new PrismaClient();
 
@@ -288,12 +289,36 @@ export class AdminService {
   }
 
   // PLATFORM
+  /**
+   * AD1 Platform: counts, plus money that actually came in (paid through Midtrans).
+   * GMV = what customers paid for jobs and plans. Revenue = what ServiceScout keeps:
+   * the 5% fee on paid jobs, boosts, and each plan's price minus what its visits pay technicians.
+   */
   static async getPlatform() {
-    const [customers, technicians, categories] = await prisma.$transaction([
+    const [customers, technicians, categories, paidBookings, boosts, plans] = await prisma.$transaction([
       prisma.user.count({ where: { role: 'CUSTOMER' } }),
       prisma.technician.count({ where: { verificationStatus: 'APPROVED' } }),
       prisma.serviceCategory.count(),
+      prisma.booking.aggregate({ where: { paymentStatus: 'PAID' }, _sum: { totalPrice: true }, _count: { _all: true } }),
+      prisma.promotion.aggregate({ where: { status: 'PAID' }, _sum: { price: true } }),
+      prisma.customerSubscription.findMany({
+        where: { status: { in: ['ACTIVE', 'EXPIRED'] } },
+        select: { price: true, visits: { select: { payout: true } } },
+      }),
     ]);
-    return { customers, technicians, categories };
+    const jobs = paidBookings._sum.totalPrice ?? 0;
+    const planSales = plans.reduce((sum, p) => sum + p.price, 0);
+    const fees = Math.round(jobs - jobs / (1 + SERVICE_FEE_RATE));
+    const boostRevenue = boosts._sum.price ?? 0;
+    const planMargin = plans.reduce((sum, p) => sum + p.price - p.visits.reduce((s, v) => s + v.payout, 0), 0);
+    return {
+      customers, technicians, categories,
+      paidJobs: paidBookings._count._all,
+      gmv: jobs + planSales,
+      revenueFees: fees,
+      revenueBoosts: boostRevenue,
+      revenuePlans: planMargin,
+      revenue: fees + boostRevenue + planMargin,
+    };
   }
 }
