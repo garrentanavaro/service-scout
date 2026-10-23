@@ -99,6 +99,16 @@ servicescout.devApiUrl=http://192.168.1.20:4000/
 
 ---
 
+## 🧪 Tests
+
+```bash
+cd services/api && npm test                           # API: needs the Docker database; uses its own servicescout_test database
+cd apps/android && ./gradlew :app:testDebugUnitTest   # Android: plain JVM, no emulator
+```
+Both run on every push through GitHub Actions (`.github/workflows/tests.yml`). The [Project Guide](docs/PROJECT_GUIDE.md#automated-tests) lists what they cover.
+
+---
+
 ## 🚀 Release build (Play Store)
 
 1. **API address**: deploy the API behind HTTPS and set it in `apps/android/local.properties`:

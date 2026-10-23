@@ -39,15 +39,17 @@ This is an npm workspaces monorepo (`package.json` at the root lists `apps/*`, `
 ```
 service-scout/
 ├── apps/android/              Native Android app (Kotlin + Jetpack Compose)
-│   └── app/src/main/
-│       ├── java/com/servicescout/app/   Source code (see §8)
-│       └── res/                          Strings, fonts, launcher icons, XML theme
+│   └── app/src/
+│       ├── main/java/com/servicescout/app/   Source code (see §8)
+│       ├── main/res/                          Strings, fonts, launcher icons, XML theme
+│       └── test/                              Unit tests (JVM, no emulator)
 ├── services/api/              Backend REST API (Node + Express + Prisma)
 │   ├── prisma/
 │   │   ├── schema.prisma      Database schema (source of truth for tables)
 │   │   ├── migrations/        SQL migrations, applied in order
 │   │   └── seed.ts            Test accounts, categories and sample data
-│   ├── src/                   API source code (see §7)
+│   ├── src/                   API source code (see §7); app.ts builds the Express app, index.ts starts it
+│   ├── test/                  Integration tests (Vitest + supertest, own database)
 │   ├── uploads/               Uploaded photos: repair requests and job reports (served at /uploads, not tracked in git)
 │   └── test_*.js              Manual scripts used to reproduce bugs, not a test suite
 ├── packages/shared/           Placeholder shared TS package (only exports APP_NAME)
@@ -56,6 +58,7 @@ service-scout/
 │   ├── design/frames/         PNG exports of every Figma screen (auth, customer, technician, admin)
 │   ├── design/brand/          Logo, launcher icon and its generator script
 │   └── licenses/              Font licenses (Instrument Sans, Newsreader)
+├── .github/workflows/tests.yml  Runs both test suites on every push (GitHub Actions)
 ├── docker-compose.yml         PostgreSQL 16 container for local development
 ├── .env.example               Template for services/api/.env
 └── fix_kt_files.js (+ setup_phase*.js, local only and gitignored)
@@ -762,6 +765,19 @@ Plain HTTP is allowed only in debug builds (`src/debug/res/xml/network_security_
 - Apply new migrations with `npx prisma migrate deploy`. It only runs pending migrations and never resets the database (`migrate dev` may offer a reset if it detects drift).
 - Never delete the Docker volume `servicescout_pgdata` unless you want to lose all local data.
 
+### Automated tests
+
+| Suite | Command | What it needs |
+|---|---|---|
+| API (`services/api/test`) | `npm test` in `services/api` (`npm run test:watch` while editing) | The Docker database running. Tests use their own database, `servicescout_test`, created and migrated on the first run |
+| Android (`app/src/test`) | `./gradlew :app:testDebugUnitTest` in `apps/android` | Nothing else: plain JVM tests, no emulator |
+
+- **API tests call the real Express app** (`src/app.ts`) through supertest, against a real Postgres. Each file starts from empty tables and builds what it needs with the factories in `test/helpers.ts`. The setup refuses any database whose name doesn't end in `_test`, so the demo data can't be wiped by accident.
+- **Midtrans is mocked** (`test/midtrans.ts`): no network and no keys. Notifications are signed with a dummy key, so the signature check is still tested.
+- **What's covered:** login, suspension and password reset; the booking flow (time-proposal limit, cancel, on the way, extra charges, the check-fee stop, review); matching; pricing rules; payments (signature, Midtrans as the source of truth, one PAID event when checks arrive together, retry after expiry); notifications; maintenance plans (activation, the 4.7★ rule, first come first served). On Android: formatters, error messages, fees from `RemoteConfig`, the Home hero priority and the notification "new" marks (including the reset on login).
+- **CI:** `.github/workflows/tests.yml` runs both suites on every push and pull request, with Postgres as a service container. Results are on the repo's Actions tab.
+- **When you change a business rule, change or add its test.** A failing test after a deliberate change is expected; a failing test after an unrelated change is a bug.
+
 ---
 
 ## 11. Known gaps and gotchas
@@ -808,7 +824,7 @@ Verified against the current code.
 If you are new to the code, read these files in this order. Each one builds on the previous.
 
 1. `services/api/prisma/schema.prisma`: what data exists.
-2. `services/api/src/index.ts`, then `src/routes/booking.routes.ts`: how URLs map to code.
+2. `services/api/src/app.ts`, then `src/routes/booking.routes.ts`: how URLs map to code.
 3. `services/api/src/services/booking.service.ts`: every booking rule in one place.
 4. `services/api/src/services/repairRequest.service.ts`: matching.
 5. `apps/android/.../data/model/Models.kt` and `data/remote/CustomerApi.kt`: the same data from the app's side.

@@ -185,6 +185,20 @@ npx prisma generate
 npm run seed:demo                 # opsional: segarkan data demo
 ```
 
+**Menjalankan tes** (sebelum push, atau setelah mengubah aturan bisnis):
+
+```bash
+cd services/api
+npm test                          # tes API, butuh Docker menyala. Memakai database sendiri (servicescout_test), data demo aman
+```
+
+```bash
+cd apps/android
+./gradlew :app:testDebugUnitTest  # tes Android, tanpa emulator
+```
+
+Setiap push ke GitHub juga menjalankan kedua tes ini otomatis (tab **Actions** di repo). Tanda ✅ berarti lolos.
+
 **Selesai kerja** (supaya laptop tidak panas): tutup emulator, hentikan API dengan `Ctrl + C`, lalu `docker compose stop` atau tutup Docker Desktop.
 
 ---
@@ -204,6 +218,8 @@ npm run seed:demo                 # opsional: segarkan data demo
 | Peta abu-abu / alamat tidak muncul | Emulator tidak ada internet, atau server peta sedang sibuk | Cek internet emulator, tunggu sebentar lalu geser peta lagi |
 | Gradle sync gagal | JDK salah | Android Studio → Settings → Build Tools → Gradle → Gradle JDK: pilih JDK 17 bawaan Android Studio |
 | Emulator lambat / "System UI isn't responding" | Laptop kekurangan RAM/CPU | Pilih **Wait**, tutup aplikasi lain, atau di Device Manager kurangi RAM emulator dan matikan animasi boot |
+| Docker Desktop langsung error saat dibuka, pesannya menyebut `dockerInference` atau `engine.sock` ("The file cannot be accessed by the system") | File socket Windows rusak (sering terjadi di laptop ini) | **Jangan klik "Reset to factory defaults"**. Pilih Quit, **restart laptop**, lalu buka Docker Desktop lagi |
+| `npm test` gagal: `Can't reach database server` | Docker belum jalan | Nyalakan Docker Desktop dulu, lalu ulangi |
 | Ingin data bersih total | | `docker compose down -v` **menghapus semua data**, lalu ulangi langkah 3–4 |
 
 ---
