@@ -1,5 +1,6 @@
 package com.servicescout.app.data.repository
 
+import com.servicescout.app.data.remote.ForgotPasswordResponse
 import com.servicescout.app.data.model.Booking
 import com.servicescout.app.data.model.BookingRepairRequest
 import com.servicescout.app.data.model.BookingTechnician
@@ -78,6 +79,8 @@ interface AdminRepository {
     /** [minutes] null with [indefinite] = true suspends until an admin lifts it. */
     suspend fun suspendUser(id: String, reason: String?, minutes: Int?, indefinite: Boolean): AdminUserDetail
     suspend fun liftSuspension(id: String): AdminUserDetail
+    /** Emails the user a password reset code; returns where it went ("rin•••••@…"). */
+    suspend fun sendPasswordReset(id: String): ForgotPasswordResponse
     /** [status] ACCEPTED or REUPLOAD (with a [note] for the technician). */
     suspend fun reviewDocument(documentId: String, status: String, note: String?): TechnicianDocument
     suspend fun pricing(): PricingSettings
@@ -264,6 +267,11 @@ class FakeAdminRepository @Inject constructor() : AdminRepository {
         val u = allUsers().first { it.id == id }
         userChanges[id] = u.copy(isSuspended = false, suspendedAt = null, suspendedUntil = null, suspendedIndefinitely = false, suspensionReason = null)
         return user(id)
+    }
+
+    override suspend fun sendPasswordReset(id: String): ForgotPasswordResponse {
+        val email = allUsers().first { it.id == id }.email
+        return ForgotPasswordResponse(sentTo = email.take(3) + "•••••@" + email.substringAfter('@'), byEmail = true)
     }
 
     override suspend fun reviewDocument(documentId: String, status: String, note: String?): TechnicianDocument {

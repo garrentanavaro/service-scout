@@ -1053,7 +1053,7 @@
         <item quantity="one">We sent a 6-digit code to %1$s. It expires in %2$d minute.</item>
         <item quantity="other">We sent a 6-digit code to %1$s. It expires in %2$d minutes.</item>
     </plurals>
-    <string name="reset_code_demo">Demo: there is no email service yet, so the code is printed in the server log.</string>
+    <string name="reset_code_demo">Demo server without email: the code is printed in the server log.</string>
     <string name="reset_code_label">6-digit code</string>
     <string name="reset_didnt_get">Didn’t get it?</string>
     <string name="reset_resend_in">Resend in %1$s</string>
@@ -1066,6 +1066,12 @@
     <string name="reset_mismatch">The passwords don’t match</string>
     <string name="reset_too_short">Use at least 6 characters</string>
     <string name="reset_save">Save and log in</string>
+    <string name="send_reset_email">Send password reset email</string>
+    <string name="send_reset_title">Send a password reset email?</string>
+    <string name="send_reset_body">%1$s gets a 6-digit code by email to set a new password. Their current password keeps working until they change it.</string>
+    <string name="send_reset_confirm">Send email</string>
+    <string name="toast_reset_sent">Code sent to %1$s</string>
+    <string name="toast_reset_logged">Code made. This server has no email, so it\'s in the server log.</string>
     <string name="reset_done_toast">Password updated. Log in with your new password.</string>
 
     <!-- C2 Pick repair location -->

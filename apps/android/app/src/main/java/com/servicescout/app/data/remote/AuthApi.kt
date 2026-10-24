@@ -38,7 +38,8 @@ data class ForgotPasswordRequest(val email: String)
 
 /** Where the code went (masked), how long it lasts, and when a new one can be asked for. */
 @Serializable
-data class ForgotPasswordResponse(val sentTo: String, val expiresInMinutes: Int = 10, val resendInSeconds: Int = 60)
+/** [byEmail]: false when the server has no email setup and the code is in its log (local development). */
+data class ForgotPasswordResponse(val sentTo: String, val expiresInMinutes: Int = 10, val resendInSeconds: Int = 60, val byEmail: Boolean = false)
 
 @Serializable
 data class VerifyResetCodeRequest(val email: String, val code: String)

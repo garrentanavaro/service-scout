@@ -1,5 +1,7 @@
 package com.servicescout.app.ui.admin
 
+import com.servicescout.app.ui.util.userMessage
+import com.servicescout.app.data.remote.ForgotPasswordResponse
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.remote.AdminUser
@@ -71,6 +73,20 @@ class AdminUserDetailViewModel @Inject constructor(
         act(onDone) { repository.suspendUser(id, reason, minutes, indefinite) }
 
     fun lift(id: String, onDone: (Boolean) -> Unit) = act(onDone) { repository.liftSuspension(id) }
+
+    /** [onDone] gets the result, or the API's message (e.g. "Wait a minute before asking for a new code"). */
+    fun sendPasswordReset(id: String, onDone: (ForgotPasswordResponse?, String?) -> Unit) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isActing = true)
+            try {
+                onDone(repository.sendPasswordReset(id), null)
+            } catch (e: Exception) {
+                onDone(null, userMessage(e))
+            } finally {
+                _state.value = _state.value.copy(isActing = false)
+            }
+        }
+    }
 
     private fun act(onDone: (Boolean) -> Unit, block: suspend () -> AdminUserDetail) {
         viewModelScope.launch {

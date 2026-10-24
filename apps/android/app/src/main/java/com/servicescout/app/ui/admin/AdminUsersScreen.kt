@@ -197,7 +197,7 @@ private fun VerificationChip(status: String?) {
     }
 }
 
-/** AD7 Customer / technician detail: status, stats, recent bookings, then Suspend or Lift suspension. */
+/** AD7 Customer / technician detail: status, stats, recent bookings, then Send password reset email and Suspend or Lift suspension. */
 @Composable
 fun AdminUserDetailScreen(userId: String, onBack: () -> Unit) {
     val viewModel: AdminUserDetailViewModel = hiltViewModel()
@@ -207,6 +207,9 @@ fun AdminUserDetailScreen(userId: String, onBack: () -> Unit) {
     val liftedText = stringResource(R.string.toast_lifted, "%s")
     val failedText = stringResource(R.string.toast_action_failed)
     var suspending by remember { mutableStateOf(false) }
+    var sendingReset by remember { mutableStateOf(false) }
+    val resetSentText = stringResource(R.string.toast_reset_sent, "%s")
+    val resetLoggedText = stringResource(R.string.toast_reset_logged)
 
     LaunchedEffect(userId) { viewModel.load(userId) }
 
@@ -225,6 +228,13 @@ fun AdminUserDetailScreen(userId: String, onBack: () -> Unit) {
         }
         if (user != null) {
             BottomActionPanel(Modifier.align(Alignment.BottomCenter)) {
+                PillButton(
+                    stringResource(R.string.send_reset_email),
+                    { sendingReset = true },
+                    Modifier.fillMaxWidth(),
+                    kind = ButtonKind.Secondary,
+                    enabled = !state.isActing,
+                )
                 if (user.isSuspended) {
                     PillButton(
                         stringResource(R.string.lift_suspension),
@@ -249,6 +259,26 @@ fun AdminUserDetailScreen(userId: String, onBack: () -> Unit) {
             }
         }
         ToastHost(toastState, Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp))
+    }
+
+    if (sendingReset && user != null) {
+        ConfirmSheet(
+            title = stringResource(R.string.send_reset_title),
+            body = stringResource(R.string.send_reset_body, user.name),
+            confirmText = stringResource(R.string.send_reset_confirm),
+            loading = state.isActing,
+            onConfirm = {
+                viewModel.sendPasswordReset(user.id) { sent, error ->
+                    sendingReset = false
+                    when {
+                        sent == null -> toastState.show(error ?: failedText)
+                        sent.byEmail -> toastState.show(resetSentText.format(sent.sentTo), ToastTone.Primary)
+                        else -> toastState.show(resetLoggedText)
+                    }
+                }
+            },
+            onDismiss = { sendingReset = false },
+        )
     }
 
     if (suspending && user != null) {

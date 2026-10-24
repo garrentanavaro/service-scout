@@ -1,5 +1,6 @@
 package com.servicescout.app.data.repository
 
+import com.servicescout.app.data.remote.ForgotPasswordResponse
 import com.servicescout.app.data.model.Booking
 import com.servicescout.app.data.model.ServiceCategory
 import com.servicescout.app.data.model.TechnicianDocument
@@ -50,6 +51,8 @@ class ApiAdminRepository @Inject constructor(
         api.suspendUser(id, SuspendRequest(reason, durationMinutes = if (indefinite) null else minutes, indefinite = if (indefinite) true else null))
 
     override suspend fun liftSuspension(id: String): AdminUserDetail = api.liftSuspension(id)
+
+    override suspend fun sendPasswordReset(id: String): ForgotPasswordResponse = api.sendPasswordReset(id)
 
     override suspend fun reviewDocument(documentId: String, status: String, note: String?): TechnicianDocument =
         api.reviewDocument(documentId, DocumentReviewRequest(status, note))

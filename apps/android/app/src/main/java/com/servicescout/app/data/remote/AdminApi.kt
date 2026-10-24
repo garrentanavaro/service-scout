@@ -207,6 +207,10 @@ interface AdminApi {
     @PATCH("admin/users/{id}/lift-suspension")
     suspend fun liftSuspension(@Path("id") id: String): AdminUserDetail
 
+    /** AD7: emails the user a code to set a new password. */
+    @POST("admin/users/{id}/send-password-reset")
+    suspend fun sendPasswordReset(@Path("id") id: String): ForgotPasswordResponse
+
     @GET("admin/platform")
     suspend fun getPlatform(): AdminPlatformDto
 

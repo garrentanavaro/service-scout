@@ -74,6 +74,8 @@ data class ResetState(
     val email: String = "",
     val sentTo: String = "",
     val expiresInMinutes: Int = 10,
+    /** False when the server has no email setup, so the code is in its log. */
+    val byEmail: Boolean = true,
     /** Seconds until "Resend code" is allowed; counts down on the Code step. */
     val resendIn: Int = 0,
     val resetToken: String? = null,
@@ -96,7 +98,7 @@ class ForgotPasswordViewModel @Inject constructor(
     fun sendCode(email: String, resend: Boolean = false) = run {
         val sent = repository.forgotPassword(email.trim())
         _state.value = _state.value.copy(
-            step = ResetStep.Code, email = email.trim(), sentTo = sent.sentTo, expiresInMinutes = sent.expiresInMinutes,
+            step = ResetStep.Code, email = email.trim(), sentTo = sent.sentTo, expiresInMinutes = sent.expiresInMinutes, byEmail = sent.byEmail,
             resendIn = sent.resendInSeconds, resent = resend,
         )
     }
@@ -250,8 +252,10 @@ private fun ResetContent(
                             )
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.reset_code_demo), style = AppType.Micro, color = AppColors.InkTertiary)
+                    if (!state.byEmail) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(stringResource(R.string.reset_code_demo), style = AppType.Micro, color = AppColors.InkTertiary)
+                    }
                 }
                 ResetStep.NewPassword -> {
                     InputField(
