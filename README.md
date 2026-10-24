@@ -24,7 +24,7 @@ ServiceScout connects homeowners in Jakarta with verified repair technicians for
 - **Booking**: choose a time; the technician accepts, declines or suggests another time (at most 3 times). Cancel with a reason.
 - **On the job**: status history, live tracking while the technician is on the way, chat, extra charges to approve or decline (a declined required part stops the job at the Rp 50.000 check fee), and a finish-job report with photos.
 - **Pay and review**: pay through Midtrans (QRIS, e-wallet, bank transfer, card), then rate the job.
-- **Maintenance plans**: prepaid plans (for example 4 visits a year) served by a technician rated 4.7★ or higher.
+- **Maintenance plans**: prepaid plans (for example 4 visits a year) served by a technician rated 4.7★ or higher. Reschedule a visit (the technician confirms) and chat with the plan's technician from My plan.
 - **Notifications**: every update from the technician (accepted, new time, on the way, extra charge, done) in one list, with a dot on the bell for new ones.
 - **Account**: edit profile with a profile photo, saved addresses (Home, Office...; the default starts the map), saved technicians, appearance (light, dark, system), forgot password.
 
@@ -34,7 +34,7 @@ ServiceScout connects homeowners in Jakarta with verified repair technicians for
 - **Notifications** (bell on Home): new requests, customers' answers to new times and extra charges, payments.
 - **Earnings**: what they keep after ServiceScout's commission (88% of a job and its extras, 92% of a check fee), per job and per plan visit.
 - **Grow your business**: upload ID, certificate and selfie for verification (an accepted certificate gives the Certified badge and a higher price), and buy a boost to be promoted in matching.
-- **Plan visits**: take plans, run each visit with a checklist and leave notes for the next one.
+- **Plan visits**: take plans, run each visit with a checklist and leave notes for the next one, chat with the customer, and accept or decline a new time they ask for.
 
 ### Admins
 - **Dashboard**: today's bookings, technicians to verify, platform counts, GMV and revenue (fees, boosts, plans).

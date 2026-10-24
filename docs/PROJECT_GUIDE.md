@@ -219,6 +219,7 @@ erDiagram
         PlanVisitStatus status "SCHEDULED | IN_PROGRESS | COMPLETED"
         float payout "technician share"
         string note "for the next visit"
+        datetime proposedAt "new time the customer asked for, waiting for the technician"
     }
     Promotion {
         uuid technicianId
@@ -396,6 +397,9 @@ The technician's price is `standard × (1 + total% / 100)`, rounded to the neare
 3. **Technician**: the closest approved technician rated **4.7★ or higher** (`PLAN_MIN_RATING`) who offers one of the plan's services is assigned. With nobody eligible, the plan stays open and eligible technicians see it in T10 with "Take plan" (first come, first served).
 4. **Visits**: the technician starts visits in order and finishes them with an optional note, which the next visit shows. Each visit pays `price / visits × 88%`, rounded to Rp 1.000 (Family Rp 1.290.000 / 4 → Rp 284.000).
 5. **Expiry**: an `ACTIVE` plan past `endsAt` turns `EXPIRED` when read (no scheduled job).
+6. **Reschedule** (My plan): the customer picks a new time for a visit that hasn't started. It must be at least a day ahead, before the plan ends, and between the visits before and after it. With a technician it waits as `proposedAt` until they accept (the visit moves) or decline (it stays); a new request replaces the old one, and starting the visit settles it. Without a technician it moves straight away.
+7. **Chat**: the plan's customer and technician have their own conversation (`Message.subscriptionId`; a message belongs to a booking or a plan, never both). It's open while the plan is active and has a technician.
+8. **History**: `PlanVisitEvent` records new-time requests and answers, starts and finishes, for notifications.
 
 The checkout also shows what booking each visit would cost (standard prices × visits) and the plan discount against it.
 
@@ -504,7 +508,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 |---|---|---|---|
 | GET | `/health` | anyone | API and DB status |
 | GET | `/config` | anyone | Business rules the app shows: `commissionRate`, `checkCommissionRate`, `checkFee`, `maxTimeProposals`, `planMinRating`, plus `defaultLocation` (where the map starts without GPS) and `support` (Help screen contacts, null when not set). The app loads them on start (`RemoteConfig`) and keeps its own defaults only for when the API can't be reached |
-| GET | `/notifications` | customer or technician | The last 60 days of what the other side did on your bookings (from `BookingEvent`), newest first, max 50: `{ type, actorRole, createdAt, bookingId, requestId, categoryName, name }`. Customers see the technician's and admin's actions, technicians the customer's (new requests, answers, payments) |
+| GET | `/notifications` | customer or technician | The last 60 days of what the other side did on your bookings (`BookingEvent`) and plan visits (`PlanVisitEvent`), newest first, max 50: `{ type, actorRole, createdAt, bookingId, requestId, categoryName, name }`; plan updates have `PLAN_` types with `visitId`, `subscriptionId`, `visitNumber` and `visitsTotal` instead of the booking ids. Customers see the technician's and admin's actions, technicians the customer's (new requests, answers, payments, new visit times) |
 | POST | `/auth/register` | anyone | Create a CUSTOMER or TECHNICIAN account (technicians also get a `PENDING` profile) |
 | POST | `/auth/login` | anyone | Email or phone + password → token |
 | GET | `/auth/me` | logged in | Current user, including phone (the app uses this to pick the home screen) |
@@ -540,7 +544,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/bookings/:id/on-the-way` | technician | `SCHEDULED` → `ON_THE_WAY`, with an optional first `latitude`/`longitude` |
 | PATCH | `/bookings/:id/location` | technician | Live location while `ON_THE_WAY` (`latitude`, `longitude`) |
 | GET | `/bookings/:id/location` | customer or technician of the booking | Status and the technician's last position |
-| GET | `/bookings/:id/messages` | customer or technician of the booking | Chat, oldest first (`?after=<ISO time>` for polling). Each message has `mine`; `canSend` is false once the job is over |
+| GET | `/bookings/:id/messages` | customer or technician of the booking | Chat (the plan chat works the same at `/subscriptions/:id/messages`), oldest first (`?after=<ISO time>` for polling). Each message has `mine`; `canSend` is false once the job is over |
 | POST | `/bookings/:id/messages` | customer or technician of the booking | Send `content` (1–1000 chars) while the booking is `SCHEDULED`, `ON_THE_WAY` or `IN_PROGRESS` |
 | PATCH | `/bookings/:id/start` | technician | Start a `SCHEDULED` or `ON_THE_WAY` job. Clears the live location |
 | POST | `/bookings/:id/extra-charges` | technician | Add a part or extra work while `IN_PROGRESS`: `item` (2–80), `amount` (Rp 1.000–10.000.000), `required`, optional `note` (max 200). One may wait at a time |
@@ -552,6 +556,9 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/subscriptions/me` | customer | `{ subscription }`: the active plan (or one waiting for payment) with plan, technician and visits, or null |
 | POST | `/subscriptions` | customer | Start a plan: `planId`, `units` [{ name, categoryId }], `address`, optional `latitude`/`longitude`, `firstVisitAt` (future). Returns the Midtrans page. 409 with an active plan |
 | POST | `/subscriptions/:id/refresh` | customer | Ask Midtrans about the plan payment and return the plan |
+| PATCH | `/subscriptions/visits/:visitId/reschedule` | customer | `{ scheduledAt }`: move a visit, or ask the technician to (rules under Maintenance plans). Returns `{ subscription }` |
+| GET | `/subscriptions/:id/messages` | the plan's customer or technician | Plan chat, same shape and polling as the booking chat; `canSend` while the plan is active with a technician |
+| POST | `/subscriptions/:id/messages` | the plan's customer or technician | Send `content` (1–1000 chars) |
 | GET | `/favorites` | customer | Saved technicians, newest first, with `completedWithYou` (finished jobs for this customer) |
 | PUT | `/favorites/:technicianId` | customer | Save an approved technician (saving twice is fine) |
 | DELETE | `/favorites/:technicianId` | customer | Remove a saved technician |
@@ -565,6 +572,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/technician/plan-visits/:id` | technician | Visit detail: customer, address, distance, units checklist, last visit's note |
 | PATCH | `/technician/plan-visits/:id/start` | technician | Start a scheduled visit (earlier visits must be finished) |
 | PATCH | `/technician/plan-visits/:id/complete` | technician | Finish it with an optional `note` (max 300) for the next visit |
+| PATCH | `/technician/plan-visits/:id/reschedule/accept` (or `/decline`) | technician | Answer the customer's new time: accept moves the visit, decline keeps it |
 | POST | `/technician/plans/:subscriptionId/take` | technician (4.7+) | Take an open plan; 409 if someone else was first |
 | GET | `/technician/documents` | technician | Own documents (ID card, certificate, selfie) with status and the admin's note |
 | PUT | `/technician/documents/:type` | technician | Upload or replace `ID_CARD`, `CERTIFICATE` or `SELFIE` (`url` from `/upload`). It goes back to review; a new certificate removes Certified until it is accepted |
@@ -699,13 +707,13 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | C11 | Saved addresses (add and edit on the map, make default, delete) | `customer/SavedAddressesScreen.kt` | `saved_addresses` |
 | C13 / T5 chat | Booking chat, shared by both roles | `chat/ChatScreen.kt` | `chat/{bookingId}?name=` |
 | C14 | Pay sheet and "Finish paying" card (on C9), Midtrans page in a Custom Tab, Success incl. check fee | `customer/PaymentScreens.kt` | `payment_success/{requestId}` |
-| C15 | Maintenance plans / My plan (active), Plan checkout, Subscribed | `customer/MaintenancePlanScreens.kt` | `maintenance_plans`, `plan_checkout/{planId}`, `plan_subscribed` |
+| C15 | Maintenance plans / My plan (active, with Reschedule and Chat on the next visit), Plan checkout, Subscribed | `customer/MaintenancePlanScreens.kt` | `maintenance_plans`, `plan_checkout/{planId}`, `plan_subscribed` |
 | C16 | Saved technicians | `customer/SavedTechniciansScreen.kt` | `saved_technicians` |
 | T1 | Technician home | `technician/TechnicianHomeScreen.kt` | `tech_home` |
 | T2 | Request detail | `technician/RequestDetailScreen.kt` | `tech_request_detail/{id}` |
 | T3 | All new requests | `technician/RequestListScreen.kt` | `tech_request_list` |
 | T4 | Jobs (Scheduled, In progress, Plans) | `technician/ActiveJobsScreen.kt` | `tech_jobs` |
-| T10 | Plans tab and Plan visit detail | `technician/PlanVisitScreens.kt` | `tech_plan_visit/{id}` |
+| T10 | Plans tab and Plan visit detail (chat with the customer, accept or decline a new time) | `technician/PlanVisitScreens.kt` | `tech_plan_visit/{id}` |
 | T5 | Job detail | `technician/JobDetailScreen.kt` | `tech_job_detail/{id}` |
 | T6 | Earnings | `technician/EarningsScreen.kt` | `tech_earnings` |
 | T7 | Profile, with "Grow your business" and "Your prices"; tap the avatar to change the photo, Work location "Update" opens the map picker | `technician/TechnicianProfileScreen.kt` | `tech_profile` |
@@ -814,7 +822,7 @@ Verified against the current code.
 
 **Not built yet**
 
-- Plan renewal, rescheduling or cancelling (a plan simply expires), and the "Reschedule" / "Chat" buttons on My plan.
+- Plan renewal or cancelling (a plan simply expires).
 - The admin's "Send password reset email" action (Figma AD7), and creating admins from the app (only the seeds create them).
 - Push notifications: the notification list and its bell dot refresh when a screen opens (they come from booking history, "seen" is kept on the phone), and other screens poll while open. Nothing arrives while the app is closed.
 

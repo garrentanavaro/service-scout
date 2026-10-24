@@ -153,12 +153,12 @@ Mau mengulang demo dari awal? Jalankan lagi `npm run seed:demo`. Hanya akun `@de
    - **Washing Machine**: ada permintaan biaya tambahan (kapasitor Rp 85.000) → **Approve** dan lihat total yang berubah.
    - **Refrigerator**: Andi mengusulkan jam baru → terima atau pertahankan jam awal.
    - **Water Heater**: job selesai → **Pay** → Midtrans Sandbox → kartu test `4811 1111 1111 1114`, expiry bebas di masa depan (misalnya `12/30`), CVV `123` → kembali ke aplikasi, status berubah jadi lunas → beri review.
-4. **Profile → Maintenance plan**: paket Family dengan kunjungan berikutnya.
+4. **Profile → Maintenance plan**: paket Family dengan kunjungan berikutnya. Ketuk **Reschedule** untuk minta jam baru (teknisi yang mengonfirmasi), dan **Chat** untuk mengobrol dengan teknisi paket.
 5. **Profile → Edit profile**: **Change photo** (pilih foto dari galeri) dan **Saved addresses**.
 
 **Teknisi (Budi)**
 1. **Home**: request baru dari Hendra → **Accept**.
-2. **Jobs → Plans**: kunjungan paket Rina → Start visit → Finish visit dengan catatan.
+2. **Jobs → Plans**: kunjungan paket Rina. Kalau Rina baru minta jam baru, ada kartu **New time requested** → **Accept** atau **Decline**. Ikon chat di kartu customer membuka chat paket. Lalu Start visit → Finish visit dengan catatan.
 3. **Earnings** dan **Profile** (Your prices, dokumen verifikasi, boost). Ketuk avatar untuk ganti foto, dan **Work location → Update** untuk memindah pin lokasi kerja di peta.
 
 **Admin**
