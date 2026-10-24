@@ -263,6 +263,7 @@ model CustomerSubscription {
   plan         SubscriptionPlan   @relation(fields: [planId], references: [id])
   technician   Technician?        @relation(fields: [technicianId], references: [id], onDelete: SetNull)
   visits       PlanVisit[]
+  messages     Message[]
 
   @@index([customerId])
   @@index([technicianId])
@@ -277,10 +278,12 @@ model PlanVisit {
   status         PlanVisitStatus      @default(SCHEDULED)
   payout         Float
   note           String?              // left by the technician for the next visit
+  proposedAt     DateTime?            // a new time the customer asked for, waiting for the technician's answer
   startedAt      DateTime?
   completedAt    DateTime?
 
   subscription   CustomerSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  events         PlanVisitEvent[]
 
   @@unique([subscriptionId, number])
 }
@@ -433,17 +436,34 @@ model JobPhoto {
   @@index([bookingId])
 }
 
+// A chat message on a booking (C13, T5) or on a maintenance plan (My plan, T10): exactly one of the two is set
 model Message {
-  id        String   @id @default(uuid())
-  bookingId String
-  senderId  String
-  content   String
-  createdAt DateTime @default(now())
+  id             String                @id @default(uuid())
+  bookingId      String?
+  subscriptionId String?
+  senderId       String
+  content        String
+  createdAt      DateTime              @default(now())
 
-  booking   Booking  @relation(fields: [bookingId], references: [id])
-  sender    User     @relation(fields: [senderId], references: [id])
+  booking        Booking?              @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  subscription   CustomerSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  sender         User                  @relation(fields: [senderId], references: [id])
 
   @@index([bookingId, createdAt])
+  @@index([subscriptionId, createdAt])
+}
+
+// What happened on a plan visit (a new time asked for and answered, started, finished), for notifications
+model PlanVisitEvent {
+  id        String    @id @default(uuid())
+  visitId   String
+  type      String    // RESCHEDULE_REQUESTED, RESCHEDULED, RESCHEDULE_ACCEPTED, RESCHEDULE_DECLINED, STARTED, COMPLETED
+  actorRole Role
+  createdAt DateTime  @default(now())
+
+  visit     PlanVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
 }
 
 model Review {

@@ -31,6 +31,8 @@ router.get('/plan-visits', SubscriptionController.technicianOverview);
 router.get('/plan-visits/:id', SubscriptionController.visitDetail);
 router.patch('/plan-visits/:id/start', SubscriptionController.startVisit);
 router.patch('/plan-visits/:id/complete', validate(visitCompleteSchema), SubscriptionController.completeVisit);
+// The customer asked for a new time: accept or decline
+router.patch('/plan-visits/:id/reschedule/:answer(accept|decline)', SubscriptionController.answerReschedule);
 router.post('/plans/:subscriptionId/take', SubscriptionController.take);
 
 export default router;

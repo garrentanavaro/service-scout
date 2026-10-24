@@ -12,7 +12,7 @@ import technicianDashboardRoutes from './routes/technicianDashboard.routes';
 import uploadRoutes from './routes/upload.routes';
 import adminRoutes from './routes/admin.routes';
 import favoriteRoutes from './routes/favorite.routes';
-import subscriptionRoutes, { planRoutes } from './routes/subscription.routes';
+import subscriptionRoutes, { planChatRoutes, planRoutes } from './routes/subscription.routes';
 import geoRoutes from './routes/geo.routes';
 import addressRoutes from './routes/address.routes';
 import { configRoutes, notificationRoutes } from './routes/meta.routes';
@@ -40,6 +40,7 @@ app.use('/payments', paymentRoutes);                 // Midtrans notifications (
 app.use('/favorites', favoriteRoutes);               // CUSTOMER saved technicians
 app.use('/addresses', addressRoutes);                // CUSTOMER saved addresses
 app.use('/plans', planRoutes);                       // Maintenance plans open for sign-up
+app.use('/subscriptions', planChatRoutes);           // Plan chat (customer and technician)
 app.use('/subscriptions', subscriptionRoutes);       // CUSTOMER maintenance plan
 app.use('/config', configRoutes);                   // Business rules the app shows (fee, check fee, limits)
 app.use('/notifications', notificationRoutes);       // What the other side did on your bookings

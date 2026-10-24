@@ -35,11 +35,16 @@ configRoutes.get('/', (_req, res) => {
   });
 });
 
-// What the other side did on your bookings, newest first (C10 / technician bell). Built from the
-// booking history, so nothing extra is stored; "unread" is tracked on the phone.
+// What the other side did on your bookings and plan visits, newest first (C10 / technician bell).
+// Built from their histories, so nothing extra is stored; "unread" is tracked on the phone.
 const FOR_CUSTOMER = ['ACCEPTED', 'DECLINED', 'TIME_PROPOSED', 'ON_THE_WAY', 'STARTED', 'EXTRA_REQUESTED', 'COMPLETED', 'CHECK_CLOSED', 'CANCELLED'];
 const FOR_TECHNICIAN = ['BOOKED', 'CANCELLED', 'PROPOSAL_ACCEPTED', 'PROPOSAL_REJECTED', 'EXTRA_APPROVED', 'EXTRA_DECLINED', 'PAID'];
+// Plan visits: the technician's answers and visits for the customer, new-time requests for the technician.
+// They reach the app as PLAN_<type> (PLAN_RESCHEDULE_REQUESTED, PLAN_STARTED...).
+const PLAN_FOR_CUSTOMER = ['RESCHEDULE_ACCEPTED', 'RESCHEDULE_DECLINED', 'STARTED', 'COMPLETED'];
+const PLAN_FOR_TECHNICIAN = ['RESCHEDULE_REQUESTED'];
 const WINDOW_DAYS = 60;
+const LIMIT = 50;
 
 export const notificationRoutes = Router();
 notificationRoutes.get('/', authMiddleware, roleMiddleware(['CUSTOMER', 'TECHNICIAN']), async (req, res, next) => {
@@ -47,16 +52,17 @@ notificationRoutes.get('/', authMiddleware, roleMiddleware(['CUSTOMER', 'TECHNIC
     const isCustomer = req.user.role === 'CUSTOMER';
     const tech = isCustomer ? null : await prisma.technician.findUnique({ where: { userId: req.user.id }, select: { id: true } });
     if (!isCustomer && !tech) return res.json([]);
+    const since = new Date(Date.now() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
     const events = await prisma.bookingEvent.findMany({
       where: {
         type: { in: isCustomer ? FOR_CUSTOMER : FOR_TECHNICIAN },
         // Only what someone else did (a customer's own cancel isn't news to them)
         actorRole: { not: isCustomer ? 'CUSTOMER' : 'TECHNICIAN' },
-        createdAt: { gt: new Date(Date.now() - WINDOW_DAYS * 24 * 60 * 60 * 1000) },
+        createdAt: { gt: since },
         booking: isCustomer ? { customerId: req.user.id } : { technicianId: tech!.id },
       },
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      take: LIMIT,
       include: {
         booking: {
           select: {
@@ -68,7 +74,30 @@ notificationRoutes.get('/', authMiddleware, roleMiddleware(['CUSTOMER', 'TECHNIC
         },
       },
     });
-    res.json(events.map(e => ({
+    const planEvents = await prisma.planVisitEvent.findMany({
+      where: {
+        type: { in: isCustomer ? PLAN_FOR_CUSTOMER : PLAN_FOR_TECHNICIAN },
+        actorRole: { not: isCustomer ? 'CUSTOMER' : 'TECHNICIAN' },
+        createdAt: { gt: since },
+        visit: { subscription: isCustomer ? { customerId: req.user.id } : { technicianId: tech!.id } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: LIMIT,
+      include: {
+        visit: {
+          select: {
+            id: true, number: true, subscriptionId: true,
+            subscription: {
+              select: {
+                visitsTotal: true, plan: { select: { name: true } }, customer: { select: { name: true } },
+                technician: { select: { user: { select: { name: true } } } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const bookingItems = events.map(e => ({
       id: e.id,
       type: e.type,
       actorRole: e.actorRole,
@@ -78,6 +107,24 @@ notificationRoutes.get('/', authMiddleware, roleMiddleware(['CUSTOMER', 'TECHNIC
       categoryName: e.booking.repairRequest.category.name,
       // The other person on the booking
       name: isCustomer ? e.booking.technician.user.name : e.booking.customer.name,
-    })));
+    }));
+    const planItems = planEvents.map(e => {
+      const sub = e.visit.subscription;
+      return {
+        id: e.id,
+        type: `PLAN_${e.type}`,
+        actorRole: e.actorRole,
+        createdAt: e.createdAt,
+        visitId: e.visit.id,
+        subscriptionId: e.visit.subscriptionId,
+        visitNumber: e.visit.number,
+        visitsTotal: sub.visitsTotal,
+        categoryName: sub.plan.name,
+        name: isCustomer ? sub.technician?.user.name ?? '' : sub.customer.name,
+      };
+    });
+    res.json([...bookingItems, ...planItems]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, LIMIT));
   } catch (e) { next(e); }
 });

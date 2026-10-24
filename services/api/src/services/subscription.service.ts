@@ -10,6 +10,8 @@ export const PLAN_MIN_RATING = 4.7;
 // A Snap page stays valid for 24 hours; reuse it a little less than that
 const REUSE_PAGE_MS = 20 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+// A visit can be moved to at least this far ahead, so the technician has time to plan
+export const RESCHEDULE_NOTICE_MS = DAY_MS;
 
 export interface PlanUnit { name: string; categoryId: string }
 
@@ -19,7 +21,6 @@ const subscriptionInclude = {
   visits: { orderBy: { number: 'asc' as const } },
 } satisfies Prisma.CustomerSubscriptionInclude;
 
-/** What the technician earns per visit: an equal share of the plan, without the platform's 5% fee, rounded to Rp 1.000. */
 /** What a technician earns per plan visit: the plan's price per visit minus the 12% commission, to the nearest Rp 1.000. */
 const payoutFor = (price: number, visits: number) => Math.round(price / visits * (1 - COMMISSION_RATE) / 1000) * 1000;
 
@@ -214,6 +215,48 @@ export class SubscriptionService {
     return tech;
   }
 
+  /**
+   * The customer moves an upcoming visit (My plan "Reschedule"). The new time must be at least a day
+   * ahead, inside the plan, and between the visits before and after it. With no technician yet it
+   * moves straight away; otherwise it waits for the technician's answer (a new request replaces the old).
+   */
+  static async reschedule(customerId: string, visitId: string, when: string) {
+    const visit = await prisma.planVisit.findUnique({ where: { id: visitId }, include: { subscription: { include: { visits: true } } } });
+    if (!visit || visit.subscription.customerId !== customerId) throw { code: 'NOT_FOUND', message: 'Visit not found' };
+    const sub = visit.subscription;
+    if (sub.status !== 'ACTIVE') throw { code: 'BAD_REQUEST', message: 'This plan is no longer active' };
+    if (visit.status !== 'SCHEDULED') throw { code: 'BAD_REQUEST', message: 'This visit already started' };
+    const at = new Date(when);
+    if (at.getTime() < Date.now() + RESCHEDULE_NOTICE_MS) throw { code: 'BAD_REQUEST', message: 'Pick a time at least a day from now' };
+    if (sub.endsAt && at > sub.endsAt) throw { code: 'BAD_REQUEST', message: 'Pick a time before your plan ends' };
+    const before = sub.visits.find(v => v.number === visit.number - 1);
+    const after = sub.visits.find(v => v.number === visit.number + 1);
+    if ((before && at <= before.scheduledAt) || (after && at >= after.scheduledAt)) {
+      throw { code: 'BAD_REQUEST', message: 'Pick a time between the visits before and after this one' };
+    }
+    if (!sub.technicianId) {
+      await prisma.planVisit.update({ where: { id: visitId }, data: { scheduledAt: at, proposedAt: null, events: { create: { type: 'RESCHEDULED', actorRole: 'CUSTOMER' } } } });
+    } else {
+      await prisma.planVisit.update({ where: { id: visitId }, data: { proposedAt: at, events: { create: { type: 'RESCHEDULE_REQUESTED', actorRole: 'CUSTOMER' } } } });
+    }
+    return this.mine(customerId);
+  }
+
+  /** The technician accepts or declines the customer's new time for a visit. */
+  static async answerReschedule(userId: string, visitId: string, accept: boolean) {
+    const visit = await this.ownVisit(userId, visitId);
+    if (!visit.proposedAt) throw { code: 'BAD_REQUEST', message: 'No new time to answer' };
+    await prisma.planVisit.update({
+      where: { id: visitId },
+      data: {
+        ...(accept && { scheduledAt: visit.proposedAt }),
+        proposedAt: null,
+        events: { create: { type: accept ? 'RESCHEDULE_ACCEPTED' : 'RESCHEDULE_DECLINED', actorRole: 'TECHNICIAN' } },
+      },
+    });
+    return this.visitDetail(userId, visitId);
+  }
+
   /** T10 Plans tab: own upcoming visits, and plans still looking for a technician (only if rated high enough). */
   static async technicianOverview(userId: string) {
     await this.expireOld();
@@ -258,6 +301,7 @@ export class SubscriptionService {
       number: v.number,
       visitsTotal: v.subscription.visitsTotal,
       scheduledAt: v.scheduledAt,
+      proposedAt: v.proposedAt,
       completedAt: v.completedAt,
       status: v.status,
       payout: v.payout,
@@ -276,7 +320,7 @@ export class SubscriptionService {
         subscription: {
           include: {
             plan: true,
-            customer: { select: { id: true, name: true, phone: true } },
+            customer: { select: { id: true, name: true, phone: true, avatarUrl: true } },
             visits: { where: { status: 'COMPLETED' }, orderBy: { number: 'desc' }, take: 1 },
           },
         },
@@ -290,6 +334,7 @@ export class SubscriptionService {
       ? haversineDistance(tech.latitude, tech.longitude, s.latitude, s.longitude) : null;
     return {
       ...this.visitRow(visit),
+      subscriptionId: s.id,
       note: visit.note,
       customer: s.customer,
       address: s.address,
@@ -321,14 +366,15 @@ export class SubscriptionService {
     if (visit.status !== 'SCHEDULED') throw { code: 'BAD_REQUEST', message: 'This visit already started' };
     const earlier = await prisma.planVisit.count({ where: { subscriptionId: visit.subscriptionId, number: { lt: visit.number }, status: { not: 'COMPLETED' } } });
     if (earlier > 0) throw { code: 'BAD_REQUEST', message: 'Finish the earlier visit first' };
-    await prisma.planVisit.update({ where: { id: visitId }, data: { status: 'IN_PROGRESS', startedAt: new Date() } });
+    // Starting settles any new time still waiting for an answer
+    await prisma.planVisit.update({ where: { id: visitId }, data: { status: 'IN_PROGRESS', startedAt: new Date(), proposedAt: null, events: { create: { type: 'STARTED', actorRole: 'TECHNICIAN' } } } });
     return this.visitDetail(userId, visitId);
   }
 
   static async completeVisit(userId: string, visitId: string, note?: string | null) {
     const visit = await this.ownVisit(userId, visitId);
     if (visit.status !== 'IN_PROGRESS') throw { code: 'BAD_REQUEST', message: 'Start the visit first' };
-    await prisma.planVisit.update({ where: { id: visitId }, data: { status: 'COMPLETED', completedAt: new Date(), note: note?.trim() || null } });
+    await prisma.planVisit.update({ where: { id: visitId }, data: { status: 'COMPLETED', completedAt: new Date(), note: note?.trim() || null, events: { create: { type: 'COMPLETED', actorRole: 'TECHNICIAN' } } } });
     return this.visitDetail(userId, visitId);
   }
 
@@ -340,7 +386,7 @@ export class SubscriptionService {
     return visit;
   }
 
-  /** Finished plan visits for the Earnings screen (already without the platform fee). */
+  /** Finished plan visits for the Earnings screen (their payout is already after the commission). */
   static async completedVisits(technicianId: string) {
     return prisma.planVisit.findMany({
       where: { status: 'COMPLETED', subscription: { technicianId } },

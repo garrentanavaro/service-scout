@@ -16,6 +16,18 @@ export class SubscriptionController {
     } catch (error) { next(error); }
   }
 
+  static async reschedule(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json({ subscription: await SubscriptionService.reschedule(req.user.id, req.params.visitId, req.body.scheduledAt) });
+    } catch (error) { next(error); }
+  }
+
+  static async answerReschedule(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await SubscriptionService.answerReschedule(req.user.id, req.params.id, req.params.answer === 'accept'));
+    } catch (error) { next(error); }
+  }
+
   static async subscribe(req: Request, res: Response, next: NextFunction) {
     try {
       res.json(await SubscriptionService.subscribe(req.user.id, req.body));

@@ -14,6 +14,10 @@ export const subscribeSchema = z.object({
   })
 });
 
+export const rescheduleSchema = z.object({
+  body: z.object({ scheduledAt: z.string().datetime() })
+});
+
 export const visitCompleteSchema = z.object({
   body: z.object({ note: z.string().trim().max(300).nullable().optional() })
 });
