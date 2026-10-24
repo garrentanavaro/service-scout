@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { AdminController } from '../controllers/admin.controller';
+import { PasswordResetService } from '../services/passwordReset.service';
 import { SubscriptionController } from '../controllers/subscription.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
@@ -25,6 +26,10 @@ router.get('/users', AdminController.getUsers);
 router.get('/users/:id', AdminController.getUser);
 router.patch('/users/:id/suspend', validate(suspendSchema), AdminController.suspendUser);
 router.patch('/users/:id/lift-suspension', AdminController.liftSuspension);
+// AD7: email the user a code to set a new password (same flow and limits as "Forgot password")
+router.post('/users/:id/send-password-reset', async (req, res, next) => {
+  try { res.json(await PasswordResetService.requestForUser(req.params.id)); } catch (e) { next(e); }
+});
 router.get('/platform', AdminController.getPlatform);
 router.patch('/documents/:id', validate(documentReviewSchema), AdminController.reviewDocument);
 router.get('/pricing', AdminController.getPricing);

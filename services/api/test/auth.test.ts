@@ -1,6 +1,7 @@
 import * as bcrypt from 'bcrypt';
-import { describe, expect, it } from 'vitest';
-import { api, createCustomer, PASSWORD, prisma } from './helpers';
+import { describe, expect, it, vi } from 'vitest';
+import { MailService } from '../src/services/mail.service';
+import { api, createAdmin, createCustomer, PASSWORD, prisma } from './helpers';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -133,5 +134,70 @@ describe('forgot password', () => {
     const { resetToken } = (await api().post('/auth/verify-reset-code').send({ email: user.email, code: '123456' })).body;
     const me = await api().get('/auth/me').set('Authorization', `Bearer ${resetToken}`);
     expect(me.status).toBe(401);
+  });
+});
+
+describe('reset codes by email', () => {
+  const withSmtp = async (run: () => Promise<void>) => {
+    process.env.SMTP_HOST = 'smtp.test.invalid';
+    try { await run(); } finally { delete process.env.SMTP_HOST; }
+  };
+
+  it('emails the code instead of logging it when email is set up', async () => {
+    const { user } = await createCustomer({ name: 'Rina Wijaya' });
+    const send = vi.spyOn(MailService, 'send').mockResolvedValue(true);
+    const log = vi.mocked(console.log);
+    log.mockClear();
+    try {
+      await withSmtp(async () => {
+        const res = await api().post('/auth/forgot-password').send({ email: user.email });
+        expect(res.body).toMatchObject({ byEmail: true, expiresInMinutes: 10 });
+        // The emailed code is the one that works
+        const mail = send.mock.calls[0][0];
+        expect(mail.to).toBe(user.email);
+        const code = mail.subject.slice(0, 6);
+        expect(mail.text).toContain(code);
+        expect(mail.html).toContain(code);
+        expect(log.mock.calls.flat().join(' ')).not.toContain(code);
+        expect((await api().post('/auth/verify-reset-code').send({ email: user.email, code })).status).toBe(200);
+      });
+    } finally {
+      send.mockRestore();
+    }
+  });
+
+  it('answers the same for an unknown email, with or without email set up', async () => {
+    const send = vi.spyOn(MailService, 'send').mockResolvedValue(true);
+    try {
+      await withSmtp(async () => {
+        const res = await api().post('/auth/forgot-password').send({ email: 'ghost2@test.servicescout.id' });
+        expect(res.body.byEmail).toBe(true);
+        expect(send).not.toHaveBeenCalled();
+      });
+      expect((await api().post('/auth/forgot-password').send({ email: 'ghost3@test.servicescout.id' })).body.byEmail).toBe(false);
+    } finally {
+      send.mockRestore();
+    }
+  });
+
+  it('keeps names out of the HTML as markup', () => {
+    const mail = MailService.passwordResetCode('a@b.c', '<b>Eve</b> Smith', '123456', 10);
+    expect(mail.html).toContain('&lt;b&gt;Eve&lt;/b&gt;');
+    expect(mail.html).not.toContain('<b>Eve</b>');
+  });
+
+  it("lets an admin send a code to a customer's email (AD7), within the same limits", async () => {
+    const admin = await createAdmin();
+    const { user, token } = await createCustomer();
+    const sendReset = (as: string, id: string) => api().post(`/admin/users/${id}/send-password-reset`).set('Authorization', as);
+
+    const res = await sendReset(admin.token, user.id);
+    expect(res.status).toBe(200);
+    expect(res.body.sentTo).toMatch(/•••••@test\.servicescout\.id$/);
+    expect(await prisma.passwordReset.count({ where: { userId: user.id } })).toBe(1);
+    expect((await sendReset(admin.token, user.id)).status).toBe(429);
+
+    expect((await sendReset(token, user.id)).status).toBe(403);
+    expect((await sendReset(admin.token, admin.user.id)).status).toBe(404);
   });
 });

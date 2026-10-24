@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import * as jwt from 'jsonwebtoken';
 import { randomInt } from 'crypto';
 import { hashPassword, comparePassword } from '../utils/password';
+import { MailService, mailMode } from './mail.service';
 const prisma = new PrismaClient();
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -21,9 +22,9 @@ const invalidCode = () => ({ code: 'BAD_REQUEST', message: 'That code is wrong o
 
 export class PasswordResetService {
   /**
-   * Sends a 6-digit code. There's no email service yet, so for the demo the code is printed in the
-   * server log. The answer is the same whether or not the email exists, so it can't be used to
-   * find out who has an account.
+   * Emails a 6-digit code (see MailService for SMTP or Ethereal). Without any mail setup, as in local
+   * development, the code is printed in the server log instead. The answer is the same whether or
+   * not the email exists, so it can't be used to find out who has an account.
    */
   static async request(email: string) {
     const normalized = email.trim().toLowerCase();
@@ -39,9 +40,21 @@ export class PasswordResetService {
         prisma.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } }),
         prisma.passwordReset.create({ data: { userId: user.id, codeHash: await hashPassword(code), expiresAt: new Date(Date.now() + CODE_TTL_MS) } }),
       ]);
-      console.log(`[password reset] code for ${user.email}: ${code} (valid 10 minutes)`);
+      const minutes = CODE_TTL_MS / 60000;
+      const emailed = await MailService.send(MailService.passwordResetCode(user.email, user.name, code, minutes));
+      // Never log codes when email is set up: logs are often kept and shared
+      if (mailMode() === 'none') console.log(`[password reset] code for ${user.email}: ${code} (valid ${minutes} minutes)`);
+      else if (!emailed) console.error(`[password reset] the code email to ${user.email} could not be sent`);
     }
-    return { sentTo: maskEmail(normalized), expiresInMinutes: CODE_TTL_MS / 60000, resendInSeconds: RESEND_AFTER_S };
+    // byEmail depends only on the server's setup, so it says nothing about the account
+    return { sentTo: maskEmail(normalized), expiresInMinutes: CODE_TTL_MS / 60000, resendInSeconds: RESEND_AFTER_S, byEmail: mailMode() !== 'none' };
+  }
+
+  /** AD7 "Send password reset email": the same code, started by an admin for a customer or technician. */
+  static async requestForUser(userId: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.role === 'ADMIN') throw { code: 'NOT_FOUND', message: 'User not found' };
+    return this.request(user.email);
   }
 
   /** Checks the code; a right code gives a short-lived token for setting the new password. */
