@@ -514,7 +514,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/auth/me` | logged in | Current user, including phone (the app uses this to pick the home screen) |
 | PATCH | `/auth/me` | logged in | Update `name` (min 2), `phone` (min 8, unique → 409) and `avatarUrl` (a `/uploads/...` path from `/upload`, or null to remove; outside URLs are refused). Email can't be changed |
 | PATCH | `/auth/password` | logged in | `currentPassword` + `newPassword` (min 6). Wrong current password → 400 |
-| POST | `/auth/forgot-password` | anyone | `email` → a 6-digit code (printed in the server log for now). Same answer whether or not the email exists: `{ sentTo (masked), expiresInMinutes, resendInSeconds }`. 429 within a minute of the last code |
+| POST | `/auth/forgot-password` | anyone | `email` → a 6-digit code by email (`MailService`); without email setup it's printed in the server log instead. Same answer whether or not the email exists: `{ sentTo (masked), expiresInMinutes, resendInSeconds, byEmail }` (`byEmail` depends only on the server's setup). 429 within a minute of the last code |
 | POST | `/auth/verify-reset-code` | anyone | `email` + `code` → `{ resetToken }` (15 minutes). Wrong code → 400; after 5 wrong tries the code stops working |
 | POST | `/auth/reset-password` | anyone | `resetToken` + `newPassword` (min 6). Works once; the token can't be used to log in |
 | GET | `/geo/search` | logged in | `q` (3+ characters), optional `lat`/`lng` to prefer nearby places → `[{ name, area, latitude, longitude }]` (Nominatim, Indonesia only) |
@@ -601,6 +601,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/admin/users/:id` | admin | One user plus stats (customers: total spent, reviews written) and the latest 3 bookings |
 | PATCH | `/admin/users/:id/suspend` | admin | `durationMinutes` (1 minute to 5 years) or `indefinite: true`, optional `reason`. A suspended technician goes offline. Admins can't be suspended |
 | PATCH | `/admin/users/:id/lift-suspension` | admin | End a suspension early |
+| POST | `/admin/users/:id/send-password-reset` | admin | Email a customer or technician a reset code (the same flow and 1-minute limit as Forgot password; 404 for admins) |
 
 Mind the two prefixes: `/technicians/...` (plural) is the public, customer-facing profile; `/technician/...` (singular) is the logged-in technician's own dashboard.
 
@@ -616,6 +617,8 @@ Mind the two prefixes: `/technicians/...` (plural) is the public, customer-facin
 | `MIDTRANS_FINISH_URL` | `servicescout://payment/finish` | Optional. Where the Snap page sends the customer when done; the default deep link reopens the app (`MainActivity` is `singleTask` with a `servicescout://payment` intent filter) |
 | `NOMINATIM_USER_AGENT` | `ServiceScout/1.0 (...)` | Identifies the app to OpenStreetMap's Nominatim (required by its usage policy). `NOMINATIM_URL` points to another Nominatim server if needed |
 | `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL` | empty | Contacts on the app's Help screen (WhatsApp in international format, e.g. `6281234567890`). Empty hides that button |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | empty, 587, false | Mail server for reset codes (Gmail with an App Password, Brevo, Mailtrap...). Wins over Ethereal |
+| `MAIL_ETHEREAL` | empty | `true` sends to Ethereal, a test inbox that never delivers; each email's preview link is logged. Some networks block it (the dev laptop's does); Mailtrap's sandbox is the alternative. `npm run mail:test -- you@example.com` checks the setup |
 | `MIDTRANS_IS_PRODUCTION` | `false` | `true` switches to production URLs and real money (needs an approved merchant account) |
 
 ---
@@ -726,7 +729,7 @@ Screen IDs match the Figma frames in `docs/design/frames`.
 | AD4 | Bookings | `admin/AdminBookingsScreen.kt` | `admin_bookings` |
 | AD5 | Booking detail | `admin/AdminBookingDetailScreen.kt` | `admin_booking/{id}` |
 | AD6 | Categories | `admin/AdminCategoriesScreen.kt` | `admin_categories` |
-| AD7 | Users, user detail, suspend sheet | `admin/AdminUsersScreen.kt` | `admin_users`, `admin_user/{id}` |
+| AD7 | Users, user detail (Send password reset email), suspend sheet | `admin/AdminUsersScreen.kt` | `admin_users`, `admin_user/{id}` |
 | AD8 | More | `admin/AdminMoreScreen.kt` | `admin_more` |
 | AD9 | Pricing rules + edit sheets | `admin/AdminPricingScreen.kt` | `admin_pricing` |
 | AD10 | Subscription plans + add / edit sheet | `admin/AdminPlansScreen.kt` | `admin_plans` |
@@ -790,7 +793,7 @@ Plain HTTP is allowed only in debug builds (`src/debug/res/xml/network_security_
 - **To onboard a new technician end to end:** register as a technician, upload documents in Profile → Verification documents, then log in as the admin and approve them. Back as the technician, set the work location, pick categories, and go online.
 - On the emulator, set a GPS position first (Extended controls → Location, or `adb emu geo fix <lng> <lat>`).
 - **Paying in the sandbox:** Midtrans's test card `4811 1111 1111 1114` (any future expiry, CVV `123`) or the simulators on docs.midtrans.com.
-- **Forgot password:** the 6-digit code is printed in the API's terminal.
+- **Forgot password:** without email setup, the 6-digit code is printed in the API's terminal (the app then says so on the code step).
 - Apply new migrations with `npx prisma migrate deploy`. It only runs pending migrations and never resets the database (`migrate dev` may offer a reset if it detects drift).
 - Never delete the Docker volume `servicescout_pgdata` unless you want to lose all local data.
 
@@ -816,14 +819,14 @@ Verified against the current code.
 **Decisions the team still has to make**
 
 - **Prices are examples:** boosts (Rp 49.000 a week, Rp 149.000 a month, in `PROMOTION_PLANS`, not editable in the app) and plans (Home Rp 540.000/year, Family Rp 1.290.000/year, Business Rp 450.000/month, editable in AD10).
-- **Email:** reset codes are printed in the server log. Sending them needs an email service (for example SMTP with nodemailer).
+- **Email provider:** codes go out through any SMTP server in `.env`. For production pick a sending service and set up its domain (SPF/DKIM) so codes don't land in spam.
 - **Do documents gate approval?** Today an admin can approve a technician whose documents are still in review; only the Certified badge depends on a document.
 - **Is a boost worth buying?** It only breaks ties after rating in matching, which keeps matching fair but makes the effect small.
 
 **Not built yet**
 
 - Plan renewal or cancelling (a plan simply expires).
-- The admin's "Send password reset email" action (Figma AD7), and creating admins from the app (only the seeds create them).
+- Creating admins from the app (only the seeds create them).
 - Push notifications: the notification list and its bell dot refresh when a screen opens (they come from booking history, "seen" is kept on the phone), and other screens poll while open. Nothing arrives while the app is closed.
 
 **Behaviour to know**

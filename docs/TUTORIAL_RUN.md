@@ -73,6 +73,7 @@ Buka `.env` dan isi:
 | `MIDTRANS_IS_PRODUCTION` | `false` |
 | `NOMINATIM_USER_AGENT` | Biarkan |
 | `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL` | Opsional. Nomor WhatsApp (format `62812...`, tanpa +) dan email tim untuk layar Help. Kalau kosong, tombol kontaknya tidak muncul |
+| `SMTP_...` / `MAIL_ETHEREAL` | Opsional, untuk kirim kode reset password lewat email. Paling gampang untuk demo: daftar gratis di **Mailtrap**, buka Sandbox, lalu isi `SMTP_HOST=sandbox.smtp.mailtrap.io`, `SMTP_PORT=2525`, dan username/password dari Mailtrap. Email masuk ke inbox Mailtrap, tidak terkirim ke siapa pun. Cek dengan `npm run mail:test -- emailkamu@contoh.com`. Kalau kosong, kode dicetak di terminal API |
 
 > `.env` berisi rahasia dan sudah di-gitignore. Jangan pernah di-commit atau dikirim ke chat.
 
@@ -166,7 +167,8 @@ Mau mengulang demo dari awal? Jalankan lagi `npm run seed:demo`. Hanya akun `@de
 2. **Technicians → Pending → Fajar**: buka dokumen → Accept atau Ask to re-upload → Approve.
 3. **More**: Pricing rules (ubah persentase), Subscription plans, Users (customer yang di-suspend).
 
-**Lupa password:** di layar login ketuk **Forgot password?** → masukkan email akun demo → kode 6 digit muncul di terminal API (`[password reset] code for ...`).
+**Lupa password:** di layar login ketuk **Forgot password?** → masukkan email akun demo → kode 6 digit dikirim ke email (masuk inbox Mailtrap kalau pakai Mailtrap). Kalau email belum diatur, kodenya muncul di terminal API (`[password reset] code for ...`).
+**Admin kirim kode reset:** login admin → More → Users → pilih user → **Send password reset email**.
 
 ---
 
@@ -217,7 +219,7 @@ Setiap push ke GitHub juga menjalankan kedua tes ini otomatis (tab **Actions** d
 | Error Prisma setelah `git pull` (kolom/tabel tidak ada) | Ada migration baru | `npx prisma migrate deploy` lalu `npx prisma generate` |
 | Matches kosong | Teknisi offline atau belum punya lokasi | Login sebagai teknisi dan nyalakan tombol tengah (online). Teknisi demo sudah online |
 | Tombol bayar: "Payments are not set up" | Key Midtrans kosong | Isi key Sandbox di `.env`, restart API |
-| Kode reset password tidak datang | Belum ada layanan email | Kodenya ada di terminal API |
+| Kode reset password tidak datang | Email belum diatur, atau pengaturan SMTP salah | Tanpa email: kodenya ada di terminal API. Dengan email: jalankan `npm run mail:test -- emailkamu@contoh.com` dan baca pesan error-nya. Jaringan tertentu memblokir Ethereal, jadi pakai Mailtrap |
 | Peta abu-abu / alamat tidak muncul | Emulator tidak ada internet, atau server peta sedang sibuk | Cek internet emulator, tunggu sebentar lalu geser peta lagi |
 | Gradle sync gagal | JDK salah | Android Studio → Settings → Build Tools → Gradle → Gradle JDK: pilih JDK 17 bawaan Android Studio |
 | Emulator lambat / "System UI isn't responding" | Laptop kekurangan RAM/CPU | Pilih **Wait**, tutup aplikasi lain, atau di Device Manager kurangi RAM emulator dan matikan animasi boot |
