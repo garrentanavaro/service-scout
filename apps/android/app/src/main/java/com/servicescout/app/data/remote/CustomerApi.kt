@@ -73,10 +73,17 @@ data class AppNotification(
     val type: String,
     val actorRole: String? = null,
     val createdAt: String,
-    val bookingId: String,
-    val requestId: String,
+    /** Booking updates; null for plan visits. */
+    val bookingId: String? = null,
+    val requestId: String? = null,
+    /** The category, or the plan's name for PLAN_ updates. */
     val categoryName: String,
     val name: String,
+    /** Plan visit updates (types starting with PLAN_). */
+    val visitId: String? = null,
+    val subscriptionId: String? = null,
+    val visitNumber: Int? = null,
+    val visitsTotal: Int? = null,
 )
 
 interface NotificationApi {
@@ -97,6 +104,9 @@ interface PlanApi {
 
     @POST("subscriptions/{id}/refresh")
     suspend fun refresh(@Path("id") id: String): CustomerSubscription
+
+    @PATCH("subscriptions/visits/{id}/reschedule")
+    suspend fun reschedule(@Path("id") visitId: String, @Body body: RescheduleVisitRequest): MySubscription
 }
 
 interface ChatApi {
@@ -105,6 +115,13 @@ interface ChatApi {
 
     @POST("bookings/{id}/messages")
     suspend fun sendMessage(@Path("id") bookingId: String, @Body body: SendMessageRequest): ChatMessage
+
+    /** The same chat on a maintenance plan (My plan, T10). */
+    @GET("subscriptions/{id}/messages")
+    suspend fun getPlanMessages(@Path("id") subscriptionId: String, @Query("after") after: String? = null): ChatThread
+
+    @POST("subscriptions/{id}/messages")
+    suspend fun sendPlanMessage(@Path("id") subscriptionId: String, @Body body: SendMessageRequest): ChatMessage
 }
 
 interface TechnicianApi {
@@ -169,6 +186,10 @@ interface TechnicianDashboardApi {
 
     @PATCH("technician/plan-visits/{id}/complete")
     suspend fun completePlanVisit(@Path("id") id: String, @Body body: CompleteVisitRequest): PlanVisitDetail
+
+    /** [answer] is "accept" or "decline". */
+    @PATCH("technician/plan-visits/{id}/reschedule/{answer}")
+    suspend fun answerReschedule(@Path("id") id: String, @Path("answer") answer: String): PlanVisitDetail
 
     @POST("technician/plans/{subscriptionId}/take")
     suspend fun takePlan(@Path("subscriptionId") subscriptionId: String): PlanVisitsOverview

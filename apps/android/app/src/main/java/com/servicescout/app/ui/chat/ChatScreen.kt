@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.data.repository.ChatTarget
 import com.servicescout.app.data.model.ChatMessage
 import com.servicescout.app.ui.components.CenteredState
 import com.servicescout.app.ui.components.EmptyState
@@ -76,15 +77,18 @@ fun ChatScreen(
     bookingId: String,
     otherName: String,
     onBack: () -> Unit,
+    /** True for a maintenance plan's chat ([bookingId] is then the plan's id). */
+    plan: Boolean = false,
 ) {
+    val target = ChatTarget(bookingId, plan)
     val viewModel: ChatViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
 
-    LaunchedEffect(bookingId) {
-        viewModel.load(bookingId)
+    LaunchedEffect(target) {
+        viewModel.load(target)
         while (isActive) {
             delay(CHAT_POLL_MS)
-            viewModel.poll(bookingId)
+            viewModel.poll(target)
         }
     }
 
@@ -92,8 +96,9 @@ fun ChatScreen(
         otherName = otherName,
         state = state,
         onBack = onBack,
-        onRetry = { viewModel.load(bookingId) },
-        onSend = { text, clear -> viewModel.send(bookingId, text, clear) },
+        onRetry = { viewModel.load(target) },
+        onSend = { text, clear -> viewModel.send(target, text, clear) },
+        plan = plan,
     )
 }
 
@@ -104,6 +109,7 @@ private fun ChatContent(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onSend: (String, () -> Unit) -> Unit,
+    plan: Boolean = false,
 ) {
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -122,7 +128,7 @@ private fun ChatContent(
                     EmptyState(
                         Icons.Outlined.ChatBubbleOutline,
                         stringResource(R.string.chat_empty_title),
-                        stringResource(R.string.chat_empty_body),
+                        stringResource(if (plan) R.string.chat_empty_body_plan else R.string.chat_empty_body),
                     )
                 }
                 else -> LazyColumn(

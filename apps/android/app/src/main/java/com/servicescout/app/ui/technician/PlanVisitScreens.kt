@@ -52,6 +52,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.servicescout.app.R
+import com.servicescout.app.ui.components.ButtonKind
+import com.servicescout.app.ui.customer.firstName
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import com.servicescout.app.data.model.OpenPlan
 import com.servicescout.app.data.model.PlanVisitRow
 import com.servicescout.app.data.model.PlanVisitsOverview
@@ -221,7 +224,7 @@ private fun OpenPlanCard(plan: OpenPlan, taking: Boolean, enabled: Boolean, onTa
 
 /** T10 Plan visit / Detail: when, what it pays, the customer, a checklist per unit, the last visit's note. */
 @Composable
-fun PlanVisitDetailScreen(visitId: String, onBack: () -> Unit) {
+fun PlanVisitDetailScreen(visitId: String, onBack: () -> Unit, onChat: (subscriptionId: String, customerName: String) -> Unit = { _, _ -> }) {
     val viewModel: PlanVisitDetailViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -264,7 +267,7 @@ fun PlanVisitDetailScreen(visitId: String, onBack: () -> Unit) {
                     }
                     FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            AvatarSphere(visit.customer.name, size = 48.dp)
+                            AvatarSphere(visit.customer.name, size = 48.dp, photoUrl = visit.customer.avatarUrl)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(visit.customer.name, style = AppType.RowTitle, color = AppColors.InkPrimary)
@@ -274,8 +277,23 @@ fun PlanVisitDetailScreen(visitId: String, onBack: () -> Unit) {
                                     color = AppColors.InkSecondary,
                                 )
                             }
+                            if (visit.subscriptionId.isNotEmpty()) {
+                                CircleIconButton(Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.cd_chat_with, visit.customer.name), { onChat(visit.subscriptionId, visit.customer.name) })
+                                Spacer(Modifier.width(8.dp))
+                            }
                             visit.customer.phone?.let { phone ->
                                 CircleIconButton(Icons.Outlined.Call, stringResource(R.string.cd_call_customer, visit.customer.name), { openDialer(context, phone) })
+                            }
+                        }
+                    }
+                    // The customer asked for a new time: accept or decline
+                    visit.proposedAt?.let { asked ->
+                        FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.reschedule_asked_title), horizontalAlignment = Alignment.Start) {
+                            Text(stringResource(R.string.reschedule_asked_body, firstName(visit.customer.name), Formatters.dateTime(asked)), style = AppType.Body, color = AppColors.InkPrimary)
+                            Spacer(Modifier.height(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                PillButton(stringResource(R.string.action_accept), { viewModel.answerReschedule(visit.id, true) { ok -> if (!ok) toastState.show(failedText) } }, kind = ButtonKind.Primary, size = ButtonSize.Small, enabled = !state.isActing)
+                                PillButton(stringResource(R.string.action_decline), { viewModel.answerReschedule(visit.id, false) { ok -> if (!ok) toastState.show(failedText) } }, kind = ButtonKind.Secondary, size = ButtonSize.Small, enabled = !state.isActing)
                             }
                         }
                     }

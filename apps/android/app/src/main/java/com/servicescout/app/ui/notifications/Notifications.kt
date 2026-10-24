@@ -227,6 +227,10 @@ private fun iconFor(type: String): Pair<ImageVector, Color> = when (type) {
     "EXTRA_REQUESTED" -> Icons.Outlined.AddCircleOutline to AppColors.AccentInk
     "COMPLETED", "CHECK_CLOSED" -> Icons.Outlined.TaskAlt to AppColors.Primary
     "PAID" -> Icons.Outlined.Payments to AppColors.Primary
+    "PLAN_RESCHEDULE_REQUESTED" -> Icons.Outlined.Schedule to AppColors.AccentInk
+    "PLAN_RESCHEDULE_ACCEPTED", "PLAN_COMPLETED" -> Icons.Outlined.TaskAlt to AppColors.Primary
+    "PLAN_RESCHEDULE_DECLINED" -> Icons.Outlined.Cancel to AppColors.Ember[0]
+    "PLAN_STARTED" -> Icons.Outlined.Build to AppColors.Primary
     "DECLINED", "CANCELLED", "EXTRA_DECLINED" -> Icons.Outlined.Cancel to AppColors.Ember[0]
     else -> Icons.Outlined.EventRepeat to AppColors.InkSecondary
 }
@@ -236,6 +240,19 @@ private fun iconFor(type: String): Pair<ImageVector, Color> = when (type) {
 private fun notificationText(n: AppNotification, forTechnician: Boolean): String {
     val who = firstName(n.name)
     val what = n.categoryName
+    // Plan visits: "visit 2 of 4" of the Family plan
+    if (n.type.startsWith("PLAN_")) {
+        val visit = n.visitNumber ?: 0
+        val total = n.visitsTotal ?: 0
+        return when (n.type) {
+            "PLAN_RESCHEDULE_REQUESTED" -> stringResource(R.string.notif_plan_reschedule_requested, who, visit, total, what)
+            "PLAN_RESCHEDULE_ACCEPTED" -> stringResource(R.string.notif_plan_reschedule_accepted, who, visit, total)
+            "PLAN_RESCHEDULE_DECLINED" -> stringResource(R.string.notif_plan_reschedule_declined, who, visit, total)
+            "PLAN_STARTED" -> stringResource(R.string.notif_plan_started, who, visit, total)
+            "PLAN_COMPLETED" -> stringResource(R.string.notif_plan_completed, visit, total, what)
+            else -> stringResource(R.string.notif_plan_generic, what)
+        }
+    }
     if (forTechnician) {
         return when (n.type) {
             "BOOKED" -> stringResource(R.string.notif_t_booked, who, what)

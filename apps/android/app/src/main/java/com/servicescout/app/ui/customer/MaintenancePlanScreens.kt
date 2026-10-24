@@ -61,6 +61,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.servicescout.app.R
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.servicescout.app.ui.components.ToastTone
+import com.servicescout.app.data.model.PlanVisit
 import com.servicescout.app.data.model.CustomerSubscription
 import com.servicescout.app.data.model.MaintenancePlan
 import com.servicescout.app.data.model.PlanUnit
@@ -127,10 +130,13 @@ private fun WatchPlanPayment(viewModel: MaintenancePlanViewModel, waitingId: Str
 
 /** C15: My plan when one is active, otherwise the plans to choose from (with a payment still open on top). */
 @Composable
-fun MaintenancePlansScreen(onBack: () -> Unit, onCheckout: (String) -> Unit) {
+fun MaintenancePlansScreen(onBack: () -> Unit, onCheckout: (String) -> Unit, onChat: (subscriptionId: String, technicianName: String) -> Unit = { _, _ -> }) {
     val viewModel: MaintenancePlanViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    val toastState = rememberToastState()
+    val sentText = stringResource(R.string.reschedule_sent)
+    val movedText = stringResource(R.string.reschedule_moved)
     WatchPlanPayment(viewModel, state.waitingPayment?.id)
 
     Box(Modifier.fillMaxSize().canvasBackground()) {
@@ -139,7 +145,25 @@ fun MaintenancePlansScreen(onBack: () -> Unit, onCheckout: (String) -> Unit) {
             when {
                 state.isLoading && state.plans.isEmpty() && state.mine == null -> LoadingPattern(Modifier.padding(top = 8.dp))
                 state.error != null && state.plans.isEmpty() -> CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
-                state.isActive -> MyPlanContent(state.mine!!, state.categories, Modifier.weight(1f))
+                state.isActive -> {
+                    val sub = state.mine!!
+                    MyPlanContent(
+                        sub, state.categories, Modifier.weight(1f),
+                        onReschedule = { visit ->
+                            val start = Calendar.getInstance().apply { time = Formatters.parseIso(visit.proposedAt ?: visit.scheduledAt) ?: time }
+                            pickBookingDateTime(context, start) { picked ->
+                                viewModel.reschedule(visit.id, picked.toApiIso()) { error ->
+                                    when {
+                                        error != null -> toastState.show(error)
+                                        sub.technician != null -> toastState.show(sentText, ToastTone.Primary)
+                                        else -> toastState.show(movedText, ToastTone.Primary)
+                                    }
+                                }
+                            }
+                        },
+                        onChat = { sub.technician?.let { onChat(sub.id, it.name) } },
+                    )
+                }
                 else -> PlansContent(
                     plans = state.plans,
                     waiting = state.waitingPayment,
@@ -150,6 +174,7 @@ fun MaintenancePlansScreen(onBack: () -> Unit, onCheckout: (String) -> Unit) {
                 )
             }
         }
+        ToastHost(toastState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp))
     }
 }
 
@@ -235,7 +260,13 @@ private fun PlanCard(plan: MaintenancePlan, selected: Boolean, onClick: () -> Un
 
 /** C15 My plan / Active: visits used, next visit with the technician, every visit, covered units, what was paid. */
 @Composable
-private fun MyPlanContent(sub: CustomerSubscription, categories: List<ServiceCategory>, modifier: Modifier = Modifier) {
+private fun MyPlanContent(
+    sub: CustomerSubscription,
+    categories: List<ServiceCategory>,
+    modifier: Modifier = Modifier,
+    onReschedule: (PlanVisit) -> Unit = {},
+    onChat: () -> Unit = {},
+) {
     val used = sub.visits.count { it.status == "COMPLETED" }
     val next = sub.visits.firstOrNull { it.status != "COMPLETED" }
     Column(
@@ -261,6 +292,24 @@ private fun MyPlanContent(sub: CustomerSubscription, categories: List<ServiceCat
                 Text(stringResource(R.string.plan_all_done), style = AppType.BodyMuted)
             } else {
                 TechnicianLine(sub, Formatters.dateTime(next.scheduledAt))
+                // A new time waiting for the technician's answer
+                next.proposedAt?.let { asked ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        stringResource(R.string.reschedule_waiting, Formatters.dateTime(asked), firstName(sub.technician?.name)),
+                        style = AppType.Label,
+                        color = AppColors.AccentInk,
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (next.status == "SCHEDULED") {
+                        PillButton(stringResource(R.string.reschedule), { onReschedule(next) }, kind = ButtonKind.Secondary, size = ButtonSize.Small)
+                    }
+                    if (sub.technician != null) {
+                        PillButton(stringResource(R.string.chat), onChat, kind = ButtonKind.Secondary, size = ButtonSize.Small)
+                    }
+                }
             }
         }
         FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.plan_visits), horizontalAlignment = Alignment.Start) {

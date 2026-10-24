@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.servicescout.app.data.model.ChatMessage
 import com.servicescout.app.data.repository.ChatRepository
+import com.servicescout.app.data.repository.ChatTarget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,11 +28,11 @@ class ChatViewModel @Inject constructor(
     private val _state = MutableStateFlow(ChatState())
     val state: StateFlow<ChatState> = _state
 
-    fun load(bookingId: String) {
+    fun load(target: ChatTarget) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, loadFailed = false)
             _state.value = try {
-                val thread = repository.getMessages(bookingId)
+                val thread = repository.getMessages(target)
                 _state.value.copy(messages = thread.messages, canSend = thread.canSend, isLoading = false)
             } catch (e: Exception) {
                 _state.value.copy(isLoading = false, loadFailed = true)
@@ -40,10 +41,10 @@ class ChatViewModel @Inject constructor(
     }
 
     /** One poll: fetches messages newer than the last one we have. A missed poll is fine, the next one catches up. */
-    fun poll(bookingId: String) {
+    fun poll(target: ChatTarget) {
         viewModelScope.launch {
             val after = _state.value.messages.lastOrNull()?.createdAt
-            val thread = runCatching { repository.getMessages(bookingId, after) }.getOrNull() ?: return@launch
+            val thread = runCatching { repository.getMessages(target, after) }.getOrNull() ?: return@launch
             val known = _state.value.messages.map { it.id }.toSet()
             val fresh = thread.messages.filter { it.id !in known }
             _state.value = _state.value.copy(messages = _state.value.messages + fresh, canSend = thread.canSend, loadFailed = false)
@@ -51,13 +52,13 @@ class ChatViewModel @Inject constructor(
     }
 
     /** Sends [text]; calls back true so the screen can clear the input. */
-    fun send(bookingId: String, text: String, onSent: () -> Unit) {
+    fun send(target: ChatTarget, text: String, onSent: () -> Unit) {
         val content = text.trim()
         if (content.isEmpty() || _state.value.isSending) return
         viewModelScope.launch {
             _state.value = _state.value.copy(isSending = true, sendFailed = false)
             try {
-                val message = repository.send(bookingId, content)
+                val message = repository.send(target, content)
                 val messages = _state.value.messages
                 _state.value = _state.value.copy(
                     messages = if (messages.any { it.id == message.id }) messages else messages + message,

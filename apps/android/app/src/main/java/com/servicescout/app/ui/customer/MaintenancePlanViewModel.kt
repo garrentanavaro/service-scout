@@ -69,6 +69,18 @@ class MaintenancePlanViewModel @Inject constructor(
     }
 
     /** Opens the Midtrans page for the plan; [onOpen] gets its address. */
+    /** Moves [visitId] to [scheduledAt] (or asks the technician to); [onResult] gets null, or the API's message. */
+    fun reschedule(visitId: String, scheduledAt: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                _state.value = _state.value.copy(mine = repository.reschedule(visitId, scheduledAt))
+                onResult(null)
+            } catch (e: Exception) {
+                onResult(userMessage(e))
+            }
+        }
+    }
+
     fun subscribe(planId: String, units: List<PlanUnit>, address: String, latitude: Double?, longitude: Double?, firstVisitAt: String, onOpen: (String) -> Unit) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isStarting = true, startFailed = false)

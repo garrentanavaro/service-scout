@@ -45,6 +45,10 @@ fun ServiceScoutNavGraph() {
     val openChat: (String, String) -> Unit = { bookingId, name ->
         navController.navigate("chat/$bookingId?name=${android.net.Uri.encode(name)}")
     }
+    // The same chat screen on a maintenance plan (My plan, T10)
+    val openPlanChat: (String, String) -> Unit = { subscriptionId, name ->
+        navController.navigate("chat/$subscriptionId?name=${android.net.Uri.encode(name)}&plan=true")
+    }
     // Admin bottom-nav tabs and the technician review screen (FAB "Review next", queue rows)
     val navigateAdminTab: (String) -> Unit = { route ->
         navController.navigate(route) {
@@ -160,6 +164,7 @@ fun ServiceScoutNavGraph() {
                 onNavigateTab = navigateCustomerTab,
                 onNewRequest = openNewRequest,
                 onOpenRequest = { id -> navController.navigate("repair_request_detail/$id") },
+                onOpenPlan = { navController.navigate(CustomerRoutes.PLANS) },
             )
         }
 
@@ -188,6 +193,7 @@ fun ServiceScoutNavGraph() {
             MaintenancePlansScreen(
                 onBack = { navController.popBackStack() },
                 onCheckout = { planId -> navController.navigate("${CustomerRoutes.PLAN_CHECKOUT}/$planId") },
+                onChat = openPlanChat,
             )
         }
 
@@ -264,15 +270,17 @@ fun ServiceScoutNavGraph() {
 
         // C13 / T5 chat, shared by both roles
         composable(
-            "chat/{bookingId}?name={name}",
+            "chat/{bookingId}?name={name}&plan={plan}",
             arguments = listOf(
                 navArgument("bookingId") { type = NavType.StringType },
                 navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                navArgument("plan") { type = NavType.BoolType; defaultValue = false },
             ),
         ) { backStackEntry ->
             ChatScreen(
                 bookingId = backStackEntry.arguments?.getString("bookingId") ?: "",
                 otherName = backStackEntry.arguments?.getString("name").orEmpty(),
+                plan = backStackEntry.arguments?.getBoolean("plan") ?: false,
                 onBack = { navController.popBackStack() },
             )
         }
@@ -386,16 +394,25 @@ fun ServiceScoutNavGraph() {
             PlanVisitDetailScreen(
                 visitId = backStackEntry.arguments?.getString("id") ?: "",
                 onBack = { navController.popBackStack() },
+                onChat = openPlanChat,
             )
         }
 
         composable("tech_notifications") {
             Column(Modifier.fillMaxSize().canvasBackground()) {
                 TopBar(stringResource(R.string.notifications_title), onBack = { navController.popBackStack() })
-                // A new request opens its detail (accept / decline); anything else opens the job
+                // A new request opens its detail (accept / decline), a plan visit its visit, anything else the job
                 NotificationsList(
                     forTechnician = true,
-                    onOpen = { n -> navController.navigate(if (n.type == "BOOKED") "tech_request_detail/${n.bookingId}" else "tech_job_detail/${n.bookingId}") },
+                    onOpen = { n ->
+                        navController.navigate(
+                            when {
+                                n.visitId != null -> "tech_plan_visit/${n.visitId}"
+                                n.type == "BOOKED" -> "tech_request_detail/${n.bookingId}"
+                                else -> "tech_job_detail/${n.bookingId}"
+                            },
+                        )
+                    },
                     modifier = Modifier.weight(1f),
                 )
             }

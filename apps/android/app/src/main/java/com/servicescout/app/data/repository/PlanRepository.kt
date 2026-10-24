@@ -1,5 +1,6 @@
 package com.servicescout.app.data.repository
 
+import com.servicescout.app.data.model.RescheduleVisitRequest
 import com.servicescout.app.data.model.CustomerSubscription
 import com.servicescout.app.data.model.MaintenancePlan
 import com.servicescout.app.data.model.PlanUnit
@@ -25,4 +26,7 @@ class PlanRepository @Inject constructor(
 
     /** Asks the server to check the Midtrans payment, then returns the plan. */
     suspend fun refresh(id: String): CustomerSubscription = api.refresh(id)
+
+    /** Moves a visit, or asks the plan's technician to; returns the plan as it is now. */
+    suspend fun reschedule(visitId: String, scheduledAt: String): CustomerSubscription? = api.reschedule(visitId, RescheduleVisitRequest(scheduledAt)).subscription
 }

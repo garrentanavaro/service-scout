@@ -85,6 +85,8 @@ class PlanVisitDetailViewModel @Inject constructor(
 
     fun complete(id: String, note: String?, onDone: (Boolean) -> Unit) = act(onDone) { repository.completePlanVisit(id, note) }
 
+    fun answerReschedule(id: String, accept: Boolean, onDone: (Boolean) -> Unit) = act(onDone) { repository.answerReschedule(id, accept) }
+
     private fun act(onDone: (Boolean) -> Unit, block: suspend () -> PlanVisitDetail) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isActing = true)

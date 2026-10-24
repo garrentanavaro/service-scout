@@ -59,18 +59,19 @@ import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
 
-/** C10 Notifications: push arrives in Phase 5; until then, an empty state that says what to expect. */
+/** C10 Notifications: updates on bookings and plan visits, newest first. */
 @Composable
 fun CustomerNotificationsScreen(
     onNavigateTab: (String) -> Unit,
     onNewRequest: () -> Unit,
     onOpenRequest: (String) -> Unit = {},
+    onOpenPlan: () -> Unit = {},
 ) {
     CustomerShell(CustomerRoutes.NOTIFICATIONS, onNavigateTab, onNewRequest) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TabTitle(stringResource(R.string.notifications_title))
-            // Booking updates from the technician (and admin), newest first; tap opens the request
-            NotificationsList(forTechnician = false, onOpen = { onOpenRequest(it.requestId) }, modifier = Modifier.weight(1f))
+            // Updates from the technician (and admin); tap opens the request, or My plan for a plan visit
+            NotificationsList(forTechnician = false, onOpen = { n -> n.requestId?.let(onOpenRequest) ?: onOpenPlan() }, modifier = Modifier.weight(1f))
         }
     }
 }

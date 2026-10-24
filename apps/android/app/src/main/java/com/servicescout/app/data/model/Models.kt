@@ -494,6 +494,8 @@ data class PlanVisit(
     val payout: Double = 0.0,
     val note: String? = null,
     val completedAt: String? = null,
+    /** A new time the customer asked for, waiting for the technician's answer. */
+    val proposedAt: String? = null,
 )
 
 @Serializable
@@ -526,6 +528,10 @@ data class CustomerSubscription(
 @Serializable
 data class MySubscription(val subscription: CustomerSubscription? = null)
 
+/** My plan "Reschedule": the new time for a visit, as UTC ISO-8601. */
+@Serializable
+data class RescheduleVisitRequest(val scheduledAt: String)
+
 @Serializable
 data class SubscribeRequest(
     val planId: String,
@@ -552,6 +558,7 @@ data class PlanVisitRow(
     val planName: String,
     val customerName: String,
     val units: Int,
+    val proposedAt: String? = null,
 )
 
 /** T10: a paid plan that still needs a technician; the first top-rated technician to take it gets it. */
@@ -579,7 +586,7 @@ data class PlanVisitsOverview(
 data class PlanVisitUnit(val name: String, val categoryId: String, val categoryName: String = "")
 
 @Serializable
-data class PlanVisitCustomer(val id: String, val name: String, val phone: String? = null)
+data class PlanVisitCustomer(val id: String, val name: String, val phone: String? = null, val avatarUrl: String? = null)
 
 @Serializable
 data class LastPlanVisit(val number: Int, val completedAt: String? = null, val note: String? = null)
@@ -603,6 +610,10 @@ data class PlanVisitDetail(
     val distanceKm: Double? = null,
     val unitList: List<PlanVisitUnit> = emptyList(),
     val lastVisit: LastPlanVisit? = null,
+    /** The plan, for its chat. */
+    val subscriptionId: String = "",
+    /** A new time the customer asked for; the technician accepts or declines. */
+    val proposedAt: String? = null,
 )
 
 @Serializable

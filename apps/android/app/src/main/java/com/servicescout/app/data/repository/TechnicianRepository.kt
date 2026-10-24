@@ -52,5 +52,6 @@ class TechnicianRepository @Inject constructor(
     suspend fun getPlanVisit(id: String): PlanVisitDetail = api.getPlanVisit(id)
     suspend fun startPlanVisit(id: String): PlanVisitDetail = api.startPlanVisit(id)
     suspend fun completePlanVisit(id: String, note: String?): PlanVisitDetail = api.completePlanVisit(id, CompleteVisitRequest(note))
+    suspend fun answerReschedule(id: String, accept: Boolean): PlanVisitDetail = api.answerReschedule(id, if (accept) "accept" else "decline")
     suspend fun takePlan(subscriptionId: String): PlanVisitsOverview = api.takePlan(subscriptionId)
 }

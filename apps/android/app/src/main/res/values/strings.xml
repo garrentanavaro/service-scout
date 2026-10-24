@@ -779,6 +779,7 @@
     <string name="chat_send">Send</string>
     <string name="chat_empty_title">Say hello</string>
     <string name="chat_empty_body">Messages stay with this booking. Share gate codes, parking tips or questions.</string>
+    <string name="chat_empty_body_plan">Messages stay with your plan. Agree on visit times or share what to check next.</string>
     <string name="chat_closed">This job is over, so the chat is read-only.</string>
     <string name="chat_send_failed">Couldn’t send. Tap send to try again.</string>
 
@@ -1146,4 +1147,17 @@
     <string name="notif_t_extra_declined">%1$s declined the extra charge</string>
     <string name="notif_t_paid">%1$s paid for the %2$s job</string>
     <string name="notif_generic">Update on your %1$s booking</string>
+    <string name="notif_plan_reschedule_requested">%1$s asked to move visit %2$d of %3$d (%4$s plan)</string>
+    <string name="notif_plan_reschedule_accepted">%1$s accepted your new time for visit %2$d of %3$d</string>
+    <string name="notif_plan_reschedule_declined">%1$s can\'t make your new time for visit %2$d of %3$d. It stays at the original time</string>
+    <string name="notif_plan_started">%1$s started visit %2$d of %3$d</string>
+    <string name="notif_plan_completed">Visit %1$d of %2$d of your %3$s plan is done</string>
+    <string name="notif_plan_generic">Update on your %1$s plan</string>
+    <string name="cd_chat_with">Chat with %1$s</string>
+    <string name="reschedule">Reschedule</string>
+    <string name="reschedule_sent">New time sent. Your technician will confirm it.</string>
+    <string name="reschedule_moved">Visit moved.</string>
+    <string name="reschedule_waiting">You asked for %1$s. Waiting for %2$s to confirm.</string>
+    <string name="reschedule_asked_title">New time requested</string>
+    <string name="reschedule_asked_body">%1$s asked to move this visit to %2$s.</string>
 </resources>
