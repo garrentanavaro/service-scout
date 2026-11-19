@@ -1,3 +1,4 @@
+import { WatchService } from './watch.service';
 import { PrismaClient, VerificationStatus } from '@prisma/client';
 import { bookingInclude } from './booking.service';
 import { isSuspended } from '../utils/suspension';
@@ -118,6 +119,7 @@ export class AdminService {
       data: { verificationStatus: status, ...(status !== 'APPROVED' && { isAvailable: false }) },
       include: technicianInclude,
     });
+    if (status === 'APPROVED') await WatchService.technicianAvailable(technicianId);
     return toAdminTechnician(updated, await PricingService.settings());
   }
 

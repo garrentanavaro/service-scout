@@ -25,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Schedule
@@ -68,6 +70,7 @@ import com.servicescout.app.ui.components.PreviewData
 import com.servicescout.app.ui.components.ProcessingScreen
 import com.servicescout.app.ui.components.TechnicianBadges
 import com.servicescout.app.ui.components.canvasBackground
+import com.servicescout.app.ui.notifications.rememberNotificationPermission
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
@@ -81,14 +84,21 @@ private const val PROCESSING_MIN_MS = 1_500L
 fun MatchingScreen(
     requestId: String,
     onBack: () -> Unit,
-    onTechnicianSelected: (TechnicianMatch) -> Unit
+    onTechnicianSelected: (TechnicianMatch) -> Unit,
+    /** Opened from a "technician is free" alert: that technician may be outside the normal radius. */
+    startWidened: Boolean = false,
 ) {
     val viewModel: MatchingViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val request by viewModel.request.collectAsState()
     var minElapsed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(requestId) { viewModel.loadMatches(requestId) }
+    val notifyMe by viewModel.notifyMe.collectAsState()
+    val askToNotify = rememberNotificationPermission { granted ->
+        if (granted) viewModel.watchRequest(requestId) else viewModel.notificationsBlocked()
+    }
+
+    LaunchedEffect(requestId) { viewModel.loadMatches(requestId, widen = startWidened) }
     LaunchedEffect(Unit) {
         delay(PROCESSING_MIN_MS)
         minElapsed = true
@@ -107,10 +117,12 @@ fun MatchingScreen(
                     onWiden = { viewModel.loadMatches(requestId, widen = true) },
                     onToggleFavorite = { viewModel.toggleFavorite(it.id) },
                     categoryName = request?.category?.name,
+                    notifyMe = notifyMe.takeIf { viewModel.canNotify },
+                    onNotifyMe = askToNotify,
                 )
                 is MatchingState.Error -> MatchesFrame(onBack) {
                     CenteredState(Modifier.weight(1f)) {
-                        ErrorState(onRetry = { viewModel.loadMatches(requestId) }, title = stringResource(R.string.matches_error_title))
+                        ErrorState(onRetry = { viewModel.loadMatches(requestId, widen = startWidened) }, title = stringResource(R.string.matches_error_title))
                     }
                 }
                 MatchingState.Loading -> Unit
@@ -154,6 +166,8 @@ private fun MatchesContent(
     initialFilters: MatchFilters = MatchFilters(),
     widened: Boolean = false,
     onWiden: () -> Unit = {},
+    notifyMe: NotifyMeState? = null,
+    onNotifyMe: () -> Unit = {},
 ) {
     var filters by remember { mutableStateOf(initialFilters) }
     var showFilters by remember { mutableStateOf(false) }
@@ -173,7 +187,7 @@ private fun MatchesContent(
         },
     ) {
         if (matches.isEmpty()) {
-            NoTechniciansNearby(categoryName, widened, onWiden, onRetry, Modifier.weight(1f))
+            NoTechniciansNearby(categoryName, widened, onWiden, onRetry, notifyMe, onNotifyMe, Modifier.weight(1f))
             return@MatchesFrame
         }
         Column(
@@ -238,7 +252,16 @@ private fun MatchesContent(
  * nothing more to try here, so only "Try again".
  */
 @Composable
-private fun NoTechniciansNearby(categoryName: String?, widened: Boolean, onWiden: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+private fun NoTechniciansNearby(
+    categoryName: String?,
+    widened: Boolean,
+    onWiden: () -> Unit,
+    onRetry: () -> Unit,
+    /** Null when this build can't send push. */
+    notifyMe: NotifyMeState?,
+    onNotifyMe: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val wideKm = RemoteConfig.current.widenRadiusKm
     val service = categoryName ?: stringResource(R.string.matches_empty_this_service)
     Column(
@@ -267,14 +290,41 @@ private fun NoTechniciansNearby(categoryName: String?, widened: Boolean, onWiden
             FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.matches_empty_tips_title), horizontalAlignment = Alignment.Start) {
                 TipRow(Icons.Outlined.OpenWith, stringResource(R.string.matches_tip_widen), stringResource(R.string.matches_tip_widen_body, wideKm))
                 TipRow(Icons.Outlined.Schedule, stringResource(R.string.matches_tip_later), stringResource(R.string.matches_tip_later_body))
+                if (notifyMe != null) {
+                    TipRow(Icons.Outlined.NotificationsNone, stringResource(R.string.matches_tip_notify), stringResource(R.string.matches_tip_notify_body))
+                }
             }
             Spacer(Modifier.height(16.dp))
             PillButton(stringResource(R.string.matches_widen, wideKm), onWiden, Modifier.fillMaxWidth())
         } else {
             PillButton(stringResource(R.string.action_try_again), onRetry, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
         }
+        if (notifyMe != null) {
+            Spacer(Modifier.height(8.dp))
+            NotifyMeAction(notifyMe, onNotifyMe)
+        }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** "Notify me when one is free", then what became of it. */
+@Composable
+private fun NotifyMeAction(state: NotifyMeState, onClick: () -> Unit) {
+    if (state == NotifyMeState.On) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.CheckCircle, null, tint = AppColors.Primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.matches_notify_on), style = AppType.RowTitle, color = AppColors.Primary)
+        }
+        return
+    }
+    PillButton(stringResource(R.string.matches_notify_me), onClick, Modifier.fillMaxWidth(), kind = ButtonKind.Text, enabled = state != NotifyMeState.Sending)
+    val problem = when (state) {
+        NotifyMeState.Failed -> R.string.matches_notify_failed
+        NotifyMeState.Blocked -> R.string.matches_notify_blocked
+        else -> null
+    }
+    problem?.let { Text(stringResource(it), style = AppType.BodyMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
 }
 
 @Composable

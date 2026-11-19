@@ -509,6 +509,9 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/health` | anyone | API and DB status |
 | GET | `/config` | anyone | Business rules the app shows: `commissionRate`, `checkCommissionRate`, `checkFee`, `maxTimeProposals`, `planMinRating`, plus `defaultLocation` (where the map starts without GPS) and `support` (Help screen contacts, null when not set). The app loads them on start (`RemoteConfig`) and keeps its own defaults only for when the API can't be reached |
 | GET | `/notifications` | customer or technician | The last 60 days of what the other side did on your bookings (`BookingEvent`) and plan visits (`PlanVisitEvent`), newest first, max 50: `{ type, actorRole, createdAt, bookingId, requestId, categoryName, name }`; plan updates have `PLAN_` types with `visitId`, `subscriptionId`, `visitNumber` and `visitsTotal` instead of the booking ids. Customers see the technician's and admin's actions, technicians the customer's (new requests, answers, payments, new visit times) |
+| POST | `/devices` | logged in | Registers this phone for push: `{ token }` (the Firebase token). A phone belongs to the last account that logged in on it |
+| DELETE | `/devices/:token` | the phone's owner | Stops push on this phone (logout) |
+| POST | `/repair-requests/:id/watch` | the request's customer | C4 "Notify me": one push when an approved, online technician who offers the service is within 25 km. Only while the request is `PENDING` |
 | POST | `/auth/register` | anyone | Create a CUSTOMER or TECHNICIAN account (technicians also get a `PENDING` profile) |
 | POST | `/auth/login` | anyone | Email or phone + password → token |
 | GET | `/auth/me` | logged in | Current user, including phone (the app uses this to pick the home screen) |
@@ -827,13 +830,13 @@ Verified against the current code.
 
 - Plan renewal or cancelling (a plan simply expires).
 - Creating admins from the app (only the seeds create them).
-- Push notifications: the notification list and its bell dot refresh when a screen opens (they come from booking history, "seen" is kept on the phone), and other screens poll while open. Nothing arrives while the app is closed.
+- Push notifications need the two Firebase files (see the README). Without them the app and API still run, and updates show in the notification list when a screen opens.
 
 **Behaviour to know**
 
 - **Start/complete have no time checks.** A technician can start a job days early (handy for demos).
 - **Live location only flows while the technician's Job screen (T5) is open.** There is no background location service; the customer's map shows how old the last position is.
-- **Chat and payment status poll** every 5 seconds while their screen is open (no WebSocket, no push).
+- **Chat and payment status poll** every 5 seconds while their screen is open (no WebSocket). Push only alerts the phone; the open screen still gets its data by polling.
 - **Midtrans can't reach a laptop.** The notification webhook needs a public URL (deploy, or a tunnel such as ngrok). Locally the app still gets the result: `/pay/refresh` asks Midtrans directly when the customer comes back and every 5 s while a payment page is open.
 - **Payment checks can arrive together** (resume check, 5 s poll, webhook). Bookings, boosts and plans are only marked paid while the row is still pending, so a payment is applied once.
 - **Address search uses Nominatim's public server**, one request per second for the whole API (with a cache). Many people searching at once would queue; a busy server answers 503 and the app asks to try again.

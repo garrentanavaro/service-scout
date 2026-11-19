@@ -145,6 +145,16 @@
     <string name="matches_tip_widen_body">Look up to %1$d km away</string>
     <string name="matches_tip_later">Try again later</string>
     <string name="matches_tip_later_body">More technicians come online during the day</string>
+    <string name="matches_tip_notify">Get notified</string>
+    <string name="matches_tip_notify_body">We\'ll tell you as soon as a technician is free</string>
+    <string name="matches_notify_me">Notify me when one is free</string>
+    <string name="matches_notify_on">We\'ll notify you when one is free</string>
+    <string name="matches_notify_failed">Couldn\'t turn that on. Please try again.</string>
+    <string name="matches_notify_blocked">Turn on notifications for ServiceScout in your phone\'s settings first.</string>
+    <string name="push_channel_updates">Booking updates</string>
+    <string name="push_channel_chat">Chat messages</string>
+    <string name="push_technician_available_title">A technician is free</string>
+    <string name="push_technician_available_body">%1$s can now take your %2$s request</string>
     <string name="matches_widen">Widen to %1$d km</string>
     <string name="matches_empty_widened_title">No technicians within %1$d km</string>
     <string name="matches_empty_widened_body">Everyone who fixes %1$s within %2$d km is offline or fully booked. Your request is saved, so you can try again later.</string>

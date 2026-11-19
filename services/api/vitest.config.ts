@@ -16,6 +16,8 @@ export default defineConfig({
       // Dummy key: Midtrans is mocked, the key only signs test notifications
       MIDTRANS_SERVER_KEY: 'test-server-key',
       MIDTRANS_IS_PRODUCTION: 'false',
+      // Never the real Firebase key: push tests use their own sender
+      FIREBASE_SERVICE_ACCOUNT: '',
     },
     globalSetup: './test/globalSetup.ts',
     setupFiles: ['./test/setup.ts'],

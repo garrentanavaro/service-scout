@@ -83,6 +83,7 @@ What goes in `.env`:
 - `DATABASE_URL`: already right for the Docker database.
 - `JWT_SECRET`: any long random string.
 - **Midtrans**: sandbox keys from the Midtrans dashboard (Settings → Access Keys). For the webhook, set `https://<your-public-api>/payments/midtrans/notification` as the Payment Notification URL; without a public URL, payments still complete because the app asks the server to check when you return.
+- **Push notifications** (optional): in a Firebase project, add an Android app with the package `com.servicescout.app`. Put its `google-services.json` in `apps/android/app/`, and a service account key (Project settings → Service accounts) at `services/api/firebase-service-account.json`. Both are git-ignored, and the server key must stay secret. Without them everything else still works.
 - `NOMINATIM_USER_AGENT`: identifies the app to OpenStreetMap's address search.
 - `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL` (optional): the team's contacts on the app's Help screen. Left empty, Help shows only the common questions.
 - **Email** (optional, for password reset codes): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` for a mail server, or `MAIL_ETHEREAL=true` for Ethereal's test inbox. For a demo, a free **Mailtrap** sandbox inbox works well (`sandbox.smtp.mailtrap.io`, port 2525, its username and password). Check the setup with `npm run mail:test -- you@example.com`.

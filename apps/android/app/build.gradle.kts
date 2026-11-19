@@ -8,6 +8,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// Push notifications need apps/android/app/google-services.json (never committed). Without it the app still
+// builds and runs, just without push, which is what CI does.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 /*
  * Machine-specific settings, read from apps/android/local.properties (never committed) or -P on the command line:
  *   servicescout.devApiUrl=http://192.168.1.20:4000/   debug builds on a phone on the same Wi-Fi (default: the emulator)
@@ -143,6 +147,9 @@ dependencies {
     
     // Play Services Location
     implementation("com.google.android.gms:play-services-location:21.2.0")
+
+    // Push notifications
+    implementation("com.google.firebase:firebase-messaging:24.0.3")
 
     // OpenStreetMap tiles for the live tracking map (free, no API key)
     implementation("org.osmdroid:osmdroid-android:6.1.20")

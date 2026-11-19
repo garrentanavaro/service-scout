@@ -4,6 +4,7 @@ import { technicianEarning } from './booking.service';
 import { PricingService } from './pricing.service';
 import { PromotionService } from './promotion.service';
 import { SubscriptionService } from './subscription.service';
+import { WatchService } from './watch.service';
 
 const prisma = new PrismaClient();
 
@@ -121,13 +122,14 @@ export class TechnicianService {
       }
     }
 
+    if (latitude !== undefined) await WatchService.technicianAvailable(tech.id);
     return this.getProfile(userId);
   }
 
   static async updateAvailability(userId: string, isAvailable: boolean) {
     const tech = await this.findOrCreateByUser(userId);
 
-    return prisma.technician.update({
+    const updated = await prisma.technician.update({
       where: { id: tech.id },
       data: { isAvailable },
       include: {
@@ -135,6 +137,8 @@ export class TechnicianService {
         services: { include: { category: true } }
       }
     });
+    if (isAvailable) await WatchService.technicianAvailable(tech.id);
+    return updated;
   }
 
   static async getBookings(userId: string) {

@@ -57,6 +57,7 @@ import com.servicescout.app.ui.components.SkeletonBlock
 import com.servicescout.app.ui.settings.AppearanceRow
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
+import com.servicescout.app.ui.notifications.notificationRoute
 import com.servicescout.app.ui.theme.AppType
 
 /** C10 Notifications: updates on bookings and plan visits, newest first. */
@@ -64,14 +65,13 @@ import com.servicescout.app.ui.theme.AppType
 fun CustomerNotificationsScreen(
     onNavigateTab: (String) -> Unit,
     onNewRequest: () -> Unit,
-    onOpenRequest: (String) -> Unit = {},
-    onOpenPlan: () -> Unit = {},
+    onOpenRoute: (String) -> Unit = {},
 ) {
     CustomerShell(CustomerRoutes.NOTIFICATIONS, onNavigateTab, onNewRequest) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TabTitle(stringResource(R.string.notifications_title))
             // Updates from the technician (and admin); tap opens the request, or My plan for a plan visit
-            NotificationsList(forTechnician = false, onOpen = { n -> n.requestId?.let(onOpenRequest) ?: onOpenPlan() }, modifier = Modifier.weight(1f))
+            NotificationsList(forTechnician = false, onOpen = { n -> onOpenRoute(notificationRoute(n, forTechnician = false)) }, modifier = Modifier.weight(1f))
         }
     }
 }

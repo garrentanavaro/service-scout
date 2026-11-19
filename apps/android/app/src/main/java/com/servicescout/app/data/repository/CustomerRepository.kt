@@ -29,6 +29,9 @@ class CustomerRepository @Inject constructor(
     suspend fun getMatches(requestId: String, radiusKm: Int? = null): List<TechnicianMatch> =
         repairRequestApi.getMatches(requestId, radiusKm)
 
+    /** True once the API has noted it. */
+    suspend fun watchRequest(requestId: String): Boolean = repairRequestApi.watchRequest(requestId).isSuccessful
+
     suspend fun cancelRequest(id: String): RepairRequest = repairRequestApi.cancelRequest(id)
 
     suspend fun createBooking(body: BookingRequest): Booking = bookingApi.createBooking(body)

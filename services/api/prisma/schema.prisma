@@ -77,6 +77,30 @@ model User {
   subscriptions     CustomerSubscription[]
   passwordResets    PasswordReset[]
   savedAddresses    SavedAddress[]
+  deviceTokens      DeviceToken[]
+}
+
+// A phone the user is logged in on (Firebase Cloud Messaging token), for push notifications
+model DeviceToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  platform  String   @default("android")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// C4 "Notify me when one is free": removed once the customer has been told
+model RequestWatch {
+  id        String        @id @default(uuid())
+  requestId String        @unique
+  createdAt DateTime      @default(now())
+
+  request   RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 }
 
 // A customer's saved places (Home, Office...) for new requests; one is the default start of the map picker
@@ -340,6 +364,7 @@ model RepairRequest {
   customer    User          @relation(fields: [customerId], references: [id])
   category    ServiceCategory @relation(fields: [categoryId], references: [id])
   bookings    Booking[]
+  watch       RequestWatch?
 }
 
 model Booking {
@@ -418,10 +443,12 @@ model BookingEvent {
   type      String
   actorRole Role?
   createdAt DateTime @default(now())
+  pushedAt  DateTime? // sent to phones (or too old to be news)
 
   booking   Booking  @relation(fields: [bookingId], references: [id])
 
   @@index([bookingId])
+  @@index([pushedAt])
 }
 
 model JobPhoto {
@@ -444,6 +471,7 @@ model Message {
   senderId       String
   content        String
   createdAt      DateTime              @default(now())
+  pushedAt       DateTime?             // sent to the other person's phones
 
   booking        Booking?              @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   subscription   CustomerSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
@@ -451,6 +479,7 @@ model Message {
 
   @@index([bookingId, createdAt])
   @@index([subscriptionId, createdAt])
+  @@index([pushedAt])
 }
 
 // What happened on a plan visit (a new time asked for and answered, started, finished), for notifications
@@ -460,10 +489,12 @@ model PlanVisitEvent {
   type      String    // RESCHEDULE_REQUESTED, RESCHEDULED, RESCHEDULE_ACCEPTED, RESCHEDULE_DECLINED, STARTED, COMPLETED
   actorRole Role
   createdAt DateTime  @default(now())
+  pushedAt  DateTime? // sent to phones (or too old to be news)
 
   visit     PlanVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
 
   @@index([visitId])
+  @@index([pushedAt])
 }
 
 model Review {

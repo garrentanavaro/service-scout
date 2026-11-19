@@ -5,6 +5,7 @@ import { roleMiddleware } from '../middleware/role.middleware';
 import { COMMISSION_RATE, CHECK_COMMISSION_RATE, CHECK_FEE, MAX_TIME_PROPOSALS } from '../services/booking.service';
 import { PLAN_MIN_RATING } from '../services/subscription.service';
 import { MATCH_RADIUS_KM, WIDEN_RADIUS_KM } from '../services/repairRequest.service';
+import { FOR_CUSTOMER, FOR_TECHNICIAN, PLAN_FOR_CUSTOMER, PLAN_FOR_TECHNICIAN } from '../services/notificationRules';
 
 const prisma = new PrismaClient();
 
@@ -37,12 +38,6 @@ configRoutes.get('/', (_req, res) => {
 
 // What the other side did on your bookings and plan visits, newest first (C10 / technician bell).
 // Built from their histories, so nothing extra is stored; "unread" is tracked on the phone.
-const FOR_CUSTOMER = ['ACCEPTED', 'DECLINED', 'TIME_PROPOSED', 'ON_THE_WAY', 'STARTED', 'EXTRA_REQUESTED', 'COMPLETED', 'CHECK_CLOSED', 'CANCELLED'];
-const FOR_TECHNICIAN = ['BOOKED', 'CANCELLED', 'PROPOSAL_ACCEPTED', 'PROPOSAL_REJECTED', 'EXTRA_APPROVED', 'EXTRA_DECLINED', 'PAID'];
-// Plan visits: the technician's answers and visits for the customer, new-time requests for the technician.
-// They reach the app as PLAN_<type> (PLAN_RESCHEDULE_REQUESTED, PLAN_STARTED...).
-const PLAN_FOR_CUSTOMER = ['RESCHEDULE_ACCEPTED', 'RESCHEDULE_DECLINED', 'STARTED', 'COMPLETED'];
-const PLAN_FOR_TECHNICIAN = ['RESCHEDULE_REQUESTED'];
 const WINDOW_DAYS = 60;
 const LIMIT = 50;
 

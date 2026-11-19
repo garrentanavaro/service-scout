@@ -15,6 +15,8 @@ import favoriteRoutes from './routes/favorite.routes';
 import subscriptionRoutes, { planChatRoutes, planRoutes } from './routes/subscription.routes';
 import geoRoutes from './routes/geo.routes';
 import addressRoutes from './routes/address.routes';
+import deviceRoutes from './routes/device.routes';
+import { PushService } from './services/push.service';
 import { configRoutes, notificationRoutes } from './routes/meta.routes';
 import paymentRoutes from './routes/payment.routes';
 import { errorHandler } from './middleware/error.middleware';
@@ -24,6 +26,12 @@ const prisma = new PrismaClient();
 
 app.use(cors());
 app.use(express.json());
+
+// Whatever a request changed (a booking update, a chat message) goes out to phones right after it
+app.use((req, res, next) => {
+  if (req.method !== 'GET') res.on('finish', () => { void PushService.flush(); });
+  next();
+});
 
 // Serve uploaded photos as static files
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
@@ -39,6 +47,7 @@ app.use('/upload', uploadRoutes);
 app.use('/payments', paymentRoutes);                 // Midtrans notifications (public, signed)
 app.use('/favorites', favoriteRoutes);               // CUSTOMER saved technicians
 app.use('/addresses', addressRoutes);                // CUSTOMER saved addresses
+app.use('/devices', deviceRoutes);                   // Phones that get push notifications
 app.use('/plans', planRoutes);                       // Maintenance plans open for sign-up
 app.use('/subscriptions', planChatRoutes);           // Plan chat (customer and technician)
 app.use('/subscriptions', subscriptionRoutes);       // CUSTOMER maintenance plan

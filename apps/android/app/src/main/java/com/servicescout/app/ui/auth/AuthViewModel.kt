@@ -10,10 +10,13 @@ import com.servicescout.app.data.remote.LoginRequest
 import com.servicescout.app.data.remote.RegisterRequest
 import com.servicescout.app.data.remote.UserDto
 import com.servicescout.app.data.repository.AuthRepository
+import com.servicescout.app.push.PushRegistrar
+import com.servicescout.app.push.PushRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import retrofit2.HttpException
@@ -64,10 +67,15 @@ fun parseApiFailure(e: Exception): ApiFailure {
 class AuthViewModel @Inject constructor(
     private val repository: AuthRepository,
     private val config: ConfigRepository,
+    private val push: PushRegistrar,
 ) : ViewModel() {
 
     // Fee, check fee and limits shown in prices come from the API; refreshed whenever auth screens open
-    init { viewModelScope.launch { config.refresh() } }
+    init {
+        viewModelScope.launch { config.refresh() }
+        // Already logged in: make sure the API still knows this phone
+        viewModelScope.launch { if (repository.authToken.first() != null) push.register() }
+    }
 
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
@@ -77,6 +85,7 @@ class AuthViewModel @Inject constructor(
             _uiState.value = AuthUiState.Loading
             try {
                 val response = repository.register(request)
+                viewModelScope.launch { push.register() }
                 _uiState.value = AuthUiState.Success(response.user)
             } catch (e: Exception) {
                 _uiState.value = AuthUiState.Error(parseApiError(e))
@@ -89,6 +98,7 @@ class AuthViewModel @Inject constructor(
             _uiState.value = AuthUiState.Loading
             try {
                 val response = repository.login(request)
+                viewModelScope.launch { push.register() }
                 _uiState.value = AuthUiState.Success(response.user)
             } catch (e: Exception) {
                 val failure = parseApiFailure(e)
@@ -110,6 +120,8 @@ class AuthViewModel @Inject constructor(
 
     fun logout(onComplete: () -> Unit) {
         viewModelScope.launch {
+            push.unregister()
+            PushRoute.clear()
             repository.logout()
             _uiState.value = AuthUiState.Idle
             onComplete()

@@ -29,6 +29,8 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.servicescout.app.push.PushRoute
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,6 +85,11 @@ fun ChatScreen(
     val target = ChatTarget(bookingId, plan)
     val viewModel: ChatViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
+
+    LifecycleResumeEffect(target.id) {
+        PushRoute.openChatId = target.id
+        onPauseOrDispose { PushRoute.openChatId = null }
+    }
 
     LaunchedEffect(target) {
         viewModel.load(target)

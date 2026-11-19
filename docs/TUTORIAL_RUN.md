@@ -190,6 +190,13 @@ npx prisma generate
 npm run seed:demo                 # opsional: segarkan data demo
 ```
 
+**Push notification (opsional):** butuh dua file dari Firebase, dan keduanya tidak ikut ke Git:
+
+- `apps/android/app/google-services.json`
+- `services/api/firebase-service-account.json` (kunci rahasia, jangan dibagikan)
+
+Saat API menyala, log-nya menulis `Push notifications are on`. Kalau file belum ada, tertulis `off` dan fitur lain tetap jalan.
+
 **Menjalankan tes** (sebelum push, atau setelah mengubah aturan bisnis):
 
 ```bash

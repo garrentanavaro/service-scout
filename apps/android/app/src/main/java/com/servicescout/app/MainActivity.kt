@@ -1,5 +1,6 @@
 package com.servicescout.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.servicescout.app.data.repository.AppearanceMode
 import com.servicescout.app.data.repository.AppearanceRepository
+import com.servicescout.app.push.PushRoute
 import com.servicescout.app.ui.navigation.ServiceScoutNavGraph
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.ServiceScoutTheme
@@ -34,9 +36,14 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject lateinit var appearance: AppearanceRepository
 
+    /** The last notification opened. Kept across rotation and process death, when Android hands back the same intent. */
+    private var openedPushId: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        openedPushId = savedInstanceState?.getString(PushRoute.EXTRA_PUSH_ID)
+        openPush(intent)
         // One small local read so the first frame already has the right palette (no light flash in dark mode)
         val savedMode = runBlocking { appearance.mode.first() }
         setContent {
@@ -71,5 +78,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openPush(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(PushRoute.EXTRA_PUSH_ID, openedPushId)
+    }
+
+    private fun openPush(intent: Intent?) {
+        val id = intent?.getStringExtra(PushRoute.EXTRA_PUSH_ID) ?: return
+        if (id == openedPushId) return
+        openedPushId = id
+        PushRoute.open(intent.getStringExtra(PushRoute.EXTRA_ROUTE))
     }
 }

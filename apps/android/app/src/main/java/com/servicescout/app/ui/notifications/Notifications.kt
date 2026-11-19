@@ -1,5 +1,6 @@
 package com.servicescout.app.ui.notifications
 
+import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -204,7 +206,7 @@ private fun NotificationsContent(
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(notificationText(n, forTechnician), style = AppType.RowTitle.copy(fontWeight = if (isNew) FontWeight.SemiBold else FontWeight.Normal), color = AppColors.InkPrimary, maxLines = 3)
+                        Text(notificationText(LocalContext.current.resources, n, forTechnician), style = AppType.RowTitle.copy(fontWeight = if (isNew) FontWeight.SemiBold else FontWeight.Normal), color = AppColors.InkPrimary, maxLines = 3)
                         Text(relativeAgo(n.createdAt), style = AppType.BodyMuted)
                     }
                     if (isNew) {
@@ -235,9 +237,8 @@ private fun iconFor(type: String): Pair<ImageVector, Color> = when (type) {
     else -> Icons.Outlined.EventRepeat to AppColors.InkSecondary
 }
 
-/** One line per update, from the reader's side: the technician's actions for a customer, the customer's for a technician. */
-@Composable
-private fun notificationText(n: AppNotification, forTechnician: Boolean): String {
+/** One line per update, from the reader's side: the technician's actions for a customer, the customer's for a technician. Also the text of a push. */
+fun notificationText(res: Resources, n: AppNotification, forTechnician: Boolean): String {
     val who = firstName(n.name)
     val what = n.categoryName
     // Plan visits: "visit 2 of 4" of the Family plan
@@ -245,37 +246,37 @@ private fun notificationText(n: AppNotification, forTechnician: Boolean): String
         val visit = n.visitNumber ?: 0
         val total = n.visitsTotal ?: 0
         return when (n.type) {
-            "PLAN_RESCHEDULE_REQUESTED" -> stringResource(R.string.notif_plan_reschedule_requested, who, visit, total, what)
-            "PLAN_RESCHEDULE_ACCEPTED" -> stringResource(R.string.notif_plan_reschedule_accepted, who, visit, total)
-            "PLAN_RESCHEDULE_DECLINED" -> stringResource(R.string.notif_plan_reschedule_declined, who, visit, total)
-            "PLAN_STARTED" -> stringResource(R.string.notif_plan_started, who, visit, total)
-            "PLAN_COMPLETED" -> stringResource(R.string.notif_plan_completed, visit, total, what)
-            else -> stringResource(R.string.notif_plan_generic, what)
+            "PLAN_RESCHEDULE_REQUESTED" -> res.getString(R.string.notif_plan_reschedule_requested, who, visit, total, what)
+            "PLAN_RESCHEDULE_ACCEPTED" -> res.getString(R.string.notif_plan_reschedule_accepted, who, visit, total)
+            "PLAN_RESCHEDULE_DECLINED" -> res.getString(R.string.notif_plan_reschedule_declined, who, visit, total)
+            "PLAN_STARTED" -> res.getString(R.string.notif_plan_started, who, visit, total)
+            "PLAN_COMPLETED" -> res.getString(R.string.notif_plan_completed, visit, total, what)
+            else -> res.getString(R.string.notif_plan_generic, what)
         }
     }
     if (forTechnician) {
         return when (n.type) {
-            "BOOKED" -> stringResource(R.string.notif_t_booked, who, what)
-            "CANCELLED" -> if (n.actorRole == "ADMIN") stringResource(R.string.notif_t_cancelled_admin, what) else stringResource(R.string.notif_t_cancelled, who, what)
-            "PROPOSAL_ACCEPTED" -> stringResource(R.string.notif_t_proposal_accepted, who)
-            "PROPOSAL_REJECTED" -> stringResource(R.string.notif_t_proposal_rejected, who)
-            "EXTRA_APPROVED" -> stringResource(R.string.notif_t_extra_approved, who)
-            "EXTRA_DECLINED" -> stringResource(R.string.notif_t_extra_declined, who)
-            "PAID" -> stringResource(R.string.notif_t_paid, who, what)
-            else -> stringResource(R.string.notif_generic, what)
+            "BOOKED" -> res.getString(R.string.notif_t_booked, who, what)
+            "CANCELLED" -> if (n.actorRole == "ADMIN") res.getString(R.string.notif_t_cancelled_admin, what) else res.getString(R.string.notif_t_cancelled, who, what)
+            "PROPOSAL_ACCEPTED" -> res.getString(R.string.notif_t_proposal_accepted, who)
+            "PROPOSAL_REJECTED" -> res.getString(R.string.notif_t_proposal_rejected, who)
+            "EXTRA_APPROVED" -> res.getString(R.string.notif_t_extra_approved, who)
+            "EXTRA_DECLINED" -> res.getString(R.string.notif_t_extra_declined, who)
+            "PAID" -> res.getString(R.string.notif_t_paid, who, what)
+            else -> res.getString(R.string.notif_generic, what)
         }
     }
     return when (n.type) {
-        "ACCEPTED" -> stringResource(R.string.notif_c_accepted, who, what)
-        "DECLINED" -> stringResource(R.string.notif_c_declined, who, what)
-        "TIME_PROPOSED" -> stringResource(R.string.notif_c_time_proposed, who, what)
-        "ON_THE_WAY" -> stringResource(R.string.notif_c_on_the_way, who)
-        "STARTED" -> stringResource(R.string.notif_c_started, who, what)
-        "EXTRA_REQUESTED" -> stringResource(R.string.notif_c_extra_requested, who)
-        "COMPLETED" -> stringResource(R.string.notif_c_completed, what)
-        "CHECK_CLOSED" -> stringResource(R.string.notif_c_check_closed, who)
-        "CANCELLED" -> stringResource(R.string.notif_c_cancelled_admin, what)
-        else -> stringResource(R.string.notif_generic, what)
+        "ACCEPTED" -> res.getString(R.string.notif_c_accepted, who, what)
+        "DECLINED" -> res.getString(R.string.notif_c_declined, who, what)
+        "TIME_PROPOSED" -> res.getString(R.string.notif_c_time_proposed, who, what)
+        "ON_THE_WAY" -> res.getString(R.string.notif_c_on_the_way, who)
+        "STARTED" -> res.getString(R.string.notif_c_started, who, what)
+        "EXTRA_REQUESTED" -> res.getString(R.string.notif_c_extra_requested, who)
+        "COMPLETED" -> res.getString(R.string.notif_c_completed, what)
+        "CHECK_CLOSED" -> res.getString(R.string.notif_c_check_closed, who)
+        "CANCELLED" -> res.getString(R.string.notif_c_cancelled_admin, what)
+        else -> res.getString(R.string.notif_generic, what)
     }
 }
 

@@ -25,6 +25,10 @@ interface RepairRequestApi {
 
     @PATCH("repair-requests/{id}/cancel")
     suspend fun cancelRequest(@Path("id") id: String): RepairRequest
+
+    /** C4 "Notify me": one push when a technician who can take this request comes online. */
+    @POST("repair-requests/{id}/watch")
+    suspend fun watchRequest(@Path("id") id: String): retrofit2.Response<Unit>
 }
 
 interface BookingApi {

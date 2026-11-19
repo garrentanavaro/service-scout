@@ -44,6 +44,7 @@ import com.servicescout.app.ui.components.StatusChip
 import com.servicescout.app.ui.components.bookingStatusOf
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.components.glossySphere
+import com.servicescout.app.ui.notifications.AskForNotifications
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
@@ -59,6 +60,8 @@ fun BookingConfirmationScreen(
 
     // This screen gets its own ViewModel, so fetch the booking that was just created
     LaunchedEffect(Unit) { viewModel.loadLatestBooking() }
+    // The technician's answer comes later, so this is when notifications clearly help
+    AskForNotifications()
 
     RequestSentContent(booking, onGoHome, onSeeRequests)
 }

@@ -65,3 +65,8 @@ setup_phase3_android.js
 setup_phase3_android.py
 setup_phase3_backend.js
 temp/
+
+# Firebase: the server key is a secret; each developer keeps their own copies
+firebase-service-account*.json
+*firebase-adminsdk*.json
+apps/android/app/google-services.json

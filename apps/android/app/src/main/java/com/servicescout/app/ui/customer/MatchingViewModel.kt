@@ -7,7 +7,9 @@ import com.servicescout.app.data.model.RepairRequest
 import com.servicescout.app.data.model.TechnicianMatch
 import com.servicescout.app.data.repository.CustomerRepository
 import com.servicescout.app.data.repository.RemoteConfig
+import com.servicescout.app.push.PushRegistrar
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -20,15 +22,43 @@ sealed class MatchingState {
     data class Error(val message: String) : MatchingState()
 }
 
+enum class NotifyMeState { Idle, Sending, On, Failed, Blocked }
+
 @HiltViewModel
 class MatchingViewModel @Inject constructor(
-    private val repository: CustomerRepository
+    private val repository: CustomerRepository,
+    private val push: PushRegistrar,
 ) : ViewModel() {
     private val _state = MutableStateFlow<MatchingState>(MatchingState.Loading)
     val state: StateFlow<MatchingState> = _state
 
     private val _request = MutableStateFlow<RepairRequest?>(null)
     val request: StateFlow<RepairRequest?> = _request
+
+    private val _notifyMe = MutableStateFlow(NotifyMeState.Idle)
+    val notifyMe: StateFlow<NotifyMeState> = _notifyMe
+
+    /** Push can't work in a build without Firebase, so C4 doesn't offer it there. */
+    val canNotify: Boolean get() = push.available
+
+    fun watchRequest(requestId: String) {
+        if (_notifyMe.value == NotifyMeState.Sending || _notifyMe.value == NotifyMeState.On) return
+        viewModelScope.launch {
+            _notifyMe.value = NotifyMeState.Sending
+            val saved = try {
+                repository.watchRequest(requestId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            _notifyMe.value = if (saved) NotifyMeState.On else NotifyMeState.Failed
+        }
+    }
+
+    fun notificationsBlocked() {
+        _notifyMe.value = NotifyMeState.Blocked
+    }
 
     fun loadMatches(requestId: String, widen: Boolean = false) {
         viewModelScope.launch {

@@ -10,6 +10,10 @@ import com.servicescout.app.ui.help.HelpScreen
 import com.servicescout.app.ui.components.TopBar
 import com.servicescout.app.ui.components.canvasBackground
 import com.servicescout.app.ui.notifications.NotificationsList
+import com.servicescout.app.ui.notifications.notificationRoute
+import com.servicescout.app.push.PushRoute
+import androidx.compose.runtime.LaunchedEffect
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -67,6 +71,19 @@ fun ServiceScoutNavGraph() {
         }
     }
     val logoutToLogin: (AuthViewModel) -> Unit = { vm -> vm.logout { navController.navigate("login") { popUpTo(0) } } }
+
+    // A tapped notification opens its screen on top of home, once the user is past splash and login
+    val pushRoute by PushRoute.pending.collectAsState()
+    val currentEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = currentEntry?.destination?.route
+    LaunchedEffect(pushRoute, currentRoute) {
+        val target = pushRoute ?: return@LaunchedEffect
+        val beforeHome = currentRoute == null || currentRoute in listOf("splash", "onboarding", "login", "register") ||
+            currentRoute.startsWith("forgot_password")
+        if (beforeHome) return@LaunchedEffect
+        PushRoute.clear()
+        navController.navigate(target) { launchSingleTop = true }
+    }
 
     NavHost(
         navController = navController,
@@ -163,8 +180,7 @@ fun ServiceScoutNavGraph() {
             CustomerNotificationsScreen(
                 onNavigateTab = navigateCustomerTab,
                 onNewRequest = openNewRequest,
-                onOpenRequest = { id -> navController.navigate("repair_request_detail/$id") },
-                onOpenPlan = { navController.navigate(CustomerRoutes.PLANS) },
+                onOpenRoute = { route -> navController.navigate(route) },
             )
         }
 
@@ -285,10 +301,17 @@ fun ServiceScoutNavGraph() {
             )
         }
 
-        composable("matching/{requestId}", arguments = listOf(navArgument("requestId") { type = NavType.StringType })) { backStackEntry ->
+        composable(
+            "matching/{requestId}?widen={widen}",
+            arguments = listOf(
+                navArgument("requestId") { type = NavType.StringType },
+                navArgument("widen") { type = NavType.BoolType; defaultValue = false },
+            ),
+        ) { backStackEntry ->
             val requestId = backStackEntry.arguments?.getString("requestId") ?: ""
             MatchingScreen(
                 requestId = requestId,
+                startWidened = backStackEntry.arguments?.getBoolean("widen") ?: false,
                 onBack = { navController.popBackStack() },
                 onTechnicianSelected = { match ->
                     val matchJson = java.net.URLEncoder.encode(json.encodeToString(TechnicianMatch.serializer(), match), "UTF-8")
@@ -404,15 +427,7 @@ fun ServiceScoutNavGraph() {
                 // A new request opens its detail (accept / decline), a plan visit its visit, anything else the job
                 NotificationsList(
                     forTechnician = true,
-                    onOpen = { n ->
-                        navController.navigate(
-                            when {
-                                n.visitId != null -> "tech_plan_visit/${n.visitId}"
-                                n.type == "BOOKED" -> "tech_request_detail/${n.bookingId}"
-                                else -> "tech_job_detail/${n.bookingId}"
-                            },
-                        )
-                    },
+                    onOpen = { n -> navController.navigate(notificationRoute(n, forTechnician = true)) },
                     modifier = Modifier.weight(1f),
                 )
             }

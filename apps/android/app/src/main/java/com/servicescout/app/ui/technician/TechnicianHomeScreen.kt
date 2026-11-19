@@ -72,6 +72,7 @@ import com.servicescout.app.ui.components.PreviewData
 import com.servicescout.app.ui.components.StackedCards
 import com.servicescout.app.ui.components.StatusChip
 import com.servicescout.app.ui.components.rememberToastState
+import com.servicescout.app.ui.notifications.AskForNotifications
 import com.servicescout.app.ui.theme.AppColors
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
@@ -92,6 +93,8 @@ fun TechnicianHomeScreen(
     val prompts = rememberRequestPrompts()
 
     LaunchedEffect(Unit) { viewModel.load() }
+    // New job requests arrive here
+    AskForNotifications()
     AvailabilityToastEffect(state.profile?.isAvailable, state.isTogglingAvailability, toastState)
     LaunchedEffect(state.actionError) {
         state.actionError?.let {
