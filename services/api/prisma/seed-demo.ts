@@ -262,6 +262,18 @@ async function main() {
           renewals: { create: { price: home.price, visits: home.visits, status: 'PAID', orderId: `PL-R-demo-maya-${Date.now()}`, method: 'QRIS', paidAt: ago(16 * DAY), createdAt: ago(16 * DAY) } },
         },
       });
+      const hendraStart = ago(430 * DAY);
+      await prisma.customerSubscription.create({
+        data: {
+          customerId: hendra.id, planId: home.id, technicianId: andi.tech.id, status: 'EXPIRED', price: home.price, visitsTotal: home.visits,
+          units, address: 'Jalan Tebet Raya No. 5, Jakarta Selatan', firstVisitAt: ago(425 * DAY),
+          orderId: `PL-demo-hendra-${Date.now()}`, method: 'QRIS', paidAt: hendraStart, startsAt: hendraStart, endsAt: ago(65 * DAY), createdAt: hendraStart,
+          visits: { create: Array.from({ length: home.visits }, (_, i) => {
+            const at = new Date(ago(425 * DAY).getTime() + i * 91 * DAY);
+            return { number: i + 1, payout, scheduledAt: at, status: 'COMPLETED' as const, startedAt: at, completedAt: new Date(at.getTime() + HOUR) };
+          }) },
+        },
+      });
       const dewiStart = ago(385 * DAY);
       await prisma.customerSubscription.create({
         data: {

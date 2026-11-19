@@ -1029,6 +1029,8 @@
     <string name="plan_active_until">Active until %1$s</string>
     <string name="plan_status_active">Active</string>
     <string name="plan_status_expired">Ended</string>
+    <string name="plan_ended_on">Ended on %1$s</string>
+    <string name="plan_ended_no_visits">This plan has ended. Renew it to get new visits.</string>
     <string name="renew_title">Renew your plan</string>
     <string name="renew_body_active">Another %1$s of %2$d visits, starting %3$s when this one ends.</string>
     <string name="renew_body_expired">Your plan ended on %1$s. Renew for another %2$s of %3$d visits, starting today.</string>

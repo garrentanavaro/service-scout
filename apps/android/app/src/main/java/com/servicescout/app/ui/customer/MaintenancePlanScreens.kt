@@ -388,13 +388,13 @@ private fun MyPlanContent(
                 Column {
                     Text(stringResource(R.string.plan_name, sub.plan.name), style = AppType.Title.copy(fontSize = 20.sp), color = AppColors.HeroInk)
                     Text(pluralStringResource(R.plurals.plan_visits_used, sub.visitsTotal, used, sub.visitsTotal), style = AppType.Title.copy(fontSize = 16.sp), color = AppColors.InkPrimary)
-                    sub.endsAt?.let { Text(stringResource(R.string.plan_active_until, Formatters.fullDate(it)), style = AppType.BodyMuted) }
+                    sub.endsAt?.let { Text(stringResource(if (expired) R.string.plan_ended_on else R.string.plan_active_until, Formatters.fullDate(it)), style = AppType.BodyMuted) }
                 }
             }
         }
         FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.next_visit), horizontalAlignment = Alignment.Start) {
             if (next == null) {
-                Text(stringResource(R.string.plan_all_done), style = AppType.BodyMuted)
+                Text(stringResource(if (expired) R.string.plan_ended_no_visits else R.string.plan_all_done), style = AppType.BodyMuted)
             } else {
                 TechnicianLine(sub, Formatters.dateTime(next.scheduledAt))
                 // A new time waiting for the technician's answer
