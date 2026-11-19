@@ -180,7 +180,13 @@ data class TechnicianDocument(
     val note: String? = null,
     val createdAt: String,
     val reviewedAt: String? = null,
+    /** PORTFOLIO only: every photo, [url] is the first. */
+    val photos: List<String> = emptyList(),
 )
+
+/** DELETE /technician/documents/PORTFOLIO/photos: the portfolio left, or null after its last photo. */
+@Serializable
+data class PortfolioAfterRemove(val document: TechnicianDocument? = null)
 
 @Serializable
 data class DocumentUploadRequest(val url: String)
@@ -537,7 +543,24 @@ data class CustomerSubscription(
     val technician: PlanTechnician? = null,
     val visits: List<PlanVisit> = emptyList(),
     val sandbox: Boolean = true,
+    val renewal: PlanRenewal? = null,
 )
+
+/** C15 "Renew": whether it's open now, today's price for another period, and a payment page still open. */
+@Serializable
+data class PlanRenewal(
+    val canRenew: Boolean = false,
+    val price: Double = 0.0,
+    val visits: Int = 0,
+    val pending: PendingRenewal? = null,
+    val renewedTimes: Int = 0,
+)
+
+@Serializable
+data class PendingRenewal(val id: String, val redirectUrl: String? = null)
+
+@Serializable
+data class RenewalSession(val renewalId: String, val orderId: String, val redirectUrl: String? = null, val sandbox: Boolean = true)
 
 @Serializable
 data class MySubscription(val subscription: CustomerSubscription? = null)

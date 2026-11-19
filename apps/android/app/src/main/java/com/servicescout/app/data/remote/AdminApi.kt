@@ -52,7 +52,13 @@ data class PricingSettings(
 
 /** AD10: every plan with its subscriber count, plus totals. [revenue] = all plans paid so far. */
 @Serializable
-data class AdminPlansDto(val plans: List<MaintenancePlan> = emptyList(), val activeSubscribers: Int = 0, val revenue: Double = 0.0)
+data class AdminPlansDto(
+    val plans: List<MaintenancePlan> = emptyList(),
+    val activeSubscribers: Int = 0,
+    val revenue: Double = 0.0,
+    /** Share of plans renewed out of those that came up for renewal (0..1); null until one has. */
+    val renewalRate: Double? = null,
+)
 
 @Serializable
 data class PlanRequest(

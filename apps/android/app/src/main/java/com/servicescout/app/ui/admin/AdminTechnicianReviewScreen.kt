@@ -258,7 +258,11 @@ private fun ReviewContent(technician: AdminTechnician, modifier: Modifier = Modi
                 val doc = technician.documents.firstOrNull { it.type == type }
                 ListRow(
                     documentName(type),
-                    subtitle = doc?.let { stringResource(R.string.doc_uploaded_on, Formatters.fullDate(it.createdAt)) } ?: stringResource(R.string.doc_status_missing),
+                    subtitle = when {
+                        doc == null -> stringResource(R.string.doc_status_missing)
+                        doc.photos.size > 1 -> stringResource(R.string.doc_portfolio_photos, doc.photos.size)
+                        else -> stringResource(R.string.doc_uploaded_on, Formatters.fullDate(doc.createdAt))
+                    },
                     leading = { DocumentThumbnail(type, doc?.url, size = 48) },
                     trailing = { if (doc != null) DocumentStatusChip(doc.status) },
                     onClick = doc?.let { { onOpenDocument(it.id) } },

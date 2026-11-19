@@ -34,6 +34,12 @@ export class SubscriptionController {
     } catch (error) { next(error); }
   }
 
+  static async renew(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await SubscriptionService.renew(req.user.id, req.params.id));
+    } catch (error) { next(error); }
+  }
+
   static async refresh(req: Request, res: Response, next: NextFunction) {
     try {
       res.json(await SubscriptionService.refresh(req.user.id, req.params.id));

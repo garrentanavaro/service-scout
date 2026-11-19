@@ -41,6 +41,9 @@ class TechnicianRepository @Inject constructor(
 
     suspend fun getDocuments(): List<TechnicianDocument> = api.getDocuments()
 
+    /** Removes one portfolio photo; null once the last one is gone. */
+    suspend fun removePortfolioPhoto(url: String): TechnicianDocument? = api.removePortfolioPhoto(url).document
+
     /** T8 "Submit for review": the ISO time it was sent. */
     suspend fun submitDocuments(): String? = api.submitDocuments().documentsSubmittedAt
     /** Uploads the photo, then files it as [type] (ID_CARD, CERTIFICATE, SELFIE); it goes back to review. */

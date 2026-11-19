@@ -24,9 +24,15 @@ data class PlanState(
     val error: String? = null,
     val isStarting: Boolean = false,
     val startFailed: Boolean = false,
+    /** One-shot: a renewal was just paid, for the toast. */
+    val justRenewed: Boolean = false,
 ) {
     val isActive: Boolean get() = mine?.status == "ACTIVE"
+    /** My plan shows while a plan runs, and for 30 days after it ended so it can be renewed. */
+    val showMyPlan: Boolean get() = mine?.status == "ACTIVE" || mine?.status == "EXPIRED"
     val waitingPayment: CustomerSubscription? get() = mine?.takeIf { it.status == "PENDING_PAYMENT" }
+    /** A renewal page still open on My plan. */
+    val waitingRenewal: CustomerSubscription? get() = mine?.takeIf { it.renewal?.pending != null }
 }
 
 /** C15: plans, checkout (Midtrans) and My plan. Each screen gets its own instance. */
@@ -58,10 +64,12 @@ class MaintenancePlanViewModel @Inject constructor(
 
     /** Asks the server to check a plan still waiting for payment (no webhook locally), quietly. */
     fun refresh() {
-        val waiting = _state.value.waitingPayment ?: return
+        val waiting = _state.value.waitingPayment ?: _state.value.waitingRenewal ?: return
         viewModelScope.launch {
             try {
-                _state.value = _state.value.copy(mine = repository.refresh(waiting.id))
+                val before = _state.value.mine?.renewal?.renewedTimes ?: 0
+                val fresh = repository.refresh(waiting.id)
+                _state.value = _state.value.copy(mine = fresh, justRenewed = _state.value.justRenewed || (fresh.renewal?.renewedTimes ?: 0) > before)
             } catch (_: Exception) {
                 // Keep what is on screen; the next resume or poll tries again
             }
@@ -79,6 +87,25 @@ class MaintenancePlanViewModel @Inject constructor(
                 onResult(userMessage(e))
             }
         }
+    }
+
+    /** C15 "Renew": opens the Midtrans page; [onOpen] gets its address. */
+    fun renew(onOpen: (String) -> Unit) {
+        val sub = _state.value.mine ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isStarting = true, startFailed = false)
+            try {
+                val url = repository.renew(sub.id)
+                _state.value = _state.value.copy(mine = repository.mine(), isStarting = false)
+                onOpen(url)
+            } catch (_: Exception) {
+                _state.value = _state.value.copy(isStarting = false, startFailed = true)
+            }
+        }
+    }
+
+    fun consumeRenewed() {
+        _state.value = _state.value.copy(justRenewed = false)
     }
 
     fun subscribe(planId: String, units: List<PlanUnit>, address: String, latitude: Double?, longitude: Double?, firstVisitAt: String, onOpen: (String) -> Unit) {

@@ -114,7 +114,8 @@ async function main() {
 
   // Documents: Budi's all accepted, Fajar's waiting for review (AD3)
   for (const type of ['ID_CARD', 'CERTIFICATE', 'SELFIE', 'TOOLS', 'PORTFOLIO'] as const) {
-    await prisma.technicianDocument.create({ data: { technicianId: budi.tech.id, type, url: `/uploads/demo-${type.toLowerCase()}.jpg`, status: 'ACCEPTED', reviewedAt: ago(150 * DAY), createdAt: ago(160 * DAY) } });
+    const photos = type === 'PORTFOLIO' ? [1, 2, 3].map(n => `/uploads/demo-portfolio-${n}.jpg`) : [];
+    await prisma.technicianDocument.create({ data: { technicianId: budi.tech.id, type, url: photos[0] ?? `/uploads/demo-${type.toLowerCase()}.jpg`, photos, status: 'ACCEPTED', reviewedAt: ago(150 * DAY), createdAt: ago(160 * DAY) } });
     await prisma.technicianDocument.create({ data: { technicianId: fajar.tech.id, type, url: `/uploads/demo-${type.toLowerCase()}.jpg`, createdAt: ago(2 * DAY) } });
   }
 
@@ -241,6 +242,40 @@ async function main() {
     { userId: rina.id, label: 'Home', address: location.address, note: location.addressNote, latitude: location.latitude, longitude: location.longitude, isDefault: true, createdAt: ago(30 * DAY) },
     { userId: rina.id, label: 'Office', address: 'Jalan Jenderal Sudirman Kav. 52, Senayan, Jakarta Selatan', note: 'Tower A, 15th floor', latitude: -6.2253, longitude: 106.8086, createdAt: ago(29 * DAY) },
   ] });
+
+  // Renewal history for AD10: Maya renewed her Home plan, Dewi's ended without a renewal. Dewi can renew from My plan.
+  {
+    const home = await prisma.subscriptionPlan.findUnique({ where: { name: 'Home' } });
+    if (home) {
+      const payout = Math.round(home.price / home.visits * TECH_SHARE / 1000) * 1000;
+      const units = [{ name: 'Bedroom AC', categoryId: ac.id }];
+      const started = ago(380 * DAY);
+      await prisma.customerSubscription.create({
+        data: {
+          customerId: maya.id, planId: home.id, technicianId: andi.tech.id, status: 'ACTIVE', price: home.price, visitsTotal: home.visits * 2,
+          units, address: 'Jalan Kemang Raya No. 8, Jakarta Selatan', firstVisitAt: ago(375 * DAY),
+          orderId: `PL-demo-maya-${Date.now()}`, method: 'QRIS', paidAt: started, startsAt: started, endsAt: ahead(350 * DAY), createdAt: started,
+          visits: { create: Array.from({ length: home.visits * 2 }, (_, i) => {
+            const at = new Date(ago(375 * DAY).getTime() + i * 91 * DAY);
+            return { number: i + 1, payout, scheduledAt: at, ...(at < new Date() ? { status: 'COMPLETED' as const, startedAt: at, completedAt: new Date(at.getTime() + HOUR) } : {}) };
+          }) },
+          renewals: { create: { price: home.price, visits: home.visits, status: 'PAID', orderId: `PL-R-demo-maya-${Date.now()}`, method: 'QRIS', paidAt: ago(16 * DAY), createdAt: ago(16 * DAY) } },
+        },
+      });
+      const dewiStart = ago(385 * DAY);
+      await prisma.customerSubscription.create({
+        data: {
+          customerId: dewi.id, planId: home.id, technicianId: andi.tech.id, status: 'EXPIRED', price: home.price, visitsTotal: home.visits,
+          units, address: 'Jalan Cikini Raya No. 21, Jakarta Pusat', firstVisitAt: ago(380 * DAY),
+          orderId: `PL-demo-dewi-${Date.now()}`, method: 'EWALLET', paidAt: dewiStart, startsAt: dewiStart, endsAt: ago(20 * DAY), createdAt: dewiStart,
+          visits: { create: Array.from({ length: home.visits }, (_, i) => {
+            const at = new Date(ago(380 * DAY).getTime() + i * 91 * DAY);
+            return { number: i + 1, payout, scheduledAt: at, status: 'COMPLETED' as const, startedAt: at, completedAt: new Date(at.getTime() + HOUR) };
+          }) },
+        },
+      });
+    }
+  }
 
   // Family plan with Budi: paid two weeks ago, first visit done
   {

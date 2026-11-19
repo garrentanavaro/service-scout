@@ -109,6 +109,9 @@ interface PlanApi {
     @POST("subscriptions/{id}/refresh")
     suspend fun refresh(@Path("id") id: String): CustomerSubscription
 
+    @POST("subscriptions/{id}/renew")
+    suspend fun renew(@Path("id") id: String): com.servicescout.app.data.model.RenewalSession
+
     @PATCH("subscriptions/visits/{id}/reschedule")
     suspend fun reschedule(@Path("id") visitId: String, @Body body: RescheduleVisitRequest): MySubscription
 }
@@ -169,6 +172,9 @@ interface TechnicianDashboardApi {
 
     @PUT("technician/documents/{type}")
     suspend fun uploadDocument(@Path("type") type: String, @Body body: DocumentUploadRequest): TechnicianDocument
+
+    @DELETE("technician/documents/PORTFOLIO/photos")
+    suspend fun removePortfolioPhoto(@Query("url") url: String): com.servicescout.app.data.model.PortfolioAfterRemove
 
     @POST("technician/documents/submit")
     suspend fun submitDocuments(): com.servicescout.app.data.model.DocumentsSubmitted

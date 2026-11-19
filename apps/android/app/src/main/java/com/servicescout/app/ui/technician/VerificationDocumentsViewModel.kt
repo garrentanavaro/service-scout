@@ -56,6 +56,20 @@ class VerificationDocumentsViewModel @Inject constructor(
         }
     }
 
+    /** Removes one portfolio photo. */
+    fun removePhoto(url: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = try {
+                val doc = repository.removePortfolioPhoto(url)
+                _state.value = _state.value.copy(documents = _state.value.documents.filterNot { it.type == "PORTFOLIO" } + listOfNotNull(doc))
+                true
+            } catch (_: Exception) {
+                false
+            }
+            onDone(ok)
+        }
+    }
+
     /** T8 "Submit for review", once every required document is in. */
     fun submit(onDone: (Boolean) -> Unit) {
         if (_state.value.isSubmitting) return

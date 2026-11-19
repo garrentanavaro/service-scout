@@ -15,11 +15,24 @@ export const RESCHEDULE_NOTICE_MS = DAY_MS;
 
 export interface PlanUnit { name: string; categoryId: string }
 
+// A plan can be renewed from this long before it ends until this long after
+export const RENEW_WINDOW_MS = 30 * DAY_MS;
+
 const subscriptionInclude = {
   plan: true,
   technician: { include: { user: { select: { name: true, phone: true, avatarUrl: true } } } },
   visits: { orderBy: { number: 'asc' as const } },
+  renewals: { orderBy: { createdAt: 'desc' as const } },
 } satisfies Prisma.CustomerSubscriptionInclude;
+
+type FullSubscription = Prisma.CustomerSubscriptionGetPayload<{ include: typeof subscriptionInclude }>;
+
+/** Ends within the window, or ended less than the window ago, and the plan is still sold. */
+function canRenew(sub: { status: string; endsAt: Date | null; plan: { active: boolean } }, now = Date.now()) {
+  if (!sub.endsAt || !sub.plan.active || !['ACTIVE', 'EXPIRED'].includes(sub.status)) return false;
+  const left = sub.endsAt.getTime() - now;
+  return left <= RENEW_WINDOW_MS && left >= -RENEW_WINDOW_MS;
+}
 
 /** What a technician earns per plan visit: the plan's price per visit minus the 12% commission, to the nearest Rp 1.000. */
 const payoutFor = (price: number, visits: number) => Math.round(price / visits * (1 - COMMISSION_RATE) / 1000) * 1000;
@@ -50,17 +63,23 @@ export class SubscriptionService {
   /** AD10: every plan with its active subscriber count, plus totals. */
   static async adminPlans() {
     await this.expireOld();
-    const [plans, categories, counts, revenue] = await Promise.all([
+    const [plans, categories, counts, revenue, renewalRevenue, renewed, lapsed] = await Promise.all([
       prisma.subscriptionPlan.findMany({ orderBy: { createdAt: 'asc' } }),
       prisma.serviceCategory.findMany(),
       prisma.customerSubscription.groupBy({ by: ['planId'], where: { status: 'ACTIVE' }, _count: { _all: true } }),
       prisma.customerSubscription.aggregate({ where: { status: { in: ['ACTIVE', 'EXPIRED'] } }, _sum: { price: true } }),
+      prisma.subscriptionRenewal.aggregate({ where: { status: 'PAID' }, _sum: { price: true } }),
+      prisma.customerSubscription.count({ where: { renewals: { some: { status: 'PAID' } } } }),
+      // Ended past the renewal window without a renewal
+      prisma.customerSubscription.count({ where: { status: 'EXPIRED', endsAt: { lt: new Date(Date.now() - RENEW_WINDOW_MS) }, renewals: { none: { status: 'PAID' } } } }),
     ]);
     const subscribers = new Map(counts.map(c => [c.planId, c._count._all]));
     return {
       plans: plans.map(p => ({ ...p, categories: categories.filter(c => p.categoryIds.includes(c.id)), subscribers: subscribers.get(p.id) ?? 0 })),
       activeSubscribers: counts.reduce((sum, c) => sum + c._count._all, 0),
-      revenue: revenue._sum.price ?? 0,
+      revenue: (revenue._sum.price ?? 0) + (renewalRevenue._sum.price ?? 0),
+      // AD10 "Renewal": plans renewed out of those that came up for renewal; null until one has
+      renewalRate: renewed + lapsed > 0 ? renewed / (renewed + lapsed) : null,
     };
   }
 
@@ -90,13 +109,17 @@ export class SubscriptionService {
     await prisma.customerSubscription.updateMany({ where: { status: 'ACTIVE', endsAt: { lt: new Date() } }, data: { status: 'EXPIRED' } });
   }
 
-  /** C15 My plan: the active plan, or one still waiting for payment, or null. */
+  /** C15 My plan: the active plan, one still waiting for payment, one that just ended (to renew), or null. */
   static async mine(customerId: string) {
     await this.expireOld();
     const sub = await prisma.customerSubscription.findFirst({
       where: {
         customerId,
-        OR: [{ status: 'ACTIVE' }, { status: 'PENDING_PAYMENT', updatedAt: { gt: new Date(Date.now() - REUSE_PAGE_MS) } }],
+        OR: [
+          { status: 'ACTIVE' },
+          { status: 'PENDING_PAYMENT', updatedAt: { gt: new Date(Date.now() - REUSE_PAGE_MS) } },
+          { status: 'EXPIRED', endsAt: { gt: new Date(Date.now() - RENEW_WINDOW_MS) } },
+        ],
       },
       orderBy: { createdAt: 'desc' },
       include: subscriptionInclude,
@@ -104,13 +127,89 @@ export class SubscriptionService {
     return sub ? this.forCustomer(sub) : null;
   }
 
-  private static forCustomer(sub: Prisma.CustomerSubscriptionGetPayload<{ include: typeof subscriptionInclude }>) {
-    const { technician, ...rest } = sub;
+  private static forCustomer(sub: FullSubscription) {
+    const { technician, renewals, ...rest } = sub;
+    const pending = renewals.find(r => r.status === 'PENDING' && r.updatedAt.getTime() > Date.now() - REUSE_PAGE_MS);
     return {
       ...rest,
       sandbox: !isProduction(),
       technician: technician && { id: technician.id, name: technician.user.name, avatarUrl: technician.user.avatarUrl, rating: technician.rating, totalReviews: technician.totalReviews },
+      renewal: {
+        canRenew: canRenew(sub),
+        price: sub.plan.price,
+        visits: sub.plan.visits,
+        pending: pending ? { id: pending.id, redirectUrl: pending.redirectUrl } : null,
+        renewedTimes: renewals.filter(r => r.status === 'PAID').length,
+      },
     };
+  }
+
+  /** C15 "Renew": opens (or reopens) the Midtrans page for another period at today's plan price. */
+  static async renew(customerId: string, subscriptionId: string) {
+    await this.expireOld();
+    const sub = await prisma.customerSubscription.findUnique({ where: { id: subscriptionId }, include: { plan: true, customer: true } });
+    if (!sub || sub.customerId !== customerId) throw { code: 'NOT_FOUND', message: 'Plan not found' };
+    if (!canRenew(sub)) throw { code: 'BAD_REQUEST', message: 'This plan can be renewed in its last 30 days or within 30 days after it ends' };
+    const other = await prisma.customerSubscription.findFirst({ where: { customerId, status: 'ACTIVE', id: { not: sub.id } } });
+    if (other) throw { code: 'CONFLICT', message: 'You already have another active plan' };
+    if (!isConfigured()) throw { code: 'PAYMENT_UNAVAILABLE', message: 'Payments are not set up on the server yet' };
+
+    const open = await prisma.subscriptionRenewal.findFirst({
+      where: { subscriptionId, status: 'PENDING', updatedAt: { gt: new Date(Date.now() - REUSE_PAGE_MS) } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (open?.redirectUrl) return { renewalId: open.id, orderId: open.orderId, redirectUrl: open.redirectUrl, sandbox: !isProduction() };
+
+    const orderId = `PL-R-${sub.id.slice(0, 8)}-${Date.now()}`;
+    const snap = await createSnapTransaction({
+      orderId,
+      amount: sub.plan.price,
+      itemName: `ServiceScout ${sub.plan.name} plan renewal`,
+      customer: { name: sub.customer.name, email: sub.customer.email, phone: sub.customer.phone },
+    });
+    const renewal = await prisma.subscriptionRenewal.create({
+      data: { subscriptionId, price: sub.plan.price, visits: sub.plan.visits, orderId, redirectUrl: snap.redirect_url },
+    });
+    return { renewalId: renewal.id, orderId, redirectUrl: snap.redirect_url, sandbox: !isProduction() };
+  }
+
+  /**
+   * PAID adds another period after the current end (or from today if it already ended) and lays out
+   * its visits the same way as the first period. Only a renewal still PENDING is applied, once.
+   */
+  private static async applyRenewal(renewalId: string, status: any) {
+    const renewal = await prisma.subscriptionRenewal.findUnique({ where: { id: renewalId }, include: { subscription: { include: { plan: true } } } });
+    if (!renewal || renewal.status !== 'PENDING' || status?.order_id !== renewal.orderId) return;
+    const result = resultOf(status);
+    if (result === 'FAILED') {
+      await prisma.subscriptionRenewal.updateMany({ where: { id: renewal.id, status: 'PENDING' }, data: { status: 'FAILED' } });
+      return;
+    }
+    if (result !== 'PAID') return;
+    const sub = renewal.subscription;
+    const now = new Date();
+    const base = sub.endsAt && sub.endsAt > now ? sub.endsAt : now;
+    const endsAt = endOf(base, sub.plan.period);
+    const gap = (endsAt.getTime() - base.getTime()) / renewal.visits;
+    const payout = payoutFor(renewal.price, renewal.visits);
+    const technicianId = sub.technicianId ?? await this.bestTechnician(sub.plan.categoryIds, sub.latitude, sub.longitude);
+    await prisma.$transaction(async tx => {
+      const { count } = await tx.subscriptionRenewal.updateMany({
+        where: { id: renewal.id, status: 'PENDING' },
+        data: { status: 'PAID', method: methodOf(status.payment_type), paidAt: now },
+      });
+      if (count === 0) return;
+      await tx.customerSubscription.update({
+        where: { id: sub.id },
+        data: { status: 'ACTIVE', endsAt, visitsTotal: { increment: renewal.visits }, technicianId },
+      });
+      await tx.planVisit.createMany({
+        data: Array.from({ length: renewal.visits }, (_, i) => ({
+          subscriptionId: sub.id, number: sub.visitsTotal + i + 1, payout,
+          scheduledAt: new Date(base.getTime() + Math.round(i * gap / DAY_MS) * DAY_MS),
+        })),
+      });
+    });
   }
 
   /** Starts the Midtrans payment for a plan. The plan only becomes ACTIVE once Midtrans reports it paid. */
@@ -154,6 +253,8 @@ export class SubscriptionService {
     const sub = await prisma.customerSubscription.findUnique({ where: { id: subscriptionId } });
     if (!sub || sub.customerId !== customerId) throw { code: 'NOT_FOUND', message: 'Plan not found' };
     if (sub.status === 'PENDING_PAYMENT' && isConfigured()) await this.apply(sub, await getStatus(sub.orderId));
+    const renewal = await prisma.subscriptionRenewal.findFirst({ where: { subscriptionId, status: 'PENDING' }, orderBy: { createdAt: 'desc' } });
+    if (renewal && isConfigured()) await this.applyRenewal(renewal.id, await getStatus(renewal.orderId));
     const fresh = await prisma.customerSubscription.findUniqueOrThrow({ where: { id: subscriptionId }, include: subscriptionInclude });
     return this.forCustomer(fresh);
   }
@@ -161,7 +262,9 @@ export class SubscriptionService {
   /** Called from the Midtrans notification for PL- orders (the signature was checked already). */
   static async handleOrder(orderId: string) {
     const sub = await prisma.customerSubscription.findUnique({ where: { orderId } });
-    if (sub) await this.apply(sub, await getStatus(orderId));
+    if (sub) return this.apply(sub, await getStatus(orderId));
+    const renewal = await prisma.subscriptionRenewal.findUnique({ where: { orderId } });
+    if (renewal) await this.applyRenewal(renewal.id, await getStatus(orderId));
   }
 
   /**

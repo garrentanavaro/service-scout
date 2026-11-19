@@ -276,7 +276,13 @@ private fun PlansContent(
                     label = stringResource(R.string.stat_revenue),
                     size = 72.dp,
                 )
-                Sphere(data.plans.size.toString(), AppColors.Ice[1], label = stringResource(R.string.stat_plans), size = 72.dp)
+                // Renewal % once a plan came up for renewal; until then, how many plans there are
+                val rate = data.renewalRate
+                if (rate != null) {
+                    Sphere((rate * 100).roundToLong().toString(), AppColors.Ice[1], unit = stringResource(R.string.unit_percent), label = stringResource(R.string.stat_renewal), size = 72.dp)
+                } else {
+                    Sphere(data.plans.size.toString(), AppColors.Ice[1], label = stringResource(R.string.stat_plans), size = 72.dp)
+                }
             }
         }
         PillButton(stringResource(R.string.add_plan), onAdd, kind = ButtonKind.Secondary, size = ButtonSize.Small)

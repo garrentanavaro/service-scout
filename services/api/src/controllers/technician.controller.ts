@@ -81,6 +81,14 @@ export class TechnicianController {
     } catch (error) { next(error); }
   }
 
+  static async removePortfolioPhoto(req: Request, res: Response, next: NextFunction) {
+    try {
+      const url = String(req.query.url ?? '');
+      if (!url) throw { code: 'BAD_REQUEST', message: 'Say which photo to remove' };
+      res.json({ document: await DocumentService.removePortfolioPhoto(req.user.id, url) });
+    } catch (error) { next(error); }
+  }
+
   static async submitDocuments(req: Request, res: Response, next: NextFunction) {
     try {
       res.json(await DocumentService.submit(req.user.id));

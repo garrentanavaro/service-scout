@@ -186,6 +186,7 @@ model TechnicianDocument {
   url          String
   status       DocumentStatus @default(PENDING)
   note         String?        // why a re-upload is needed
+  photos       String[]       @default([]) // PORTFOLIO only: up to 6 photos, [url] is the first
   createdAt    DateTime       @default(now())
   reviewedAt   DateTime?
 
@@ -291,9 +292,29 @@ model CustomerSubscription {
   technician   Technician?        @relation(fields: [technicianId], references: [id], onDelete: SetNull)
   visits       PlanVisit[]
   messages     Message[]
+  renewals     SubscriptionRenewal[]
 
   @@index([customerId])
   @@index([technicianId])
+}
+
+// C15 "Renew": another period of the same plan, paid on Midtrans. Each payment is one row.
+model SubscriptionRenewal {
+  id             String               @id @default(uuid())
+  subscriptionId String
+  price          Float
+  visits         Int
+  status         PaymentStatus        @default(PENDING)
+  orderId        String               @unique
+  redirectUrl    String?
+  method         String?
+  paidAt         DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @default(now()) @updatedAt
+
+  subscription   CustomerSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
 }
 
 // One visit of a plan; the technician earns [payout] when it is completed

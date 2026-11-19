@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -68,6 +71,9 @@ import com.servicescout.app.ui.theme.AppShapes
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
 
+/** T8 "Portfolio (3 of 6)": same limit as the API. */
+const val MAX_PORTFOLIO_PHOTOS = 6
+
 /** What an admin needs before approving (same list as the API). The rest earn more but are optional. */
 val REQUIRED_DOCUMENTS = listOf("ID_CARD", "SELFIE", "TOOLS")
 val OPTIONAL_DOCUMENTS = listOf("CERTIFICATE", "PORTFOLIO")
@@ -109,6 +115,7 @@ fun VerificationDocumentsScreen(onBack: () -> Unit) {
                         pickingFor = type
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     },
+                    onRemovePhoto = { url -> viewModel.removePhoto(url) { ok -> if (!ok) toastState.show(submitFailedText) } },
                     onSubmit = {
                         viewModel.submit { ok -> if (ok) toastState.show(submittedText, ToastTone.Primary) else toastState.show(submitFailedText) }
                     },
@@ -126,6 +133,7 @@ private fun DocumentsContent(
     onUpload: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    onRemovePhoto: (String) -> Unit = {},
 ) {
     val documents = state.documents
     val done = REQUIRED_DOCUMENTS.count { type -> documents.firstOrNull { it.type == type }.counts() }
@@ -146,7 +154,7 @@ private fun DocumentsContent(
             }
             FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.docs_optional), horizontalAlignment = Alignment.Start) {
                 OPTIONAL_DOCUMENTS.forEach { type ->
-                    DocumentRow(type, documents.firstOrNull { it.type == type }, state.uploading == type, enabled = state.uploading == null) { onUpload(type) }
+                    DocumentRow(type, documents.firstOrNull { it.type == type }, state.uploading == type, enabled = state.uploading == null, onRemovePhoto = onRemovePhoto) { onUpload(type) }
                 }
             }
             Spacer(Modifier.height(if (showSubmit) 120.dp else 32.dp))
@@ -182,7 +190,9 @@ private fun ProgressCard(done: Int, total: Int, approved: Boolean) {
 
 /** Icon, name and hint; Upload when missing (or sent back), its status when uploaded. Tap to replace. */
 @Composable
-private fun DocumentRow(type: String, document: TechnicianDocument?, uploading: Boolean, enabled: Boolean, onUpload: () -> Unit) {
+private fun DocumentRow(type: String, document: TechnicianDocument?, uploading: Boolean, enabled: Boolean, onRemovePhoto: (String) -> Unit = {}, onUpload: () -> Unit) {
+    val photos = document?.photos?.ifEmpty { listOf(document.url) } ?: emptyList()
+    val isPortfolio = type == "PORTFOLIO"
     val needsUpload = document == null || document.status == "REUPLOAD"
     Column(Modifier.fillMaxWidth().clickable(enabled = enabled && !needsUpload, onClick = onUpload).padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -192,7 +202,10 @@ private fun DocumentRow(type: String, document: TechnicianDocument?, uploading: 
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(documentName(type), style = AppType.RowTitle, color = AppColors.InkPrimary)
-                Text(documentHint(type), style = AppType.Micro, color = AppColors.InkSecondary, maxLines = 2)
+                Text(
+                    if (isPortfolio && document != null) stringResource(R.string.doc_PORTFOLIO_count, photos.size, MAX_PORTFOLIO_PHOTOS) else documentHint(type),
+                    style = AppType.Micro, color = AppColors.InkSecondary, maxLines = 2,
+                )
             }
             Spacer(Modifier.width(8.dp))
             if (needsUpload) {
@@ -208,6 +221,10 @@ private fun DocumentRow(type: String, document: TechnicianDocument?, uploading: 
                 DocumentStatusChip(document?.status)
             }
         }
+        if (isPortfolio && document != null) {
+            Spacer(Modifier.height(10.dp))
+            PortfolioStrip(photos, canAdd = photos.size < MAX_PORTFOLIO_PHOTOS && enabled, uploading = uploading, onAdd = onUpload, onRemove = onRemovePhoto)
+        }
         if (document?.status == "REUPLOAD" && !document.note.isNullOrBlank()) {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -216,6 +233,33 @@ private fun DocumentRow(type: String, document: TechnicianDocument?, uploading: 
                 color = AppColors.InkPrimary,
                 modifier = Modifier.fillMaxWidth().clip(AppShapes.Inner).background(AppColors.Ember[0].copy(alpha = 0.12f)).padding(12.dp),
             )
+        }
+    }
+}
+
+/** The portfolio photos with a remove button each, and an add tile while there's room. */
+@Composable
+private fun PortfolioStrip(photos: List<String>, canAdd: Boolean, uploading: Boolean, onAdd: () -> Unit, onRemove: (String) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        photos.forEach { url ->
+            Box(Modifier.size(64.dp)) {
+                DocumentThumbnail("PORTFOLIO", url, size = 64)
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(3.dp).size(22.dp).clip(CircleShape).background(AppColors.Scrim)
+                        .clickable { onRemove(url) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Close, stringResource(R.string.cd_remove_photo), tint = Color.White, modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+        if (canAdd || uploading) {
+            Box(
+                Modifier.size(64.dp).clip(AppShapes.Inner).background(AppColors.SurfaceSunken).clickable(enabled = canAdd, onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Add, stringResource(R.string.cd_add_portfolio_photo), tint = AppColors.Primary, modifier = Modifier.size(24.dp))
+            }
         }
     }
 }

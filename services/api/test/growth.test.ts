@@ -28,6 +28,22 @@ describe('T8 documents', () => {
   });
 });
 
+describe('T8 portfolio', () => {
+  it('keeps up to six photos and removes one at a time', async () => {
+    const tech = await createTechnician([]);
+    for (let i = 1; i <= 6; i++) {
+      const res = await api().put('/technician/documents/PORTFOLIO').set('Authorization', tech.token).send({ url: `/uploads/p${i}.jpg` });
+      expect(res.status).toBe(200);
+      expect(res.body.photos).toHaveLength(i);
+    }
+    expect((await api().put('/technician/documents/PORTFOLIO').set('Authorization', tech.token).send({ url: '/uploads/p7.jpg' })).status).toBe(400);
+
+    const removed = await api().delete('/technician/documents/PORTFOLIO/photos').query({ url: '/uploads/p1.jpg' }).set('Authorization', tech.token);
+    expect(removed.body.document).toMatchObject({ url: '/uploads/p2.jpg', status: 'PENDING' });
+    expect(removed.body.document.photos).toHaveLength(5);
+  });
+});
+
 describe('T9 boost and badge', () => {
   it('sells Promoted by the week and the Verified badge only to certified technicians', async () => {
     const tech = await createTechnician([]);

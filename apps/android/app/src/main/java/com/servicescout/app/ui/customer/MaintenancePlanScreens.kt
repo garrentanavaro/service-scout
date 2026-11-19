@@ -139,18 +139,32 @@ fun MaintenancePlansScreen(onBack: () -> Unit, onCheckout: (String) -> Unit, onC
     val toastState = rememberToastState()
     val sentText = stringResource(R.string.reschedule_sent)
     val movedText = stringResource(R.string.reschedule_moved)
-    WatchPlanPayment(viewModel, state.waitingPayment?.id)
+    WatchPlanPayment(viewModel, state.waitingPayment?.id ?: state.waitingRenewal?.renewal?.pending?.id)
+    var renewing by remember { mutableStateOf(false) }
+    var browsePlans by remember { mutableStateOf(false) }
+    val renewedText = stringResource(R.string.renew_paid)
+    LaunchedEffect(state.justRenewed) {
+        if (state.justRenewed) {
+            toastState.show(renewedText, ToastTone.Primary)
+            viewModel.consumeRenewed()
+        }
+    }
 
     Box(Modifier.fillMaxSize().canvasBackground()) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(stringResource(if (state.isActive) R.string.my_plan_title else R.string.plans_title), onBack = onBack)
+            val myPlan = state.showMyPlan && !browsePlans
+            TopBar(stringResource(if (myPlan) R.string.my_plan_title else R.string.plans_title), onBack = { if (browsePlans) browsePlans = false else onBack() })
             when {
                 state.isLoading && state.plans.isEmpty() && state.mine == null -> LoadingPattern(Modifier.padding(top = 8.dp))
                 state.error != null && state.plans.isEmpty() -> CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
-                state.isActive -> {
+                myPlan -> {
                     val sub = state.mine!!
                     MyPlanContent(
                         sub, state.categories, Modifier.weight(1f),
+                        onRenew = { renewing = true },
+                        onOpenRenewal = { sub.renewal?.pending?.redirectUrl?.let { openPaymentPage(context, it) } },
+                        onCheckRenewal = { viewModel.refresh() },
+                        onOtherPlans = { browsePlans = true },
                         onReschedule = { visit ->
                             val start = Calendar.getInstance().apply { time = Formatters.parseIso(visit.proposedAt ?: visit.scheduledAt) ?: time }
                             pickBookingDateTime(context, start) { picked ->
@@ -177,6 +191,46 @@ fun MaintenancePlansScreen(onBack: () -> Unit, onCheckout: (String) -> Unit, onC
             }
         }
         ToastHost(toastState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp))
+    }
+
+    val renewal = state.mine?.renewal
+    if (renewing && renewal != null) {
+        PaymentSheet(
+            amount = renewal.price,
+            paying = state.isStarting,
+            failed = state.startFailed,
+            onContinue = { viewModel.renew { url -> renewing = false; openPaymentPage(context, url) } },
+            onDismiss = { if (!state.isStarting) renewing = false },
+            title = stringResource(R.string.renew_sheet_title),
+            body = stringResource(R.string.renew_sheet_body),
+        )
+    }
+}
+
+/** C15 "Renew": shown in the last 30 days of a plan and for 30 days after it ended. */
+@Composable
+private fun RenewCard(sub: CustomerSubscription, onRenew: () -> Unit, onOpenPage: () -> Unit, onCheck: () -> Unit, onOtherPlans: () -> Unit) {
+    val renewal = sub.renewal ?: return
+    if (renewal.pending != null) {
+        WaitingPaymentCard(sub.sandbox, onOpenPage = onOpenPage, onCheck = onCheck)
+        return
+    }
+    if (!renewal.canRenew) return
+    val expired = sub.status == "EXPIRED"
+    val period = stringResource(if (sub.plan.period == "MONTH") R.string.renew_period_MONTH else R.string.renew_period_YEAR)
+    FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.renew_title), color = AppColors.AccentSoft, horizontalAlignment = Alignment.Start) {
+        Text(
+            if (expired) stringResource(R.string.renew_body_expired, Formatters.fullDate(sub.endsAt), period, renewal.visits)
+            else stringResource(R.string.renew_body_active, period, renewal.visits, Formatters.fullDate(sub.endsAt)),
+            style = AppType.Body,
+            color = AppColors.InkPrimary,
+        )
+        Spacer(Modifier.height(14.dp))
+        PillButton(stringResource(R.string.renew_buy, Formatters.rupiah(renewal.price)), onRenew, Modifier.fillMaxWidth())
+        if (expired) {
+            Spacer(Modifier.height(4.dp))
+            PillButton(stringResource(R.string.renew_other_plans), onOtherPlans, Modifier.fillMaxWidth(), kind = ButtonKind.Text)
+        }
     }
 }
 
@@ -310,16 +364,23 @@ private fun MyPlanContent(
     modifier: Modifier = Modifier,
     onReschedule: (PlanVisit) -> Unit = {},
     onChat: () -> Unit = {},
+    onRenew: () -> Unit = {},
+    onOpenRenewal: () -> Unit = {},
+    onCheckRenewal: () -> Unit = {},
+    onOtherPlans: () -> Unit = {},
 ) {
     val used = sub.visits.count { it.status == "COMPLETED" }
+    val expired = sub.status == "EXPIRED"
     val next = sub.visits.firstOrNull { it.status != "COMPLETED" }
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap),
     ) {
         Spacer(Modifier.height(4.dp))
+        RenewCard(sub, onRenew, onOpenRenewal, onCheckRenewal, onOtherPlans)
         FloatingCard(Modifier.fillMaxWidth(), hero = true) {
-            ToneChip(stringResource(R.string.plan_status_active), AppColors.Primary)
+            if (expired) ToneChip(stringResource(R.string.plan_status_expired), AppColors.InkTertiary)
+            else ToneChip(stringResource(R.string.plan_status_active), AppColors.Primary)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HeroRing(used.toFloat() / sub.visitsTotal.coerceAtLeast(1), "$used/${sub.visitsTotal}", diameter = 116.dp)
@@ -441,7 +502,16 @@ fun PlanCheckoutScreen(planId: String, onBack: () -> Unit, onSubscribed: () -> U
     val context = LocalContext.current
     val toastState = rememberToastState()
     val plan = state.plans.firstOrNull { it.id == planId }
-    WatchPlanPayment(viewModel, state.waitingPayment?.id)
+    WatchPlanPayment(viewModel, state.waitingPayment?.id ?: state.waitingRenewal?.renewal?.pending?.id)
+    var renewing by remember { mutableStateOf(false) }
+    var browsePlans by remember { mutableStateOf(false) }
+    val renewedText = stringResource(R.string.renew_paid)
+    LaunchedEffect(state.justRenewed) {
+        if (state.justRenewed) {
+            toastState.show(renewedText, ToastTone.Primary)
+            viewModel.consumeRenewed()
+        }
+    }
     // Midtrans confirmed while we were waiting: show the confirmation
     LaunchedEffect(state.isActive) { if (state.isActive) onSubscribed() }
 

@@ -559,6 +559,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/subscriptions/me` | customer | `{ subscription }`: the active plan (or one waiting for payment) with plan, technician and visits, or null |
 | POST | `/subscriptions` | customer | Start a plan: `planId`, `units` [{ name, categoryId }], `address`, optional `latitude`/`longitude`, `firstVisitAt` (future). Returns the Midtrans page. 409 with an active plan |
 | POST | `/subscriptions/:id/refresh` | customer | Ask Midtrans about the plan payment and return the plan |
+| POST | `/subscriptions/:id/renew` | the plan's customer | Renew: in the last 30 days of a plan or up to 30 days after it ended. Opens a Midtrans page at today's plan price (`PL-R-` order); once paid, another period and its visits are added after the current end. `GET /subscriptions/me` returns `renewal { canRenew, price, visits, pending, renewedTimes }` and still shows a plan for 30 days after it ended |
 | PATCH | `/subscriptions/visits/:visitId/reschedule` | customer | `{ scheduledAt }`: move a visit, or ask the technician to (rules under Maintenance plans). Returns `{ subscription }` |
 | GET | `/subscriptions/:id/messages` | the plan's customer or technician | Plan chat, same shape and polling as the booking chat; `canSend` while the plan is active with a technician |
 | POST | `/subscriptions/:id/messages` | the plan's customer or technician | Send `content` (1–1000 chars) |
@@ -580,6 +581,7 @@ utils/         jwt, password hashing (bcrypt), haversine
 | GET | `/technician/documents` | technician | Own documents (ID card, selfie, tools & workspace, certificate, portfolio) with status and the admin's note |
 | PUT | `/technician/documents/:type` | technician | Upload or replace `ID_CARD`, `SELFIE`, `TOOLS`, `CERTIFICATE` or `PORTFOLIO` (`url` from `/upload`). It goes back to review; a new certificate removes Certified until it is accepted |
 | POST | `/technician/documents/submit` | technician | T8 "Submit for review": needs `ID_CARD`, `SELFIE` and `TOOLS` uploaded and none sent back. Saves `documentsSubmittedAt` |
+| DELETE | `/technician/documents/PORTFOLIO/photos?url=` | technician | Remove one portfolio photo (a portfolio keeps up to 6; each `PUT .../PORTFOLIO` adds one) |
 | GET | `/technician/promotions` | technician | Promoted plans (`WEEK` 7 days Rp 25.000, `TWO_WEEKS` 14 days Rp 50.000, `MONTH` 30 days Rp 100.000), `badge` (Verified badge Rp 49.000 a year: `endsAt` of the running one, `canBuy` = approved and certified), the boost running now, a payment page still open, and `canBuy` (approved technicians only) |
 | POST | `/technician/promotions` | technician | Start a boost or the badge: `plan` (`WEEK`, `TWO_WEEKS`, `MONTH` or `BADGE`). Returns the Midtrans page `{ promotionId, orderId, redirectUrl, sandbox }`; an open page for the same plan is reused |
 | POST | `/technician/promotions/:id/refresh` | technician | Ask Midtrans about the boost payment and return the overview. A paid boost starts now, or when the running one ends |

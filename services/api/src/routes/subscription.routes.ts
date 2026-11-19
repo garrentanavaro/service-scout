@@ -26,6 +26,7 @@ router.use(authMiddleware, roleMiddleware(['CUSTOMER']));
 router.get('/me', SubscriptionController.mine);
 router.post('/', validate(subscribeSchema), SubscriptionController.subscribe);
 router.post('/:id/refresh', SubscriptionController.refresh);
+router.post('/:id/renew', SubscriptionController.renew);
 router.patch('/visits/:visitId/reschedule', validate(rescheduleSchema), SubscriptionController.reschedule);
 
 export default router;

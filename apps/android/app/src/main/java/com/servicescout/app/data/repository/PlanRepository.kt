@@ -27,6 +27,9 @@ class PlanRepository @Inject constructor(
     /** Asks the server to check the Midtrans payment, then returns the plan. */
     suspend fun refresh(id: String): CustomerSubscription = api.refresh(id)
 
+    /** C15 "Renew": the Midtrans page to open. */
+    suspend fun renew(id: String): String = api.renew(id).redirectUrl ?: error("No payment page")
+
     /** Moves a visit, or asks the plan's technician to; returns the plan as it is now. */
     suspend fun reschedule(visitId: String, scheduledAt: String): CustomerSubscription? = api.reschedule(visitId, RescheduleVisitRequest(scheduledAt)).subscription
 }
