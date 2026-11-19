@@ -254,10 +254,10 @@ fun PlanVisitDetailScreen(visitId: String, onBack: () -> Unit, onChat: (subscrip
                         PlanPill(stringResource(R.string.plan_visit_of, visit.planName, visit.number, visit.visitsTotal))
                         Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            HeroRing(visit.number.toFloat() / visit.visitsTotal.coerceAtLeast(1), "${visit.number}/${visit.visitsTotal}", diameter = 104.dp)
+                            HeroRing(visit.number.toFloat() / visit.visitsTotal.coerceAtLeast(1), "${visit.number}/${visit.visitsTotal}", diameter = 124.dp)
                             Spacer(Modifier.width(16.dp))
                             Column {
-                                Text(Formatters.time(visit.scheduledAt), style = AppType.ScoreXL.copy(fontSize = 40.sp), color = AppColors.HeroInk)
+                                Text(Formatters.time(visit.scheduledAt), style = AppType.ScoreXL.copy(fontSize = 44.sp), color = AppColors.HeroInk)
                                 Text(Formatters.date(visit.scheduledAt), style = AppType.Title.copy(fontSize = 16.sp), color = AppColors.InkPrimary)
                                 Text(stringResource(R.string.plan_you_earn, Formatters.rupiah(visit.payout)), style = AppType.BodyMuted)
                             }
@@ -299,7 +299,6 @@ fun PlanVisitDetailScreen(visitId: String, onBack: () -> Unit, onChat: (subscrip
                     }
                     FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.checklist), horizontalAlignment = Alignment.Start) {
                         visit.unitList.forEachIndexed { index, unit ->
-                            if (index > 0) HorizontalDivider(color = AppColors.Hairline)
                             val done = visit.status == "COMPLETED" || index in checked
                             Row(
                                 Modifier.fillMaxWidth()

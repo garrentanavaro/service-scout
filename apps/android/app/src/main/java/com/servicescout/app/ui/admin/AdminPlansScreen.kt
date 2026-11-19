@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -267,12 +266,20 @@ private fun PlansContent(
         Spacer(Modifier.height(4.dp))
         FloatingCard(Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Sphere(data.activeSubscribers.toString(), AppColors.Mint[2], label = stringResource(R.string.stat_subscribers), size = 64.dp)
-                Sphere(data.plans.size.toString(), AppColors.Slate[1], label = stringResource(R.string.stat_plans), size = 64.dp)
-                Sphere(Formatters.compactNumber(data.revenue), AppColors.Ice[1], unit = stringResource(R.string.unit_rupiah), label = stringResource(R.string.stat_revenue), size = 64.dp)
+                Sphere(data.activeSubscribers.toString(), AppColors.Mint[0], label = stringResource(R.string.stat_subscribers), size = 72.dp)
+                // Millions read as "18,9 jt"; smaller totals stay in rupiah
+                val inMillions = data.revenue >= 1_000_000
+                Sphere(
+                    if (inMillions) String.format(java.util.Locale("id", "ID"), "%.1f", data.revenue / 1_000_000) else Formatters.compactNumber(data.revenue),
+                    AppColors.Butter,
+                    unit = stringResource(if (inMillions) R.string.unit_million else R.string.unit_rupiah),
+                    label = stringResource(R.string.stat_revenue),
+                    size = 72.dp,
+                )
+                Sphere(data.plans.size.toString(), AppColors.Ice[1], label = stringResource(R.string.stat_plans), size = 72.dp)
             }
         }
-        PillButton(stringResource(R.string.add_plan), onAdd, kind = ButtonKind.Secondary, size = ButtonSize.Small, leadingIcon = Icons.Rounded.Add)
+        PillButton(stringResource(R.string.add_plan), onAdd, kind = ButtonKind.Secondary, size = ButtonSize.Small)
         data.plans.forEach { plan ->
             FloatingCard(Modifier.fillMaxWidth(), onClick = { onEdit(plan) }, horizontalAlignment = Alignment.Start, contentPadding = 16.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -291,7 +298,7 @@ private fun PlansContent(
                 }
                 Text(
                     "${Formatters.rupiah(plan.price)} ${stringResource(if (plan.period == "MONTH") R.string.plan_per_MONTH else R.string.plan_per_YEAR)}",
-                    style = AppType.SerifName.copy(fontSize = 18.sp),
+                    style = AppType.Title.copy(fontSize = 18.sp),
                     color = AppColors.InkPrimary,
                 )
                 Text(planSummary(plan), style = AppType.BodyMuted)

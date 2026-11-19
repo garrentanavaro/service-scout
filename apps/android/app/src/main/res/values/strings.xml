@@ -23,6 +23,7 @@
 
     <!-- Meta chips -->
     <string name="unit_rupiah">Rp</string>
+    <string name="unit_million">jt</string>
     <string name="unit_km">km</string>
     <string name="cd_rating">Rating</string>
     <string name="cd_distance">Distance</string>
@@ -143,10 +144,10 @@
     <string name="matches_empty_tips_title">Try one of these</string>
     <string name="matches_tip_widen">Widen the search area</string>
     <string name="matches_tip_widen_body">Look up to %1$d km away</string>
-    <string name="matches_tip_later">Try again later</string>
-    <string name="matches_tip_later_body">More technicians come online during the day</string>
+    <string name="matches_tip_later">Pick a later time</string>
+    <string name="matches_tip_later_body">More technicians are free tomorrow</string>
     <string name="matches_tip_notify">Get notified</string>
-    <string name="matches_tip_notify_body">We\'ll tell you as soon as a technician is free</string>
+    <string name="matches_tip_notify_body">We\'ll tell you when one is online</string>
     <string name="matches_notify_me">Notify me when one is free</string>
     <string name="matches_notify_on">We\'ll notify you when one is free</string>
     <string name="matches_notify_failed">Couldn\'t turn that on. Please try again.</string>
@@ -897,6 +898,11 @@
     </plurals>
     <string name="rule_cap">Maximum total</string>
     <string name="rule_cap_desc">Adjustments together never add more than this</string>
+    <string name="pricing_platform">Platform</string>
+    <string name="pricing_service_fee">Service fee</string>
+    <string name="pricing_service_fee_desc">From the technician\'s share of each job</string>
+    <string name="pricing_check_fee">Check visit fee</string>
+    <string name="pricing_check_fee_desc">From the technician\'s share of a check visit</string>
     <string name="pricing_example">Example: a certified technician on %1$s %2$s charges %3$s.</string>
     <string name="field_percent">Adjustment (%)</string>
     <string name="field_percent_hint">Use a minus sign to lower the price, e.g. -10</string>

@@ -26,7 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Schedule
@@ -291,7 +291,7 @@ private fun NoTechniciansNearby(
                 TipRow(Icons.Outlined.OpenWith, stringResource(R.string.matches_tip_widen), stringResource(R.string.matches_tip_widen_body, wideKm))
                 TipRow(Icons.Outlined.Schedule, stringResource(R.string.matches_tip_later), stringResource(R.string.matches_tip_later_body))
                 if (notifyMe != null) {
-                    TipRow(Icons.Outlined.NotificationsNone, stringResource(R.string.matches_tip_notify), stringResource(R.string.matches_tip_notify_body))
+                    TipRow(Icons.Outlined.NotificationsActive, stringResource(R.string.matches_tip_notify), stringResource(R.string.matches_tip_notify_body))
                 }
             }
             Spacer(Modifier.height(16.dp))

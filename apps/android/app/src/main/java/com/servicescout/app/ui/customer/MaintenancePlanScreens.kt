@@ -249,7 +249,7 @@ private fun PlanCard(plan: MaintenancePlan, selected: Boolean, onClick: () -> Un
         }
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(Formatters.rupiah(plan.price), style = AppType.SerifName.copy(fontSize = 22.sp), color = AppColors.InkPrimary)
+            Text(Formatters.rupiah(plan.price), style = AppType.Title.copy(fontSize = 22.sp), color = AppColors.InkPrimary)
             Spacer(Modifier.width(4.dp))
             Text(perPeriod(plan.period), style = AppType.Micro, color = AppColors.InkSecondary, modifier = Modifier.padding(bottom = 3.dp))
         }
@@ -278,10 +278,10 @@ private fun MyPlanContent(
             ToneChip(stringResource(R.string.plan_status_active), AppColors.Primary)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HeroRing(used.toFloat() / sub.visitsTotal.coerceAtLeast(1), "$used/${sub.visitsTotal}", diameter = 104.dp)
+                HeroRing(used.toFloat() / sub.visitsTotal.coerceAtLeast(1), "$used/${sub.visitsTotal}", diameter = 116.dp)
                 Spacer(Modifier.width(16.dp))
                 Column {
-                    Text(stringResource(R.string.plan_name, sub.plan.name), style = AppType.SerifName.copy(fontSize = 24.sp), color = AppColors.HeroInk)
+                    Text(stringResource(R.string.plan_name, sub.plan.name), style = AppType.Title.copy(fontSize = 20.sp), color = AppColors.HeroInk)
                     Text(pluralStringResource(R.plurals.plan_visits_used, sub.visitsTotal, used, sub.visitsTotal), style = AppType.Title.copy(fontSize = 16.sp), color = AppColors.InkPrimary)
                     sub.endsAt?.let { Text(stringResource(R.string.plan_active_until, Formatters.fullDate(it)), style = AppType.BodyMuted) }
                 }

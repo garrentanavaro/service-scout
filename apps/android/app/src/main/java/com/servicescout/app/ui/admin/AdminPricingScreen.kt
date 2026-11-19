@@ -36,6 +36,7 @@ import com.servicescout.app.data.repository.AdminRepository
 import com.servicescout.app.ui.components.CenteredState
 import com.servicescout.app.ui.components.ConfirmSheet
 import com.servicescout.app.ui.components.ErrorState
+import com.servicescout.app.data.repository.RemoteConfig
 import com.servicescout.app.ui.components.FloatingCard
 import com.servicescout.app.ui.components.InputField
 import com.servicescout.app.ui.components.ListRow
@@ -208,6 +209,11 @@ private fun PricingContent(
             RuleRow(stringResource(R.string.rule_new), pluralStringResource(R.plurals.rule_new_desc, settings.newTechMaxJobs, settings.newTechMaxJobs), settings.newTechPct, { onEdit(PricingRule.New) }, divider = true)
             RuleRow(stringResource(R.string.rule_cap), stringResource(R.string.rule_cap_desc), settings.maxTotalPct, { onEdit(PricingRule.Cap) })
         }
+        // Read-only: these two rates are set on the server
+        FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.pricing_platform), horizontalAlignment = Alignment.Start) {
+            PlatformRow(stringResource(R.string.pricing_service_fee), stringResource(R.string.pricing_service_fee_desc), RemoteConfig.current.commissionRate, divider = true)
+            PlatformRow(stringResource(R.string.pricing_check_fee), stringResource(R.string.pricing_check_fee_desc), RemoteConfig.current.checkCommissionRate)
+        }
         if (example != null) {
             // Same rounding as the server: to the nearest Rp 1.000
             val certified = (example.basePrice * (1 + min(settings.certifiedPct, settings.maxTotalPct) / 100) / 1000).roundToLong() * 1000.0
@@ -219,6 +225,16 @@ private fun PricingContent(
         }
         Spacer(Modifier.height(32.dp))
     }
+}
+
+@Composable
+private fun PlatformRow(title: String, description: String, rate: Double, divider: Boolean = false) {
+    ListRow(
+        title,
+        subtitle = description,
+        trailing = { Text("${(rate * 100).roundToLong()}%", style = AppType.RowTitle, color = AppColors.InkPrimary) },
+        showDivider = divider,
+    )
 }
 
 @Composable
