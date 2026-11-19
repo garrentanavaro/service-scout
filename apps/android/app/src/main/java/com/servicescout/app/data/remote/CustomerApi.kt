@@ -170,6 +170,9 @@ interface TechnicianDashboardApi {
     @PUT("technician/documents/{type}")
     suspend fun uploadDocument(@Path("type") type: String, @Body body: DocumentUploadRequest): TechnicianDocument
 
+    @POST("technician/documents/submit")
+    suspend fun submitDocuments(): com.servicescout.app.data.model.DocumentsSubmitted
+
     @GET("technician/promotions")
     suspend fun getPromotions(): PromotionOverview
 

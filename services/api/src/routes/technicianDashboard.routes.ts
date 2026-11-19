@@ -23,6 +23,7 @@ router.get('/bookings/:id', TechnicianController.getBookingById);
 router.get('/earnings', TechnicianController.getEarnings);
 router.get('/documents', TechnicianController.getDocuments);
 router.put('/documents/:type', validate(documentSchema), TechnicianController.uploadDocument);
+router.post('/documents/submit', TechnicianController.submitDocuments);
 router.get('/promotions', TechnicianController.getPromotions);
 router.post('/promotions', validate(promotionSchema), TechnicianController.startPromotion);
 router.post('/promotions/:id/refresh', TechnicianController.refreshPromotion);

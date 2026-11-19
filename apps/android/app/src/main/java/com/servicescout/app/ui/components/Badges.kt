@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material3.HorizontalDivider
@@ -58,12 +59,18 @@ fun CertifiedPill(modifier: Modifier = Modifier) =
 fun PromotedPill(modifier: Modifier = Modifier) =
     BadgePill(Icons.Rounded.Bolt, stringResource(R.string.badge_promoted), AppColors.AccentInk, AppColors.AccentSoft, modifier)
 
-/** Saved, Certified and Promoted in one row; draws nothing when none apply. */
+/** The technician bought the Verified badge (T9). */
 @Composable
-fun TechnicianBadges(saved: Boolean, certified: Boolean, promoted: Boolean, modifier: Modifier = Modifier) {
-    if (!saved && !certified && !promoted) return
+fun VerifiedPill(modifier: Modifier = Modifier) =
+    BadgePill(Icons.Outlined.Verified, stringResource(R.string.badge_verified), AppColors.Primary, AppColors.Ice[3], modifier)
+
+/** Saved, Verified, Certified and Promoted in one row; draws nothing when none apply. */
+@Composable
+fun TechnicianBadges(saved: Boolean, certified: Boolean, promoted: Boolean, modifier: Modifier = Modifier, verified: Boolean = false) {
+    if (!saved && !certified && !promoted && !verified) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (saved) SavedPill()
+        if (verified) VerifiedPill()
         if (certified) CertifiedPill()
         if (promoted) PromotedPill()
     }

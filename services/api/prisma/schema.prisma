@@ -148,6 +148,7 @@ model Technician {
   totalReviews       Int                @default(0)
   isAvailable        Boolean            @default(false)
   isCertified        Boolean            @default(false) // certificate accepted by an admin (+price adjustment, badge)
+  documentsSubmittedAt DateTime?        // T8 "Submit for review"
   latitude           Float?             // GPS coordinates for distance matching
   longitude          Float?
   createdAt          DateTime           @default(now())
@@ -167,6 +168,8 @@ enum DocumentType {
   ID_CARD
   CERTIFICATE
   SELFIE
+  TOOLS       // required: the technician's tools and workspace
+  PORTFOLIO   // optional: before/after photos of past jobs
 }
 
 enum DocumentStatus {
@@ -208,7 +211,7 @@ model PricingSettings {
 model Promotion {
   id           String        @id @default(uuid())
   technicianId String
-  plan         String        // WEEK or MONTH
+  plan         String        // WEEK, TWO_WEEKS or MONTH (Promoted), or BADGE (Verified badge, a year)
   days         Int
   price        Float
   status       PaymentStatus @default(PENDING)

@@ -36,7 +36,8 @@ export class TechnicianService {
     }
     const isFavorite = viewerId ? await FavoriteService.isFavorite(viewerId, id) : false;
     const isPromoted = (await PromotionService.promotedIds([id])).has(id);
-    return { ...tech, isFavorite, isPromoted };
+    const isVerified = (await PromotionService.verifiedIds([id])).has(id);
+    return { ...tech, isFavorite, isPromoted, isVerified };
   }
 
   static async getReviews(technicianId: string, page = 1, limit = 10) {
@@ -72,7 +73,7 @@ export class TechnicianService {
       PricingService.settings(),
       PricingService.completedJobs([tech.id]),
       PromotionService.promotedIds([tech.id]),
-      prisma.promotion.findFirst({ where: { technicianId: tech.id, status: 'PAID', endsAt: { gt: new Date() } }, orderBy: { endsAt: 'desc' } }),
+      prisma.promotion.findFirst({ where: { technicianId: tech.id, status: 'PAID', endsAt: { gt: new Date() }, plan: { not: 'BADGE' } }, orderBy: { endsAt: 'desc' } }),
     ]);
     const facts = { ...tech, completedJobs: jobs.get(tech.id) ?? 0 };
     const { adjustments, totalPercent } = PricingService.adjustmentsFor(facts, settings);

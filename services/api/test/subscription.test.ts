@@ -45,6 +45,12 @@ describe('maintenance plans', () => {
     expect(sub.visits.every(v => v.payout === 132_000)).toBe(true);
   });
 
+  it('marks the plan with the most active subscribers as most popular', async () => {
+    const customer = await createCustomer();
+    const res = await api().get('/plans').set('Authorization', customer.token);
+    expect(res.body.find((p: any) => p.id === planId)).toMatchObject({ popular: true });
+  });
+
   it('refuses a unit the plan does not cover and a second active plan', async () => {
     const customer = await createCustomer();
     const fridge = await createCategory(130_000, 'Refrigerator');

@@ -36,11 +36,15 @@ export class SubscriptionService {
 
   /** C15: plans open for sign-up, with the names of the services they cover. */
   static async plans() {
-    const [plans, categories] = await Promise.all([
+    const [plans, categories, counts] = await Promise.all([
       prisma.subscriptionPlan.findMany({ where: { active: true }, orderBy: [{ period: 'asc' }, { price: 'asc' }] }), // yearly plans first
       prisma.serviceCategory.findMany(),
+      prisma.customerSubscription.groupBy({ by: ['planId'], where: { status: 'ACTIVE' }, _count: { _all: true } }),
     ]);
-    return plans.map(p => ({ ...p, categories: categories.filter(c => p.categoryIds.includes(c.id)) }));
+    // C15 "Most popular": the plan with the most active subscribers, when one clearly leads
+    const ranked = counts.map(c => ({ planId: c.planId, n: c._count._all })).sort((a, b) => b.n - a.n);
+    const popularId = ranked.length > 0 && ranked[0].n > 0 && ranked[0].n !== ranked[1]?.n ? ranked[0].planId : null;
+    return plans.map(p => ({ ...p, categories: categories.filter(c => p.categoryIds.includes(c.id)), popular: p.id === popularId }));
   }
 
   /** AD10: every plan with its active subscriber count, plus totals. */

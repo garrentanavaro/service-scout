@@ -1,6 +1,9 @@
 import { PrismaClient, DocumentType } from '@prisma/client';
 const prisma = new PrismaClient();
 
+/** T8: what an admin needs before approving. The certificate and portfolio are optional. */
+export const REQUIRED_DOCUMENTS: DocumentType[] = ['ID_CARD', 'SELFIE', 'TOOLS'];
+
 export class DocumentService {
   private static async technicianId(userId: string) {
     const tech = await prisma.technician.findUnique({ where: { userId }, select: { id: true } });
@@ -27,6 +30,16 @@ export class DocumentService {
       ...(type === 'CERTIFICATE' ? [prisma.technician.update({ where: { id: technicianId }, data: { isCertified: false } })] : []),
     ]);
     return document;
+  }
+
+  /** T8 "Submit for review": every required document is uploaded and none is waiting for a new photo. */
+  static async submit(userId: string) {
+    const technicianId = await this.technicianId(userId);
+    const docs = await prisma.technicianDocument.findMany({ where: { technicianId, type: { in: REQUIRED_DOCUMENTS } } });
+    const ready = REQUIRED_DOCUMENTS.every(type => docs.some(d => d.type === type && d.status !== 'REUPLOAD'));
+    if (!ready) throw { code: 'BAD_REQUEST', message: 'Upload your ID card, a selfie with it and a photo of your tools first' };
+    const tech = await prisma.technician.update({ where: { id: technicianId }, data: { documentsSubmittedAt: new Date() } });
+    return { documentsSubmittedAt: tech.documentsSubmittedAt };
   }
 
   /** Admin (AD3): accept a document or ask for a new one. An accepted certificate makes the technician Certified. */

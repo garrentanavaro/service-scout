@@ -59,6 +59,8 @@ data class TechnicianMatch(
     val isCertified: Boolean = false,
     /** Has a paid boost running (T9). Only breaks ties after rating in matching. */
     val isPromoted: Boolean = false,
+    /** Bought the Verified badge (T9). */
+    val isVerified: Boolean = false,
     /** How [basePrice] was built from the category's standard price; null outside matching. */
     val pricing: TechnicianPricing? = null,
 )
@@ -151,6 +153,8 @@ data class TechnicianProfile(
     val isPromoted: Boolean = false,
     val promotedUntil: String? = null,
     val documents: List<TechnicianDocument> = emptyList(),
+    /** T8 "Submit for review"; null until the technician sends their documents. */
+    val documentsSubmittedAt: String? = null,
     /** Left out by PATCH /technician/profile; only GET returns it. */
     val pricing: ProfilePricing? = null,
 )
@@ -189,7 +193,15 @@ data class PromotionOverview(
     val pending: PendingPromotion? = null,
     val canBuy: Boolean = false,
     val sandbox: Boolean = true,
+    val badge: BadgeOffer? = null,
 )
+
+/** T9 Verified badge: its price, when the running one ends (null = none), and whether this technician may buy it. */
+@Serializable
+data class BadgeOffer(val price: Double, val endsAt: String? = null, val canBuy: Boolean = false)
+
+@Serializable
+data class DocumentsSubmitted(val documentsSubmittedAt: String? = null)
 
 @Serializable
 data class PromotionPlan(val plan: String, val days: Int, val price: Double)
@@ -478,6 +490,8 @@ data class MaintenancePlan(
     val categories: List<ServiceCategory> = emptyList(),
     /** Admin list only: active subscribers. */
     val subscribers: Int = 0,
+    /** C15 "Most popular": the plan most customers are on. */
+    val popular: Boolean = false,
 )
 
 /** An appliance the plan covers, e.g. "Living room AC" (AC). */

@@ -179,7 +179,7 @@ erDiagram
     }
     TechnicianDocument {
         uuid technicianId
-        DocumentType type "ID_CARD | CERTIFICATE | SELFIE (one each)"
+        DocumentType type "ID_CARD | SELFIE | TOOLS (required) | CERTIFICATE | PORTFOLIO (one each)"
         string url
         DocumentStatus status "PENDING | ACCEPTED | REUPLOAD"
         string note "why a new upload is needed"
@@ -223,7 +223,7 @@ erDiagram
     }
     Promotion {
         uuid technicianId
-        string plan "WEEK | MONTH"
+        string plan "WEEK | TWO_WEEKS | MONTH | BADGE"
         float price
         PaymentStatus status
         string orderId "Midtrans, PR-..."
@@ -577,10 +577,11 @@ utils/         jwt, password hashing (bcrypt), haversine
 | PATCH | `/technician/plan-visits/:id/complete` | technician | Finish it with an optional `note` (max 300) for the next visit |
 | PATCH | `/technician/plan-visits/:id/reschedule/accept` (or `/decline`) | technician | Answer the customer's new time: accept moves the visit, decline keeps it |
 | POST | `/technician/plans/:subscriptionId/take` | technician (4.7+) | Take an open plan; 409 if someone else was first |
-| GET | `/technician/documents` | technician | Own documents (ID card, certificate, selfie) with status and the admin's note |
-| PUT | `/technician/documents/:type` | technician | Upload or replace `ID_CARD`, `CERTIFICATE` or `SELFIE` (`url` from `/upload`). It goes back to review; a new certificate removes Certified until it is accepted |
-| GET | `/technician/promotions` | technician | Boost plans (`WEEK` 7 days Rp 49.000, `MONTH` 30 days Rp 149.000), the boost running now, a payment page still open, and `canBuy` (approved technicians only) |
-| POST | `/technician/promotions` | technician | Start a boost: `plan`. Returns the Midtrans page `{ promotionId, orderId, redirectUrl, sandbox }`; an open page for the same plan is reused |
+| GET | `/technician/documents` | technician | Own documents (ID card, selfie, tools & workspace, certificate, portfolio) with status and the admin's note |
+| PUT | `/technician/documents/:type` | technician | Upload or replace `ID_CARD`, `SELFIE`, `TOOLS`, `CERTIFICATE` or `PORTFOLIO` (`url` from `/upload`). It goes back to review; a new certificate removes Certified until it is accepted |
+| POST | `/technician/documents/submit` | technician | T8 "Submit for review": needs `ID_CARD`, `SELFIE` and `TOOLS` uploaded and none sent back. Saves `documentsSubmittedAt` |
+| GET | `/technician/promotions` | technician | Promoted plans (`WEEK` 7 days Rp 25.000, `TWO_WEEKS` 14 days Rp 50.000, `MONTH` 30 days Rp 100.000), `badge` (Verified badge Rp 49.000 a year: `endsAt` of the running one, `canBuy` = approved and certified), the boost running now, a payment page still open, and `canBuy` (approved technicians only) |
+| POST | `/technician/promotions` | technician | Start a boost or the badge: `plan` (`WEEK`, `TWO_WEEKS`, `MONTH` or `BADGE`). Returns the Midtrans page `{ promotionId, orderId, redirectUrl, sandbox }`; an open page for the same plan is reused |
 | POST | `/technician/promotions/:id/refresh` | technician | Ask Midtrans about the boost payment and return the overview. A paid boost starts now, or when the running one ends |
 | PATCH | `/technician/availability` | technician | Go online/offline |
 | GET | `/technician/bookings` | technician | All own bookings |
@@ -821,7 +822,7 @@ Verified against the current code.
 
 **Decisions the team still has to make**
 
-- **Prices are examples:** boosts (Rp 49.000 a week, Rp 149.000 a month, in `PROMOTION_PLANS`, not editable in the app) and plans (Home Rp 540.000/year, Family Rp 1.290.000/year, Business Rp 450.000/month, editable in AD10).
+- **Prices are examples:** Promoted (Rp 25.000 a week, Rp 50.000 for 2 weeks, Rp 100.000 a month), the Verified badge (Rp 49.000 a year, in `PROMOTION_PLANS`, not editable in the app) and plans (Home Rp 540.000/year, Family Rp 1.290.000/year, Business Rp 450.000/month, editable in AD10).
 - **Email provider:** codes go out through any SMTP server in `.env`. For production pick a sending service and set up its domain (SPF/DKIM) so codes don't land in spam.
 - **Do documents gate approval?** Today an admin can approve a technician whose documents are still in review; only the Certified badge depends on a document.
 - **Is a boost worth buying?** It only breaks ties after rating in matching, which keeps matching fair but makes the effect small.

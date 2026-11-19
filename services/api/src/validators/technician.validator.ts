@@ -18,7 +18,7 @@ export const documentSchema = z.object({
 });
 
 export const promotionSchema = z.object({
-  body: z.object({ plan: z.enum(['WEEK', 'MONTH']) })
+  body: z.object({ plan: z.enum(['WEEK', 'TWO_WEEKS', 'MONTH', 'BADGE']) })
 });
 
 export const updateAvailabilitySchema = z.object({

@@ -62,6 +62,8 @@ data class PricingState(
     val settings: PricingSettings? = null,
     /** For the worked example under the rules. */
     val example: ServiceCategory? = null,
+    /** Standard price per category, edited right here. */
+    val categories: List<ServiceCategory> = emptyList(),
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val error: String? = null,
@@ -81,10 +83,27 @@ class AdminPricingViewModel @Inject constructor(
             _state.value = _state.value.copy(isLoading = true, error = null)
             _state.value = try {
                 val categories = runCatching { repository.categories() }.getOrDefault(emptyList()).map { it.category }
-                PricingState(settings = repository.pricing(), example = categories.firstOrNull { it.name == "AC" } ?: categories.firstOrNull(), isLoading = false)
+                PricingState(settings = repository.pricing(), example = categories.firstOrNull { it.name == "AC" } ?: categories.firstOrNull(), categories = categories, isLoading = false)
             } catch (e: Exception) {
                 _state.value.copy(isLoading = false, error = userMessage(e))
             }
+        }
+    }
+
+    /** Saves a category's standard price (same as editing it in Categories). */
+    fun savePrice(category: ServiceCategory, price: Double, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isSaving = true)
+            val ok = try {
+                val saved = repository.saveCategory(category.id, category.name, category.description, price).category
+                val categories = _state.value.categories.map { if (it.id == saved.id) saved else it }
+                _state.value = _state.value.copy(categories = categories, example = categories.firstOrNull { it.id == _state.value.example?.id } ?: _state.value.example)
+                true
+            } catch (_: Exception) {
+                false
+            }
+            _state.value = _state.value.copy(isSaving = false)
+            onDone(ok)
         }
     }
 
@@ -118,6 +137,7 @@ fun AdminPricingScreen(onBack: () -> Unit, onOpenCategories: () -> Unit) {
     val savedText = stringResource(R.string.pricing_saved)
     val failedText = stringResource(R.string.toast_action_failed)
     var draft by remember { mutableStateOf<RuleDraft?>(null) }
+    var priceDraft by remember { mutableStateOf<Pair<ServiceCategory, String>?>(null) }
 
     Box(Modifier.fillMaxSize().canvasBackground()) {
         Column(Modifier.fillMaxSize()) {
@@ -126,10 +146,40 @@ fun AdminPricingScreen(onBack: () -> Unit, onOpenCategories: () -> Unit) {
             when {
                 settings == null && state.isLoading -> LoadingPattern(Modifier.padding(top = 8.dp))
                 settings == null -> CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
-                else -> PricingContent(settings, state.example, onOpenCategories, onEdit = { draft = draftFor(it, settings) }, Modifier.weight(1f))
+                else -> PricingContent(
+                    settings, state.example, state.categories, onOpenCategories,
+                    onEdit = { draft = draftFor(it, settings) },
+                    onEditPrice = { c -> priceDraft = c to c.basePrice.toLong().toString() },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
         ToastHost(toastState, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp))
+    }
+
+    priceDraft?.let { (category, text) ->
+        val price = text.toDoubleOrNull()
+        ConfirmSheet(
+            title = stringResource(R.string.pricing_edit_standard, category.name),
+            confirmText = stringResource(R.string.save),
+            confirmEnabled = price != null && price >= 1_000,
+            loading = state.isSaving,
+            onConfirm = {
+                price?.let {
+                    viewModel.savePrice(category, it) { ok ->
+                        if (ok) { priceDraft = null; toastState.show(savedText, ToastTone.Primary) } else toastState.show(failedText)
+                    }
+                }
+            },
+            onDismiss = { priceDraft = null },
+        ) {
+            InputField(
+                text,
+                { priceDraft = category to it.filter(Char::isDigit).take(9) },
+                label = stringResource(R.string.unit_rupiah),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+        }
     }
 
     val settings = state.settings
@@ -179,8 +229,10 @@ fun AdminPricingScreen(onBack: () -> Unit, onOpenCategories: () -> Unit) {
 private fun PricingContent(
     settings: PricingSettings,
     example: ServiceCategory?,
+    categories: List<ServiceCategory>,
     onOpenCategories: () -> Unit,
     onEdit: (PricingRule) -> Unit,
+    onEditPrice: (ServiceCategory) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -189,15 +241,19 @@ private fun PricingContent(
     ) {
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.pricing_rules_intro), style = AppType.BodyMuted, modifier = Modifier.padding(horizontal = 4.dp))
-        FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, contentPadding = AppSpacing.CardPadding - AppSpacing.RowVertical) {
-            Box(Modifier.padding(horizontal = AppSpacing.RowVertical)) {
+        FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.pricing_standard_per_category), horizontalAlignment = Alignment.Start) {
+            categories.forEach { c ->
                 ListRow(
-                    stringResource(R.string.pricing_standard_prices),
-                    subtitle = stringResource(R.string.pricing_standard_body),
-                    trailing = { Text("›", style = AppType.Title, color = AppColors.InkTertiary) },
-                    onClick = onOpenCategories,
+                    c.name,
+                    trailing = { Text(Formatters.rupiah(c.basePrice) + "  ›", style = AppType.RowTitle, color = AppColors.InkPrimary) },
+                    onClick = { onEditPrice(c) },
                 )
             }
+            ListRow(
+                stringResource(R.string.pricing_manage_categories),
+                trailing = { Text("›", style = AppType.Title, color = AppColors.InkTertiary) },
+                onClick = onOpenCategories,
+            )
         }
         FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.pricing_adjustments), horizontalAlignment = Alignment.Start) {
             RuleRow(stringResource(R.string.rule_certified), stringResource(R.string.rule_certified_desc), settings.certifiedPct, { onEdit(PricingRule.Certified) }, divider = true)
@@ -212,7 +268,12 @@ private fun PricingContent(
         // Read-only: these two rates are set on the server
         FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.pricing_platform), horizontalAlignment = Alignment.Start) {
             PlatformRow(stringResource(R.string.pricing_service_fee), stringResource(R.string.pricing_service_fee_desc), RemoteConfig.current.commissionRate, divider = true)
-            PlatformRow(stringResource(R.string.pricing_check_fee), stringResource(R.string.pricing_check_fee_desc), RemoteConfig.current.checkCommissionRate)
+            PlatformRow(stringResource(R.string.pricing_check_fee), stringResource(R.string.pricing_check_fee_desc), RemoteConfig.current.checkCommissionRate, divider = true)
+            ListRow(
+                stringResource(R.string.pricing_verified_badge),
+                subtitle = stringResource(R.string.pricing_verified_badge_desc),
+                trailing = { Text(stringResource(R.string.pricing_per_year, Formatters.rupiah(RemoteConfig.current.verifiedBadgePrice)), style = AppType.RowTitle, color = AppColors.InkPrimary) },
+            )
         }
         if (example != null) {
             // Same rounding as the server: to the nearest Rp 1.000
@@ -299,6 +360,7 @@ private fun signedNumber(input: String, allowMinus: Boolean): String {
 @Composable
 private fun PricingPreview() {
     Column(Modifier.canvasBackground()) {
-        PricingContent(PricingSettings(), ServiceCategory("ac", "AC", null, 130000.0), {}, {})
+        val ac = ServiceCategory("ac", "AC", null, 130000.0)
+        PricingContent(PricingSettings(), ac, listOf(ac, ServiceCategory("wh", "Water Heater", null, 100000.0)), {}, onEdit = {}, onEditPrice = {})
     }
 }

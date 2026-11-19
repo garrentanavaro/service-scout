@@ -113,7 +113,7 @@ async function main() {
   await technician('Hadi Wijaya', 'hadi', { serviceAreas: ['Tangerang'], verificationStatus: 'REJECTED', isAvailable: false }, [washer], 30);
 
   // Documents: Budi's all accepted, Fajar's waiting for review (AD3)
-  for (const type of ['ID_CARD', 'CERTIFICATE', 'SELFIE'] as const) {
+  for (const type of ['ID_CARD', 'CERTIFICATE', 'SELFIE', 'TOOLS', 'PORTFOLIO'] as const) {
     await prisma.technicianDocument.create({ data: { technicianId: budi.tech.id, type, url: `/uploads/demo-${type.toLowerCase()}.jpg`, status: 'ACCEPTED', reviewedAt: ago(150 * DAY), createdAt: ago(160 * DAY) } });
     await prisma.technicianDocument.create({ data: { technicianId: fajar.tech.id, type, url: `/uploads/demo-${type.toLowerCase()}.jpg`, createdAt: ago(2 * DAY) } });
   }
@@ -294,7 +294,11 @@ async function main() {
 
   // Andi has a week-long boost running (Promoted badge)
   await prisma.promotion.create({
-    data: { technicianId: andi.tech.id, plan: 'WEEK', days: 7, price: 49000, status: 'PAID', orderId: `PR-demo-${Date.now()}`, method: 'EWALLET', startsAt: ago(2 * DAY), endsAt: ahead(5 * DAY), createdAt: ago(2 * DAY) },
+    data: { technicianId: andi.tech.id, plan: 'WEEK', days: 7, price: 25000, status: 'PAID', orderId: `PR-demo-${Date.now()}`, method: 'EWALLET', startsAt: ago(2 * DAY), endsAt: ahead(5 * DAY), createdAt: ago(2 * DAY) },
+  });
+  // Budi bought the Verified badge (T9 shows it as Active)
+  await prisma.promotion.create({
+    data: { technicianId: budi.tech.id, plan: 'BADGE', days: 365, price: 49000, status: 'PAID', orderId: `PR-demo-badge-${Date.now()}`, method: 'QRIS', startsAt: ago(45 * DAY), endsAt: ahead(320 * DAY), createdAt: ago(45 * DAY) },
   });
 
   console.log('Demo data ready. Log in with password', PASSWORD + ':');

@@ -2,7 +2,7 @@
 
 Phase 16, checked 19 Nov 2026 against the Figma page **03–07 Screens & flows 2**. Each screen was compared side by side with the app on the emulator (demo data from `npm run seed:demo`), in light mode and, for a sample, dark mode.
 
-**Legend:** ✅ matches · 🔧 fixed in this phase · ➕ the app does more than the frame (kept on purpose) · ⚠️ open: needs a product decision
+**Legend:** ✅ matches · 🔧 changed in this phase to match · ➕ the app does more than the frame (kept on purpose) · ⏭️ left out (see the end)
 
 ## Screens
 
@@ -10,31 +10,26 @@ Phase 16, checked 19 Nov 2026 against the Figma page **03–07 Screens & flows 2
 |---|---|---|---|
 | A5 Forgot password | `133:7759` and the next three | ✅ | Same title, copy and button. The code and new-password steps follow the same layout |
 | C2 Pick location / Map | `133:7630` | ✅ ➕ | Real OpenStreetMap tiles instead of the placeholder grid. Saved-address chips (Home, Office) and a "turn on location" hint are extra |
-| C4 No technicians found | `133:7084` | 🔧 | Tip copy now matches ("Pick a later time", "We'll tell you when one is online") and the bell icon is the ringing one. "Notify me when one is free" works since phase 15 |
-| C10 Notifications | `133:5532` | ✅ | The frame shows the empty state, which the app has with the same copy. The filled list is extra (it isn't drawn in Figma) |
-| C15 Maintenance plans | `133:8734` | 🔧 ⚠️ | Prices now use the sans title like the frame. Same headline, perks and cards. The "Most popular" badge and "Save 10%" lines are missing (see open decisions) |
-| C15 Plan checkout | `133:9303` | ✅ ⚠️ | Same plan, units, first visit and address sections. The app takes the address as text with a pin instead of a saved-address row, and shows only "Pay today" without the visits × units and discount lines (see open decisions) |
-| C15 My plan | `133:8782` | 🔧 ➕ | Plan name now uses the sans title like the frame, ring slightly bigger. The list of all four visits (with their own reschedule) is extra |
-| T7 Profile | `133:6224` | ✅ ➕ | Rows have subtitles (documents accepted, "Stand out in matching"), plus Appearance, Help and the work location. Base price isn't editable: prices come from AD9 |
-| T8 Verification documents | `133:8561` | ⚠️ | See open decisions |
-| T9 Boost your profile | `133:8620` | ⚠️ | See open decisions |
+| C4 No technicians found | `133:7084` | 🔧 | Tip copy matches ("Pick a later time", "We'll tell you when one is online"), ringing bell icon. "Notify me when one is free" works since phase 15 |
+| C4 Matches, C5 profile | — | 🔧 | A technician with the Verified badge (T9) shows a Verified pill next to Saved / Certified / Promoted |
+| C10 Notifications | `133:5532` | ✅ | The frame shows the empty state, which the app has with the same copy. The filled list is extra |
+| C15 Maintenance plans | `133:8734` | 🔧 | Prices in the sans title. "Most popular" goes on the plan most customers are on. Yearly plans say "Save N% vs booking each time": the plan used in full (its services in turn up to the unit limit) against booking every visit at standard prices. Monthly plans show no saving |
+| C15 Plan checkout | `133:9303` | 🔧 | Starts with the plan's full set of units (e.g. AC, Water Heater, AC 2), so the visits × units line and the plan discount show like in the frame. Removing units updates both. Address is typed with a pin instead of a saved-address row |
+| C15 My plan | `133:8782` | 🔧 ➕ | Plan name in the sans title, slightly bigger ring. The list of all visits (each can be rescheduled) is extra |
+| T7 Profile | `133:6224` | ✅ ➕ | Rows have subtitles, plus Appearance, Help and the work location. Base price isn't editable: prices come from AD9 |
+| T8 Verification documents | `133:8561` | 🔧 | Rebuilt like the frame: "N of 3 required steps done" with a bar, a Required card (ID card, selfie with ID, tools & workspace) and an "Optional · earns more" card (certificate, portfolio), each row with Upload or its status, and "Submit for review" once the three required photos are in. Approved technicians don't see the button; a new photo goes straight back to review |
+| T9 Boost your profile | `133:8620` | 🔧 | Rebuilt like the frame: "Get seen by more customers", a Verified badge card (Rp 49.000 a year, needs an accepted certificate, shows Active until …) and a Promoted profile card (Rp 25.000 a week; 1 week, 2 weeks or 1 month) with the perks and the buy button inside the card. Both pay through Midtrans |
 | T10 Jobs / Plan visits | `133:8828` | ✅ | The banner says "the amount shown" instead of a fixed Rp 120.000, because the share depends on the plan |
-| T10 Plan visit / Detail | `133:9393` | 🔧 ➕ | Bigger ring and time, checklist without dividers like the frame. Status chip and a Call button are extra |
-| AD1 Dashboard | `133:6446` | ✅ ➕ | Same cards; bookings today, platform totals and revenue are extra (phase 9) |
-| AD3 Technician review | `133:9048` | ✅ | Same layout. The document list follows T8, so it changes with that decision |
-| AD9 Pricing rules | `133:8893` | 🔧 ⚠️ | Added a read-only Platform card (service fee 12%, check visit fee 8%). Standard prices stay in Categories; see open decisions |
-| AD10 Subscription plans | `133:8971` | 🔧 | Bigger spheres, revenue in "jt" like the frame, prices in the sans title, "Add plan" without an icon. The third sphere is Plans, not Renewal (see open decisions) |
+| T10 Plan visit / Detail | `133:9393` | 🔧 ➕ | Bigger ring and time, checklist without dividers. Status chip and a Call button are extra |
+| AD1 Dashboard | `133:6446` | ✅ ➕ | Same cards; bookings today, platform totals and revenue are extra |
+| AD3 Technician review | `133:9048` | 🔧 | Lists the same five documents as T8 (tools & workspace and portfolio added) |
+| AD9 Pricing rules | `133:8893` | 🔧 | "Standard price per category" is listed and edited right here (same data as Categories). The Platform card shows the service fee (12%), the check visit fee (8%) and the Verified badge (Rp 49.000 / yr). Each change saves on its own, so there is no "Save changes" button |
+| AD10 Subscription plans | `133:8971` | 🔧 | Bigger spheres, revenue in "jt", prices in the sans title, "Add plan" without an icon |
 
-## Open decisions
+## Left out
 
-These differ in what the product does, not in how it looks, so they need the team's call before changing code.
-
-1. **T8 / AD3 documents.** Figma has three required steps (ID card, selfie, tools & workspace), an optional certificate and portfolio, a progress bar and "Submit for review". The app has ID card, selfie and an optional certificate, and the admin reviews each upload as it comes. Adding the other two means new document types in the API and in AD3.
-2. **T9 products.** Figma sells a yearly *Verified badge* (Rp 49.000) and a weekly *Promoted profile* (Rp 25.000 a week, 1 / 2 weeks / 1 month). The app sells Promoted only, at Rp 49.000 for 7 days or Rp 149.000 for 30 days. Both sets of prices are examples; pick one.
-3. **AD9 standard prices and service fee.** Figma lists the standard price per category on AD9 and shows a 5% service fee. The app edits standard prices in Categories (AD6) and uses the agreed 12% / 8% commission.
-4. **AD10 renewal rate.** Figma shows a renewal percentage. Nobody has renewed yet (plans can't be renewed in the app), so the app shows the number of plans instead.
-5. **C15 savings.** Figma says "Save 10%" / "Save 15%", marks one plan "Most popular" and shows a discount line at checkout. That needs a rule for the normal price a plan is compared with (for example visits × units × the category price), and a rule for which plan is "most popular". Without them the app would show made-up numbers, so it leaves them out.
-
-## Screens with no frame yet
-
-Built in phases 11–15 and not drawn in Figma: Help, Saved addresses, profile photo, plan visit reschedule, plan chat, the notification permission prompt and the push notifications themselves. Making their frames was planned for this phase but is blocked: the Figma MCP Starter plan ran out of calls, and the browser session isn't logged in to Figma, so nothing can be written to the file.
+- **Service fee 5% (AD9).** The app keeps the agreed 12% commission and 8% on check fees.
+- **Renewal % (AD10).** Plans can't be renewed in the app yet, so there's no number to show. The third sphere is the number of plans.
+- **Portfolio "3 of 6" (T8).** The portfolio is one photo for now; several photos per document type would need a new upload model.
+- **"Shown first in matches within 5 km" (T9).** Matching still ranks by rating first, so the perk says "Shown first in matches when ratings are tied".
+- **Frames for screens Figma doesn't have yet** (Help, Saved addresses, profile photo, plan visit reschedule, plan chat, push notifications). Writing to the Figma file is blocked: the Figma MCP Starter plan ran out of calls and the browser isn't logged in to Figma.

@@ -40,6 +40,9 @@ class TechnicianRepository @Inject constructor(
     suspend fun closeCheckVisit(id: String): TechnicianBooking = api.closeCheckVisit(id)
 
     suspend fun getDocuments(): List<TechnicianDocument> = api.getDocuments()
+
+    /** T8 "Submit for review": the ISO time it was sent. */
+    suspend fun submitDocuments(): String? = api.submitDocuments().documentsSubmittedAt
     /** Uploads the photo, then files it as [type] (ID_CARD, CERTIFICATE, SELFIE); it goes back to review. */
     suspend fun uploadDocument(context: Context, type: String, uri: Uri): TechnicianDocument =
         api.uploadDocument(type, DocumentUploadRequest(uploadApi.uploadImage(context, uri)))

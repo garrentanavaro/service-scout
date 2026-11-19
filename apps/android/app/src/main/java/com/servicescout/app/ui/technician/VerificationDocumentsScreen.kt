@@ -4,11 +4,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,12 +18,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBox
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material.icons.outlined.HomeRepairService
 import androidx.compose.material.icons.outlined.WorkspacePremium
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,18 +43,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.servicescout.app.R
 import com.servicescout.app.data.model.TechnicianDocument
 import com.servicescout.app.data.remote.mediaUrl
+import com.servicescout.app.ui.components.BottomActionPanel
 import com.servicescout.app.ui.components.ButtonKind
 import com.servicescout.app.ui.components.ButtonSize
 import com.servicescout.app.ui.components.CenteredState
 import com.servicescout.app.ui.components.ErrorState
 import com.servicescout.app.ui.components.FloatingCard
-import com.servicescout.app.ui.components.InfoCard
-import com.servicescout.app.ui.components.InfoTone
 import com.servicescout.app.ui.components.LoadingPattern
 import com.servicescout.app.ui.components.PillButton
 import com.servicescout.app.ui.components.ToastHost
@@ -64,7 +68,14 @@ import com.servicescout.app.ui.theme.AppShapes
 import com.servicescout.app.ui.theme.AppSpacing
 import com.servicescout.app.ui.theme.AppType
 
-/** T8 Verification documents: ID card, certificate and selfie, each with its review status. */
+/** What an admin needs before approving (same list as the API). The rest earn more but are optional. */
+val REQUIRED_DOCUMENTS = listOf("ID_CARD", "SELFIE", "TOOLS")
+val OPTIONAL_DOCUMENTS = listOf("CERTIFICATE", "PORTFOLIO")
+
+/** Uploaded and not sent back by an admin. */
+private fun TechnicianDocument?.counts() = this != null && status != "REUPLOAD"
+
+/** T8 Verification: progress, the required documents, the optional ones that earn more, then Submit for review. */
 @Composable
 fun VerificationDocumentsScreen(onBack: () -> Unit) {
     val viewModel: VerificationDocumentsViewModel = hiltViewModel()
@@ -73,6 +84,8 @@ fun VerificationDocumentsScreen(onBack: () -> Unit) {
     val toastState = rememberToastState()
     val uploadedText = stringResource(R.string.doc_uploaded_toast)
     val failedText = stringResource(R.string.doc_upload_failed)
+    val submittedText = stringResource(R.string.docs_submitted_toast)
+    val submitFailedText = stringResource(R.string.toast_action_failed)
     var pickingFor by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val type = pickingFor
@@ -86,69 +99,117 @@ fun VerificationDocumentsScreen(onBack: () -> Unit) {
 
     Box(Modifier.fillMaxSize().canvasBackground()) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(stringResource(R.string.documents_title), onBack = onBack)
+            TopBar(stringResource(R.string.documents_title_short), onBack = onBack)
             when {
                 state.isLoading && state.documents.isEmpty() -> LoadingPattern(Modifier.padding(top = 8.dp))
                 state.error != null && state.documents.isEmpty() -> CenteredState(Modifier.weight(1f)) { ErrorState(onRetry = { viewModel.load() }) }
                 else -> DocumentsContent(
-                    documents = state.documents,
-                    uploading = state.uploading,
+                    state = state,
                     onUpload = { type ->
                         pickingFor = type
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    onSubmit = {
+                        viewModel.submit { ok -> if (ok) toastState.show(submittedText, ToastTone.Primary) else toastState.show(submitFailedText) }
                     },
                     modifier = Modifier.weight(1f),
                 )
             }
         }
-        ToastHost(toastState, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp))
+        ToastHost(toastState, Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp))
     }
 }
 
 @Composable
 private fun DocumentsContent(
-    documents: List<TechnicianDocument>,
-    uploading: String?,
+    state: DocumentsState,
     onUpload: (String) -> Unit,
+    onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap),
-    ) {
-        Spacer(Modifier.height(4.dp))
-        InfoCard(InfoTone.Neutral, Icons.Rounded.Info, stringResource(R.string.documents_title), body = stringResource(R.string.documents_intro))
-        DOCUMENT_TYPES.forEach { type ->
-            DocumentCard(type, documents.firstOrNull { it.type == type }, uploading == type, enabled = uploading == null, onUpload = { onUpload(type) })
+    val documents = state.documents
+    val done = REQUIRED_DOCUMENTS.count { type -> documents.firstOrNull { it.type == type }.counts() }
+    val approved = state.verificationStatus == "APPROVED"
+    // Approved technicians don't submit again: a new photo goes straight back to review
+    val showSubmit = !approved && state.verificationStatus != null
+    Box(modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.ScreenMargin),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.CardGap),
+        ) {
+            Spacer(Modifier.height(4.dp))
+            ProgressCard(done, REQUIRED_DOCUMENTS.size, approved)
+            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.docs_required), horizontalAlignment = Alignment.Start) {
+                REQUIRED_DOCUMENTS.forEach { type ->
+                    DocumentRow(type, documents.firstOrNull { it.type == type }, state.uploading == type, enabled = state.uploading == null) { onUpload(type) }
+                }
+            }
+            FloatingCard(Modifier.fillMaxWidth(), title = stringResource(R.string.docs_optional), horizontalAlignment = Alignment.Start) {
+                OPTIONAL_DOCUMENTS.forEach { type ->
+                    DocumentRow(type, documents.firstOrNull { it.type == type }, state.uploading == type, enabled = state.uploading == null) { onUpload(type) }
+                }
+            }
+            Spacer(Modifier.height(if (showSubmit) 120.dp else 32.dp))
         }
-        Spacer(Modifier.height(32.dp))
+        if (showSubmit) {
+            BottomActionPanel(Modifier.align(Alignment.BottomCenter)) {
+                val submitted = state.submittedAt != null
+                PillButton(
+                    stringResource(if (submitted) R.string.docs_submitted else R.string.docs_submit),
+                    onSubmit,
+                    Modifier.fillMaxWidth(),
+                    enabled = done == REQUIRED_DOCUMENTS.size && !submitted,
+                    loading = state.isSubmitting,
+                )
+            }
+        }
     }
 }
 
+/** "2 of 3 required steps done" with a bar, and what happens next. */
 @Composable
-private fun DocumentCard(type: String, document: TechnicianDocument?, uploading: Boolean, enabled: Boolean, onUpload: () -> Unit) {
+private fun ProgressCard(done: Int, total: Int, approved: Boolean) {
     FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+        Text(stringResource(R.string.docs_progress, done, total), style = AppType.RowTitle.copy(fontSize = 17.sp), color = AppColors.InkPrimary)
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(AppShapes.Pill).background(AppColors.SurfaceTrack)) {
+            Box(Modifier.fillMaxWidth(done.toFloat() / total.coerceAtLeast(1)).fillMaxHeight().clip(AppShapes.Pill).background(AppColors.Primary))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(if (approved) R.string.docs_progress_body_approved else R.string.docs_progress_body), style = AppType.BodyMuted)
+    }
+}
+
+/** Icon, name and hint; Upload when missing (or sent back), its status when uploaded. Tap to replace. */
+@Composable
+private fun DocumentRow(type: String, document: TechnicianDocument?, uploading: Boolean, enabled: Boolean, onUpload: () -> Unit) {
+    val needsUpload = document == null || document.status == "REUPLOAD"
+    Column(Modifier.fillMaxWidth().clickable(enabled = enabled && !needsUpload, onClick = onUpload).padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            DocumentThumbnail(type, document?.url, size = 64)
-            Spacer(Modifier.width(14.dp))
+            Box(Modifier.size(44.dp).clip(CircleShape).background(if (document.counts()) AppColors.Mint[3] else AppColors.SurfaceSunken), contentAlignment = Alignment.Center) {
+                Icon(documentIcon(type), null, tint = if (document.counts()) AppColors.MintInk else AppColors.InkSecondary, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(documentName(type), style = AppType.RowTitle, color = AppColors.InkPrimary)
-                Text(documentHint(type), style = AppType.BodyMuted, maxLines = 2)
-                Spacer(Modifier.height(6.dp))
-                DocumentStatusChip(document?.status)
+                Text(documentHint(type), style = AppType.Micro, color = AppColors.InkSecondary, maxLines = 2)
             }
             Spacer(Modifier.width(8.dp))
-            PillButton(
-                stringResource(if (document == null) R.string.doc_upload else R.string.doc_replace),
-                onUpload,
-                kind = if (document == null || document.status == "REUPLOAD") ButtonKind.Primary else ButtonKind.Secondary,
-                size = ButtonSize.Small,
-                loading = uploading,
-                enabled = enabled,
-            )
+            if (needsUpload) {
+                PillButton(
+                    stringResource(if (document == null) R.string.doc_upload else R.string.doc_status_REUPLOAD),
+                    onUpload,
+                    kind = if (document == null) ButtonKind.Secondary else ButtonKind.Primary,
+                    size = ButtonSize.Small,
+                    loading = uploading,
+                    enabled = enabled,
+                )
+            } else {
+                DocumentStatusChip(document?.status)
+            }
         }
         if (document?.status == "REUPLOAD" && !document.note.isNullOrBlank()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 stringResource(R.string.doc_admin_note, document.note),
                 style = AppType.Body,
@@ -199,6 +260,8 @@ fun documentName(type: String): String = stringResource(
     when (type) {
         "ID_CARD" -> R.string.doc_ID_CARD
         "CERTIFICATE" -> R.string.doc_CERTIFICATE
+        "TOOLS" -> R.string.doc_TOOLS
+        "PORTFOLIO" -> R.string.doc_PORTFOLIO
         else -> R.string.doc_SELFIE
     },
 )
@@ -208,6 +271,8 @@ private fun documentHint(type: String): String = stringResource(
     when (type) {
         "ID_CARD" -> R.string.doc_ID_CARD_hint
         "CERTIFICATE" -> R.string.doc_CERTIFICATE_hint
+        "TOOLS" -> R.string.doc_TOOLS_hint
+        "PORTFOLIO" -> R.string.doc_PORTFOLIO_hint
         else -> R.string.doc_SELFIE_hint
     },
 )
@@ -215,6 +280,8 @@ private fun documentHint(type: String): String = stringResource(
 private fun documentIcon(type: String) = when (type) {
     "ID_CARD" -> Icons.Outlined.Badge
     "CERTIFICATE" -> Icons.Outlined.WorkspacePremium
+    "TOOLS" -> Icons.Outlined.HomeRepairService
+    "PORTFOLIO" -> Icons.Outlined.Collections
     else -> Icons.Outlined.AccountBox
 }
 
@@ -223,12 +290,17 @@ private fun documentIcon(type: String) = when (type) {
 private fun DocumentsPreview() {
     Column(Modifier.canvasBackground()) {
         DocumentsContent(
-            listOf(
-                TechnicianDocument("d1", "ID_CARD", "", "REUPLOAD", note = "The photo is blurry", createdAt = ""),
-                TechnicianDocument("d2", "CERTIFICATE", "", "ACCEPTED", createdAt = ""),
+            DocumentsState(
+                documents = listOf(
+                    TechnicianDocument("d1", "ID_CARD", "", "PENDING", createdAt = ""),
+                    TechnicianDocument("d2", "SELFIE", "", "ACCEPTED", createdAt = ""),
+                    TechnicianDocument("d3", "CERTIFICATE", "", "REUPLOAD", note = "The photo is blurry", createdAt = ""),
+                ),
+                isLoading = false,
+                verificationStatus = "PENDING",
             ),
-            uploading = null,
             onUpload = {},
+            onSubmit = {},
         )
     }
 }

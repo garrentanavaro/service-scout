@@ -362,7 +362,7 @@ private fun HeroMatchCard(tech: TechnicianMatch, onClick: () -> Unit, onToggleFa
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 if (tech.isFavorite || tech.isCertified || tech.isPromoted) {
-                    TechnicianBadges(tech.isFavorite, tech.isCertified, tech.isPromoted)
+                    TechnicianBadges(tech.isFavorite, tech.isCertified, tech.isPromoted, verified = tech.isVerified)
                     Spacer(Modifier.height(4.dp))
                 }
                 Text(tech.name, style = AppType.RowTitle, color = AppColors.InkPrimary)
@@ -384,7 +384,7 @@ private fun MatchCard(tech: TechnicianMatch, onClick: () -> Unit, onToggleFavori
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 if (tech.isCertified || tech.isPromoted) {
-                    TechnicianBadges(saved = false, tech.isCertified, tech.isPromoted)
+                    TechnicianBadges(saved = false, tech.isCertified, tech.isPromoted, verified = tech.isVerified)
                     Spacer(Modifier.height(4.dp))
                 }
                 Text(tech.name, style = AppType.RowTitle, color = AppColors.InkPrimary)

@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** The three documents in the order T8 shows them. */
-val DOCUMENT_TYPES = listOf("ID_CARD", "CERTIFICATE", "SELFIE")
+/** Every document in the order T8 and AD3 show them: the required ones, then the optional ones. */
+val DOCUMENT_TYPES = REQUIRED_DOCUMENTS + OPTIONAL_DOCUMENTS
 
 data class DocumentsState(
     val documents: List<TechnicianDocument> = emptyList(),
@@ -22,6 +22,10 @@ data class DocumentsState(
     val error: String? = null,
     /** The type being uploaded right now, if any. */
     val uploading: String? = null,
+    /** PENDING / APPROVED / REJECTED; null until the profile has loaded. */
+    val verificationStatus: String? = null,
+    val submittedAt: String? = null,
+    val isSubmitting: Boolean = false,
 ) {
     fun document(type: String) = documents.firstOrNull { it.type == type }
 }
@@ -39,10 +43,32 @@ class VerificationDocumentsViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, error = null)
             _state.value = try {
-                _state.value.copy(documents = repository.getDocuments(), isLoading = false)
+                val profile = repository.getProfile()
+                _state.value.copy(
+                    documents = profile.documents.ifEmpty { repository.getDocuments() },
+                    verificationStatus = profile.verificationStatus,
+                    submittedAt = profile.documentsSubmittedAt,
+                    isLoading = false,
+                )
             } catch (e: Exception) {
                 _state.value.copy(isLoading = false, error = userMessage(e))
             }
+        }
+    }
+
+    /** T8 "Submit for review", once every required document is in. */
+    fun submit(onDone: (Boolean) -> Unit) {
+        if (_state.value.isSubmitting) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isSubmitting = true)
+            val ok = try {
+                _state.value = _state.value.copy(submittedAt = repository.submitDocuments())
+                true
+            } catch (_: Exception) {
+                false
+            }
+            _state.value = _state.value.copy(isSubmitting = false)
+            onDone(ok)
         }
     }
 

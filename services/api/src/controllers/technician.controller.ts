@@ -3,7 +3,7 @@ import { TechnicianService } from '../services/technician.service';
 import { DocumentService } from '../services/document.service';
 import { PromotionService } from '../services/promotion.service';
 
-const DOCUMENT_TYPES = ['ID_CARD', 'CERTIFICATE', 'SELFIE'] as const;
+const DOCUMENT_TYPES = ['ID_CARD', 'CERTIFICATE', 'SELFIE', 'TOOLS', 'PORTFOLIO'] as const;
 
 export class TechnicianController {
   // PUBLIC (customer-facing)
@@ -78,6 +78,12 @@ export class TechnicianController {
       const type = req.params.type as (typeof DOCUMENT_TYPES)[number];
       if (!DOCUMENT_TYPES.includes(type)) throw { code: 'BAD_REQUEST', message: 'Unknown document type' };
       res.json(await DocumentService.upload(req.user.id, type, req.body.url));
+    } catch (error) { next(error); }
+  }
+
+  static async submitDocuments(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await DocumentService.submit(req.user.id));
     } catch (error) { next(error); }
   }
 

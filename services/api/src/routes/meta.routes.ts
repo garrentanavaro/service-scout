@@ -6,6 +6,7 @@ import { COMMISSION_RATE, CHECK_COMMISSION_RATE, CHECK_FEE, MAX_TIME_PROPOSALS }
 import { PLAN_MIN_RATING } from '../services/subscription.service';
 import { MATCH_RADIUS_KM, WIDEN_RADIUS_KM } from '../services/repairRequest.service';
 import { FOR_CUSTOMER, FOR_TECHNICIAN, PLAN_FOR_CUSTOMER, PLAN_FOR_TECHNICIAN } from '../services/notificationRules';
+import { PROMOTION_PLANS } from '../services/promotion.service';
 
 const prisma = new PrismaClient();
 
@@ -27,6 +28,7 @@ configRoutes.get('/', (_req, res) => {
     planMinRating: PLAN_MIN_RATING,
     matchRadiusKm: MATCH_RADIUS_KM,
     widenRadiusKm: WIDEN_RADIUS_KM,
+    verifiedBadgePrice: PROMOTION_PLANS.BADGE.price,
     defaultLocation: DEFAULT_LOCATION,
     // Help screen contacts; the app hides a button whose contact isn't set
     support: {

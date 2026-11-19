@@ -120,10 +120,11 @@ export class RepairRequestService {
     const unique = Array.from(new Map(eligible.map(t => [t.id, t])).values());
 
     const ids = unique.map(t => t.id);
-    const [settings, jobs, promoted] = await Promise.all([
+    const [settings, jobs, promoted, verified] = await Promise.all([
       PricingService.settings(),
       PricingService.completedJobs(ids),
       PromotionService.promotedIds(ids),
+      PromotionService.verifiedIds(ids),
     ]);
 
     // Calculate distance and build result
@@ -147,6 +148,7 @@ export class RepairRequestService {
         pricing,
         isCertified: t.isCertified,
         isPromoted: promoted.has(t.id),
+        isVerified: verified.has(t.id),
         distanceKm: distance,
         serviceCategories: t.services.map(s => s.category.name),
         avatarUrl: t.user.avatarUrl,

@@ -49,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -230,6 +232,35 @@ private fun Perk(icon: ImageVector, label: String) {
     }
 }
 
+/**
+ * The units a plan covers when it's used in full: its services in turn up to the unit limit, e.g. AC,
+ * Water Heater, AC 2. Checkout starts from this list.
+ */
+internal fun fullPlanUnits(plan: MaintenancePlan): List<PlanUnit> {
+    if (plan.categories.isEmpty()) return emptyList()
+    // The priciest service first, so a spare unit goes to the one people book most (AC, as in the Figma example)
+    val categories = plan.categories.sortedByDescending { it.basePrice }
+    val seen = mutableMapOf<String, Int>()
+    return List(plan.maxUnits) { i ->
+        val c = categories[i % categories.size]
+        val n = (seen[c.id] ?: 0) + 1
+        seen[c.id] = n
+        PlanUnit(if (n == 1) c.name else "${c.name} $n", c.id)
+    }
+}
+
+/** What booking each visit for [units] would cost at standard prices. */
+internal fun regularPrice(plan: MaintenancePlan, units: List<PlanUnit>): Double =
+    units.sumOf { u -> plan.categories.firstOrNull { it.id == u.categoryId }?.basePrice ?: 0.0 } * plan.visits
+
+/** C15 "Save 10%": a yearly plan used in full against booking each visit; null when it saves little. */
+internal fun planSavingPercent(plan: MaintenancePlan): Int? {
+    if (plan.period != "YEAR") return null
+    val regular = regularPrice(plan, fullPlanUnits(plan))
+    if (regular <= plan.price) return null
+    return ((regular - plan.price) / regular * 100).roundToInt().takeIf { it >= 5 }
+}
+
 @Composable
 private fun PlanCard(plan: MaintenancePlan, selected: Boolean, onClick: () -> Unit) {
     FloatingCard(
@@ -240,6 +271,15 @@ private fun PlanCard(plan: MaintenancePlan, selected: Boolean, onClick: () -> Un
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(plan.name, style = AppType.RowTitle.copy(fontSize = 17.sp), color = AppColors.InkPrimary, modifier = Modifier.weight(1f))
+            if (plan.popular) {
+                Text(
+                    stringResource(R.string.plan_most_popular),
+                    style = AppType.Micro.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
+                    modifier = Modifier.clip(AppShapes.Pill).background(AppColors.Ember[0]).padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             Icon(
                 if (selected) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
                 null,
@@ -255,6 +295,10 @@ private fun PlanCard(plan: MaintenancePlan, selected: Boolean, onClick: () -> Un
         }
         Spacer(Modifier.height(4.dp))
         Text(planSummary(plan), style = AppType.BodyMuted)
+        planSavingPercent(plan)?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.plan_save, it), style = AppType.Micro.copy(fontSize = 13.sp), color = AppColors.Primary)
+        }
     }
 }
 
@@ -402,7 +446,7 @@ fun PlanCheckoutScreen(planId: String, onBack: () -> Unit, onSubscribed: () -> U
     LaunchedEffect(state.isActive) { if (state.isActive) onSubscribed() }
 
     val units = remember(plan?.id) {
-        mutableStateListOf<PlanUnit>().apply { plan?.categories?.take(plan.maxUnits)?.forEach { add(PlanUnit(it.name, it.id)) } }
+        mutableStateListOf<PlanUnit>().apply { plan?.let { addAll(fullPlanUnits(it)) } }
     }
     var firstVisit by remember { mutableStateOf(defaultBookingTime().apply { add(Calendar.DAY_OF_YEAR, 1) }) }
     var address by remember { mutableStateOf("") }
@@ -579,8 +623,7 @@ private fun DetailLine(icon: ImageVector, title: String, subtitle: String, onCli
 /** What booking each visit would cost (standard prices), the plan discount, and what is paid today. */
 @Composable
 private fun PriceCard(plan: MaintenancePlan, units: List<PlanUnit>) {
-    val perVisit = units.sumOf { u -> plan.categories.firstOrNull { it.id == u.categoryId }?.basePrice ?: 0.0 }
-    val regular = perVisit * plan.visits
+    val regular = regularPrice(plan, units)
     val discount = if (regular > plan.price) ((regular - plan.price) / regular * 100).roundToInt() else 0
     FloatingCard(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

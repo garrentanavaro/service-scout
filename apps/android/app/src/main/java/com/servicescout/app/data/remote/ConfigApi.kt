@@ -9,6 +9,8 @@ data class AppConfig(
     /** ServiceScout's commission, taken from the technician's earnings: jobs, extras and plan visits (0.12), check fees (0.08). */
     val commissionRate: Double = 0.12,
     val checkCommissionRate: Double = 0.08,
+    /** T9 Verified badge, a year (shown read-only in AD9). */
+    val verifiedBadgePrice: Double = 49_000.0,
     val checkFee: Double = 50_000.0,
     val maxTimeProposals: Int = 3,
     val planMinRating: Double = 4.7,
