@@ -27,9 +27,12 @@ In PowerShell, from `services/api`, with the direct string (it stays in this ter
 ```powershell
 $env:DATABASE_URL = "<direct connection string>"
 npx prisma migrate deploy
+npm run prisma:seed
 npm run seed:demo
 Remove-Item Env:DATABASE_URL
 ```
+
+`prisma:seed` adds the base categories and test accounts that `seed:demo` builds on.
 
 ## 3. Render
 
