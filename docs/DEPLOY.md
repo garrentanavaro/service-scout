@@ -6,8 +6,8 @@ Locally the database runs in Docker and photos sit in `services/api/uploads/`. T
 |---|---|---|
 | Database | **Supabase** (PostgreSQL) | Free tier: 500 MB. A project pauses after about a week without use; resume it on the dashboard before a demo |
 | Photos | **Supabase Storage** | The API creates a public `uploads` bucket on the first upload. The app keeps showing `/uploads/<name>`; the API redirects it to the Storage file |
-| API | **Render** (`render.yaml`) | Free web service. It sleeps after 15 minutes idle; the first request then takes about a minute |
-| Push | Firebase | The same `firebase-service-account.json`, as a Secret File on Render |
+| API | **Vercel** (`services/api/vercel.json`) | Free Hobby plan, no card. The Express app runs as one serverless function in Singapore. Alternative with a card: Render (`render.yaml`) |
+| Push | Firebase | The key's contents in `FIREBASE_SERVICE_ACCOUNT_JSON` |
 | Payments | Midtrans Sandbox | With a public API, the webhook works: set `https://<api>/payments/midtrans/notification` as the Payment Notification URL |
 
 Nothing in the code changes between local and online: only the environment variables do.
@@ -17,15 +17,15 @@ Nothing in the code changes between local and online: only the environment varia
 1. New project, region **Southeast Asia (Singapore)**. Save the database password in a password manager.
 2. **Connect** (top of the project page) shows the connection strings. You need two:
    - **Transaction pooler** (port 6543): add `?pgbouncer=true&connection_limit=1` at the end. This is `DATABASE_URL`.
-   - **Direct connection** or **Session pooler** (port 5432). This is `DIRECT_URL`, used for migrations.
-3. **Project settings → API**: the Project URL (`SUPABASE_URL`) and the `service_role` key (`SUPABASE_SERVICE_ROLE_KEY`). The service_role key can do anything in the project: never put it in the app or in Git.
+   - **Session pooler** (port 5432). This is `DIRECT_URL`, used for migrations.
+3. **Project settings → API Keys**: the `service_role` key (`SUPABASE_SERVICE_ROLE_KEY`), and the Project URL `https://<ref>.supabase.co` (`SUPABASE_URL`). The service_role key can do anything in the project: never put it in the app or in Git.
 
 ## 2. First migration and demo data (from your laptop)
 
-In PowerShell, from `services/api`, with the direct string (it stays in this terminal only):
+In PowerShell, from `services/api`, with the Session pooler string (it stays in this terminal only):
 
 ```powershell
-$env:DATABASE_URL = "<direct connection string>"
+$env:DATABASE_URL = "<session pooler string>"
 npx prisma migrate deploy
 npm run prisma:seed
 npm run seed:demo
@@ -34,19 +34,25 @@ Remove-Item Env:DATABASE_URL
 
 `prisma:seed` adds the base categories and test accounts that `seed:demo` builds on.
 
-## 3. Render
+## 3. Vercel
 
-1. **New → Blueprint**, pick the GitHub repo. Render reads `render.yaml`.
-2. Fill in the variables marked "sync: false": `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, the Midtrans keys, and optionally `NOMINATIM_USER_AGENT`, `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL`.
-3. **Environment → Secret Files**: add `firebase-service-account.json` with the file's contents.
-4. Deploy. Every deploy runs the new migrations, then starts the API. Check `https://<name>.onrender.com/config` answers.
+1. vercel.com → sign up with GitHub (Hobby plan).
+2. **Add New → Project**, import the `service-scout` repo.
+3. **Root Directory**: `services/api`. Framework preset: **Other**. Leave the build settings as they are: Vercel runs `vercel-build` (Prisma client, TypeScript, then migrations over `DIRECT_URL`).
+4. **Environment Variables**: `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET` (any long random text), the Midtrans keys, `MIDTRANS_IS_PRODUCTION=false`, `FIREBASE_SERVICE_ACCOUNT_JSON` (the whole `firebase-service-account.json` on one line), and optionally `NOMINATIM_USER_AGENT`, `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL`. Vercel accepts a pasted block of `KEY=VALUE` lines.
+5. **Deploy**. Then open `https://<project>.vercel.app/config`: it answers with `commissionRate` when the API is up. Every push to GitHub deploys again.
+
+Things that work differently on a serverless host:
+
+- Requests are limited to about 4.5 MB, so a photo bigger than that fails to upload (phone photos are usually smaller once the app sends them).
+- Push notifications go out right after the request that caused them (`waitUntil`); the 15-second safety timer from `index.ts` doesn't run there.
 
 ## 4. The app
 
 In `apps/android/local.properties` (not committed):
 
 ```properties
-servicescout.devApiUrl=https://<name>.onrender.com/
+servicescout.devApiUrl=https://<project>.vercel.app/
 ```
 
 Then build and share the APK:
@@ -61,4 +67,5 @@ The file is `apps/android/app/build/outputs/apk/debug/app-debug.apk`. A debug AP
 ## Good to know
 
 - Photos in the bucket are public to anyone with the link, like `/uploads/` is locally. Use demo pictures, not real ID cards.
+- The online database has the demo accounts from the README, admin included. Change their passwords if the repo is public.
 - Back to local development: remove the `servicescout.devApiUrl` line (the app goes back to the emulator address) and keep using Docker.

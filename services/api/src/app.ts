@@ -18,6 +18,7 @@ import addressRoutes from './routes/address.routes';
 import deviceRoutes from './routes/device.routes';
 import { PushService } from './services/push.service';
 import { StorageService } from './services/storage.service';
+import { waitUntil } from '@vercel/functions';
 import { configRoutes, notificationRoutes } from './routes/meta.routes';
 import paymentRoutes from './routes/payment.routes';
 import { errorHandler } from './middleware/error.middleware';
@@ -29,8 +30,9 @@ app.use(cors());
 app.use(express.json());
 
 // Whatever a request changed (a booking update, a chat message) goes out to phones right after it
+// On Vercel, waitUntil keeps the function alive until the push is out (elsewhere it changes nothing)
 app.use((req, res, next) => {
-  if (req.method !== 'GET') res.on('finish', () => { void PushService.flush(); });
+  if (req.method !== 'GET') res.on('finish', () => { waitUntil(PushService.flush()); });
   next();
 });
 

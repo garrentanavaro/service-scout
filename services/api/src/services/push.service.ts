@@ -18,11 +18,23 @@ const BATCH = 50;
 const CHAT_PREVIEW = 200;
 const DEAD_TOKEN = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'];
 
-/** services/api/firebase-service-account.json, or FIREBASE_SERVICE_ACCOUNT. Without the file, push stays off. */
-function firebaseSender(): PushSender | null {
+/**
+ * The Firebase key: FIREBASE_SERVICE_ACCOUNT_JSON (the file's contents, for hosts without files such as
+ * Vercel), else the file at FIREBASE_SERVICE_ACCOUNT or services/api/firebase-service-account.json.
+ */
+function serviceAccount(): object | null {
+  const json = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (json) return JSON.parse(json);
   const file = process.env.FIREBASE_SERVICE_ACCOUNT ?? path.resolve(__dirname, '../../firebase-service-account.json');
   if (!file || !fs.existsSync(file)) return null;
-  const app = initializeApp({ credential: cert(JSON.parse(fs.readFileSync(file, 'utf8'))) }, 'servicescout');
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+/** Without a Firebase key, push stays off. */
+function firebaseSender(): PushSender | null {
+  const account = serviceAccount();
+  if (!account) return null;
+  const app = initializeApp({ credential: cert(account as any) }, 'servicescout');
   return {
     async send(tokens, data) {
       // Data only: the app writes the text from strings.xml, the same way as its notification list

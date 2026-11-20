@@ -115,7 +115,7 @@ Both run on every push through GitHub Actions (`.github/workflows/tests.yml`). T
 
 ## 🌐 Running online
 
-To share the app, the API and database go online: Supabase (database and photos) and Render (API). [docs/DEPLOY.md](docs/DEPLOY.md) walks through it.
+To share the app, the API and database go online: Supabase (database and photos) and Vercel (API). [docs/DEPLOY.md](docs/DEPLOY.md) walks through it.
 
 ## 🚀 Release build (Play Store)
 
