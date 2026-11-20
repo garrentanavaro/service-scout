@@ -30,4 +30,18 @@ Phase 16, checked 19 Nov 2026 against the Figma page **03–07 Screens & flows 2
 
 - **Service fee 5% (AD9).** The app keeps the agreed 12% commission and 8% on check fees.
 - **"Shown first in matches within 5 km" (T9).** Matching still ranks by rating first, so the perk says "Shown first in matches when ratings are tied".
-- **Frames for screens Figma doesn't have yet** (Help, Saved addresses, profile photo, plan visit reschedule, plan chat, push notifications). Writing to the Figma file is blocked: the Figma MCP Starter plan ran out of calls and the browser isn't logged in to Figma.
+
+## Screens added to Figma
+
+Screens built in phases 11–17 that Figma didn't have now have frames in the section **11 Added screens (phases 11–17)** at the bottom of the page. They are copies of existing frames (same components, text styles and color variables) changed to match the app:
+
+| Frame | Based on | Shows |
+|---|---|---|
+| C17 Saved addresses | C11 Edit profile | Home (default) and Office, the default-address note, Add address |
+| C18 Help | C11 Edit profile | Common questions and the WhatsApp / email contacts |
+| C13 Chat / Plan | C13 Chat | The plan chat: "Family plan · visit 2 of 4" on top instead of a booking |
+| C15 My plan / New time requested | C15 My plan / Active | A new time waiting for the technician's answer |
+| C15 My plan / Renew | C15 My plan / Active | An ended plan with the Renew card and "See other plans" |
+| P1 Push notifications | C1 Home | Push notifications over the dimmed home screen |
+
+Edit profile with a photo, T8 portfolio and AD10 renewal were already drawn. Screenshots of the app for all of these are in `docs/design/screens/`.

@@ -36,6 +36,11 @@ export const errorHandler = (err: any, req: Request, res: Response, next: NextFu
   }
 
   // Midtrans keys missing (503) or Midtrans refused / didn't answer (502)
+  // Supabase Storage refused or didn't answer
+  if (err.code === 'UPLOAD_FAILED') {
+    return res.status(502).json({ error: { code: err.code, message: err.message } });
+  }
+
   if (err.code === 'PAYMENT_UNAVAILABLE' || err.code === 'PAYMENT_PROVIDER_ERROR') {
     return res.status(err.code === 'PAYMENT_UNAVAILABLE' ? 503 : 502).json({ error: { code: err.code, message: err.message } });
   }

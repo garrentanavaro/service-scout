@@ -17,6 +17,7 @@ import geoRoutes from './routes/geo.routes';
 import addressRoutes from './routes/address.routes';
 import deviceRoutes from './routes/device.routes';
 import { PushService } from './services/push.service';
+import { StorageService } from './services/storage.service';
 import { configRoutes, notificationRoutes } from './routes/meta.routes';
 import paymentRoutes from './routes/payment.routes';
 import { errorHandler } from './middleware/error.middleware';
@@ -34,6 +35,12 @@ app.use((req, res, next) => {
 });
 
 // Serve uploaded photos as static files
+// Photos: from the uploads/ folder, or (online) a redirect to the same file in Supabase Storage
+app.get('/uploads/:name', (req, res, next) => {
+  const remote = StorageService.publicUrl(req.params.name);
+  if (remote) return res.redirect(302, remote);
+  next();
+});
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // Routes

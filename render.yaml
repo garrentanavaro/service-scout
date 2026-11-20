@@ -1,0 +1,41 @@
+# Render blueprint for the API (Dashboard > New > Blueprint, pick this repo).
+# The database is Supabase (PostgreSQL); photos go to Supabase Storage; push uses the Firebase key as a secret file.
+# Values marked sync: false are filled in on Render, never in this file.
+services:
+  - type: web
+    name: servicescout-api
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: npm ci && npx prisma generate --schema services/api/prisma/schema.prisma && npm run build -w services/api
+    # Migrations use the direct connection; the app itself uses the pooled one
+    startCommand: cd services/api && DATABASE_URL="$DIRECT_URL" npx prisma migrate deploy && node dist/index.js
+    healthCheckPath: /config
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATABASE_URL        # Supabase "Transaction pooler" string + ?pgbouncer=true&connection_limit=1
+        sync: false
+      - key: DIRECT_URL          # Supabase "Direct connection" (or "Session pooler") string
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: MIDTRANS_SERVER_KEY
+        sync: false
+      - key: MIDTRANS_CLIENT_KEY
+        sync: false
+      - key: MIDTRANS_IS_PRODUCTION
+        value: "false"
+      # Upload firebase-service-account.json as a Secret File on Render; it is mounted here
+      - key: FIREBASE_SERVICE_ACCOUNT
+        value: /etc/secrets/firebase-service-account.json
+      - key: NOMINATIM_USER_AGENT
+        sync: false
+      - key: SUPPORT_WHATSAPP
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
