@@ -2,6 +2,8 @@
 
 ServiceScout connects homeowners in Jakarta with verified repair technicians for ACs, washing machines, refrigerators and water heaters. Customers describe the problem, see up to three matched technicians with clear prices, book a time, follow the technician on a map and pay in the app. Technicians get jobs near them. Customers pay the technician's price with no booking fee; ServiceScout earns a 12% commission from the technician's share (8% on a check fee), plus profile boosts and maintenance plans.
 
+📊 **Where is the project at?** [Status and tech stack](docs/STATUS.md) (Bahasa Indonesia): progress per phase, how the pieces connect locally and online, and which doc to read for what.
+
 📖 **New to the code?** Read the [Project Guide](docs/PROJECT_GUIDE.md): architecture, data model, booking flow, every API endpoint, the Android structure and the known gaps.
 
 🛠️ **Running it for the first time?** Follow the step-by-step [run tutorial](docs/TUTORIAL_RUN.md) (Bahasa Indonesia): installs, setup, demo accounts, a demo script and troubleshooting.
@@ -9,7 +11,8 @@ ServiceScout connects homeowners in Jakarta with verified repair technicians for
 ---
 
 ## 📱 Tech stack
-- **API**: Node.js, Express, Prisma, PostgreSQL (Docker), Zod. Payments through Midtrans Snap; maps and address search through OpenStreetMap.
+- **API**: Node.js, Express, Prisma, PostgreSQL, Zod. Payments through Midtrans Snap; maps and address search through OpenStreetMap; push through Firebase Cloud Messaging.
+- **Hosting**: Docker for the local database; online, Supabase (database and photo storage) and Vercel (API).
 - **Android app**: Kotlin, Jetpack Compose, Hilt, Retrofit + kotlinx.serialization, DataStore, Coil, osmdroid. One app for customers, technicians and admins.
 - **Design**: the ServiceScout design system (`DESIGN.md` in the project root, frames in `docs/design/frames`), light and dark.
 
