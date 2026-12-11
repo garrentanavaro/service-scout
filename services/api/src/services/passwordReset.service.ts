@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import * as jwt from 'jsonwebtoken';
 import { randomInt } from 'crypto';
 import { hashPassword, comparePassword } from '../utils/password';
+import { getJwtSecret } from '../utils/jwt';
 import { MailService, mailMode } from './mail.service';
 const prisma = new PrismaClient();
 
@@ -9,7 +10,7 @@ const CODE_TTL_MS = 10 * 60 * 1000;
 export const RESEND_AFTER_S = 60;
 const MAX_ATTEMPTS = 5;
 // Signed with its own secret, so a reset token can never be used to log in
-const resetSecret = () => (process.env.JWT_SECRET || 'fallback-secret') + ':password-reset';
+const resetSecret = () => getJwtSecret() + ':password-reset';
 
 /** "rina.wijaya@gmail.com" → "rin•••••@gmail.com" */
 export function maskEmail(email: string) {

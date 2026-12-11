@@ -39,7 +39,7 @@ Remove-Item Env:DATABASE_URL
 1. vercel.com → sign up with GitHub (Hobby plan).
 2. **Add New → Project**, import the `service-scout` repo.
 3. **Root Directory**: `services/api`. Framework preset: **Other**. Leave the build settings as they are: Vercel runs `vercel-build` (Prisma client, TypeScript, then migrations over `DIRECT_URL`).
-4. **Environment Variables**: `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET` (any long random text), the Midtrans keys, `MIDTRANS_IS_PRODUCTION=false`, `FIREBASE_SERVICE_ACCOUNT_JSON` (the whole `firebase-service-account.json` on one line), and optionally `NOMINATIM_USER_AGENT`, `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL`. Vercel accepts a pasted block of `KEY=VALUE` lines.
+4. **Environment Variables**: `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET` (required: a long random text, for example the output of `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`; without it nobody can log in), the Midtrans keys, `MIDTRANS_IS_PRODUCTION=false`, `FIREBASE_SERVICE_ACCOUNT_JSON` (the whole `firebase-service-account.json` on one line), and optionally `NOMINATIM_USER_AGENT`, `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL`. Vercel accepts a pasted block of `KEY=VALUE` lines.
 5. **Deploy**. Then open `https://<project>.vercel.app/config`: it answers with `commissionRate` when the API is up. Every push to GitHub deploys again.
 
 Things that work differently on a serverless host:

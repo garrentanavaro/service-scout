@@ -4,6 +4,7 @@ import { PasswordResetService } from '../services/passwordReset.service';
 import { SubscriptionController } from '../controllers/subscription.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
+import { demoReadOnly } from '../middleware/demoReadOnly.middleware';
 import { verificationSchema, categorySchema, suspendSchema, documentReviewSchema, pricingSchema } from '../validators/admin.validator';
 
 const router = Router();
@@ -12,8 +13,8 @@ const validate = (schema: any) => (req: any, res: any, next: any) => {
   catch (err) { next(err); }
 };
 
-// All routes require ADMIN auth
-router.use(authMiddleware, roleMiddleware(['ADMIN']));
+// All routes require ADMIN auth. Online, the published demo admin can only read (see demoReadOnly)
+router.use(authMiddleware, roleMiddleware(['ADMIN']), demoReadOnly);
 
 router.get('/technicians', AdminController.getTechnicians);
 router.patch('/technicians/:id/verification', validate(verificationSchema), AdminController.setVerification);

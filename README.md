@@ -59,6 +59,8 @@ ServiceScout connects homeowners in Jakarta with verified repair technicians for
 
 Running it again rebuilds these accounts with fresh dates. Other accounts are left alone. `npm run prisma:seed` keeps creating the older test accounts (`customer@`, `technician@`, `admin@servicescout.com`, password `password123`).
 
+Because these passwords are public, the API treats these accounts as read-only when it runs online (Vercel or Render): the admins can look at everything but not change it, and nobody can change these accounts' passwords. Locally they work fully. To demo admin actions on a deployment, set `ALLOW_DEMO_ADMIN_WRITES=true` there.
+
 ---
 
 ## ⚙️ Running locally

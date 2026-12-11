@@ -27,6 +27,10 @@ export const errorHandler = (err: any, req: Request, res: Response, next: NextFu
     });
   }
 
+  if (err.code === 'DEMO_READ_ONLY') {
+    return res.status(403).json({ error: { code: err.code, message: err.message } });
+  }
+
   if (err.code === 'FORBIDDEN') {
     return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Forbidden access' } });
   }

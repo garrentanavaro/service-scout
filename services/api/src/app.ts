@@ -26,6 +26,9 @@ import { errorHandler } from './middleware/error.middleware';
 const app = express();
 const prisma = new PrismaClient();
 
+// Behind Vercel's or Render's proxy, so the rate limits see each visitor's address, not the proxy's
+if (process.env.VERCEL || process.env.RENDER) app.set('trust proxy', 1);
+
 app.use(cors());
 app.use(express.json());
 
